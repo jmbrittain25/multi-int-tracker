@@ -3,7 +3,7 @@ package lab
 import (
 	"math"
 
-	"github.com/jmbrittain25/in-cluster-viz/internal/fusion"
+	"github.com/jmbrittain25/multi-int-tracker/internal/fusion"
 )
 
 // Label names the entity of every node of an engine by the truth: the one that

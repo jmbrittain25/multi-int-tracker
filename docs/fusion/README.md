@@ -10,13 +10,14 @@ them to a folder of its own. The tracker does not have to change.
 ## Run it
 
 ```sh
-go run ./cmd/sim hifi -run runs/demo -duration 6h -speed 0                                # the simulator
-go run ./cmd/sim feed-tracker -feeds mti -features none -in runs/demo/in -out runs/demo/kinematic        # stands in for your tracker
+(cd ../multi-int-sim && go run ./cmd/sim hifi -run runs/demo -duration 6h -speed 0)       # the simulator
+go run ./cmd/tracker feeds -feeds mti -features none -in runs/demo/in -out runs/demo/kinematic        # stands in for your tracker
 go run ./cmd/fusion run -in runs/demo/in -tracks runs/demo/kinematic -out runs/demo/fusion
 ```
 
-With containers, `RUN=demo docker compose -f compose.hifi.yaml --profile fusion up -d` starts
-the simulator, both programs and the map. With `TRACKS=fusion` too, the map shows the fused tracks.
+With containers, `docker compose --profile fusion up -d` starts both programs beside a simulator that runs
+already. In [in-cluster-viz](https://github.com/jmbrittain25/in-cluster-viz), `docker compose -f compose.hifi.yaml --profile fusion up -d` starts the
+simulator and the map too, and with `TRACKS=fusion` the map shows the fused tracks.
 The `S3_*` and `AWS_*` variables say where the bucket is, as for every other program here.
 `-forget 12h` (or `FUSION_FORGET`) says how long an entity without a sign is remembered; one that
 reports itself is always known again by its address.
@@ -62,7 +63,7 @@ path as it was seen at that time, so two versions show how the estimate changed.
 
 ## Class and size in the state of a tracker
 
-`sim feed-tracker -features state` keeps an estimate of class and size for each track, uses it to
+`tracker feeds -features state` keeps an estimate of class and size for each track, uses it to
 match detections, and writes `classes`, `length_m` and `length_sigma_m` into the track points.
 `own` (the default) compares size and strength in a simpler way, and `none` is purely kinematic.
 With containers, `TRACKER_FEATURES` sets the same for the tracker beside the fusion, where `none`
@@ -80,7 +81,7 @@ there is no service for it yet.
 ## Learn, measure
 
 ```sh
-fusion record -seed 103 -duration 24h -o day.zst     # simulate and keep files and truth
+fusion record -run runs/day -o day.zst                # a finished run with its truth, in one file
 fusion learn -hours 12 -o internal/fusion/learned.json day.zst
 fusion eval -i other.zst -hours 8 -o result.json     # tracker and fusion against the truth
 fusion eval ... -uses features,reports               # with some kinds of evidence only
@@ -91,9 +92,10 @@ fusion eval ... -tracker-tile 2                      # a tracker for each 2 by 2
 fusion eval ... -forget 4 -brief                     # another memory time, in hours
 fusion eval ... -study better.zst                    # teach the RCS and HRR library
 fusion gate -i other.zst                             # score the flags
-fusion library -o internal/fusion/physics.gob.zst    # build the library from the signature model
+sim looks | fusion library -o internal/fusion/physics.gob.zst    # the library, from the signatures of multi-int-sim
 ```
 
+A run for `record` comes from multi-int-sim: `sim hifi -run runs/day -seed 103 -duration 24h -speed 0`.
 `learned.json` and `physics.gob.zst` are built into the program. Truth is used by `learn`,
 `eval` and `gate` only; `run` never reads it.
 

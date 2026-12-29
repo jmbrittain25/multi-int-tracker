@@ -6,8 +6,8 @@ import (
 	"math"
 	"slices"
 
-	"github.com/jmbrittain25/in-cluster-viz/internal/feed"
-	"github.com/jmbrittain25/in-cluster-viz/internal/feedtracker"
+	"github.com/jmbrittain25/multi-int-tracker/internal/feed"
+	"github.com/jmbrittain25/multi-int-tracker/internal/feedtracker"
 )
 
 // Tracking is one way to run the stand-in for the low-latency tracker.

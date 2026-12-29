@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/jmbrittain25/in-cluster-viz/internal/hifi/class"
+	"github.com/jmbrittain25/multi-int-tracker/internal/class"
 )
 
 // Identity says how well detections were given lasting identities. Each true

@@ -4,7 +4,7 @@ import (
 	"math"
 	"math/rand/v2"
 
-	"github.com/jmbrittain25/in-cluster-viz/internal/feed"
+	"github.com/jmbrittain25/multi-int-tracker/internal/feed"
 )
 
 // The library of what classes look like starts from physics and gets better with

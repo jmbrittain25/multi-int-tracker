@@ -9,8 +9,8 @@ import (
 
 	"golang.org/x/sync/errgroup"
 
-	"github.com/jmbrittain25/in-cluster-viz/internal/fusion"
-	"github.com/jmbrittain25/in-cluster-viz/internal/geo"
+	"github.com/jmbrittain25/multi-int-tracker/internal/fusion"
+	"github.com/jmbrittain25/multi-int-tracker/internal/geo"
 )
 
 // TestPieces checks pieces, their smoothing and their evidence against the truth.

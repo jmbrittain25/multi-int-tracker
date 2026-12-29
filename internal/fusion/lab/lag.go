@@ -4,9 +4,9 @@ import (
 	"math"
 	"sort"
 
-	"github.com/jmbrittain25/in-cluster-viz/internal/feedtracker"
-	"github.com/jmbrittain25/in-cluster-viz/internal/fusion"
-	"github.com/jmbrittain25/in-cluster-viz/internal/geo"
+	"github.com/jmbrittain25/multi-int-tracker/internal/feedtracker"
+	"github.com/jmbrittain25/multi-int-tracker/internal/fusion"
+	"github.com/jmbrittain25/multi-int-tracker/internal/geo"
 )
 
 // Lags are the ages, in seconds, at which the past is looked at again.

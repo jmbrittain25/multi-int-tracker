@@ -4,12 +4,14 @@ import (
 	"bytes"
 	_ "embed"
 	"encoding/gob"
+	"fmt"
+	"io"
 	"math"
 	"sync"
 
 	"github.com/klauspost/compress/zstd"
 
-	"github.com/jmbrittain25/in-cluster-viz/internal/hifi/signature"
+	"github.com/jmbrittain25/multi-int-tracker/internal/feed"
 )
 
 // Libraries holds one library for each bandwidth that the radars use: a finer
@@ -51,17 +53,51 @@ func DecodeLibraries(b []byte) (l Libraries, err error) {
 	return l, gob.NewDecoder(bytes.NewReader(b)).Decode(&l)
 }
 
-// PhysicsLibraries builds the libraries from the signature model, with made-up
-// members of each class. It takes some seconds.
-func PhysicsLibraries(perPage int, seed uint64) Libraries {
-	looks := func(id string, variant uint64, l signature.Look) signature.Profile {
-		return signature.For(id, variant).Profile(l, "taylor35")
+// BuildLibraries learns from a catalogue of labelled looks, a stream of
+// feed.LabelledLook: one library for each bandwidth in it. No look may be at an
+// entity that is to be recognised later.
+func BuildLibraries(r io.Reader) (Libraries, error) {
+	number := map[string]int{}
+	for i, c := range Classes[:len(Classes)-1] {
+		number[c.ID] = i
 	}
 	var o Libraries
-	for _, bw := range []float64{150e6, 300e6, 600e6} {
-		o = append(o, BuildLibrary(looks, 9.8e9, bw, perPage, seed))
+	var sums [][][elBins][azBins]pageSum
+	at := map[float64]int{}
+	for d := gob.NewDecoder(r); ; {
+		var l feed.LabelledLook
+		if err := d.Decode(&l); err == io.EOF {
+			break
+		} else if err != nil {
+			return nil, fmt.Errorf("reading looks: %w", err)
+		}
+		c, ok := number[l.Class]
+		if !ok || l.Side < 0 || l.Side >= azBins || l.Elevation < 0 || l.Elevation >= elBins || !(l.Spread > 0) || !(l.Bandwidth > 0) {
+			return nil, fmt.Errorf("a look at class %q, side %d, elevation %d does not fit this library", l.Class, l.Side, l.Elevation)
+		}
+		b, ok := at[l.Bandwidth]
+		if !ok {
+			b = len(o)
+			at[l.Bandwidth] = b
+			o = append(o, &Library{Bandwidth: l.Bandwidth, Pages: make([][elBins][azBins]Page, len(number))})
+			sums = append(sums, make([][elBins][azBins]pageSum, len(number)))
+		}
+		k := &Classes[c]
+		sums[b][c][l.Elevation][l.Side].add(l.Sigma, l.Bin, 1/l.Spread, Projected(k.Length, k.Width, k.Height, l.Az, l.El), 1)
 	}
-	return o
+	if len(o) == 0 {
+		return nil, fmt.Errorf("there are no looks to learn from")
+	}
+	for b := range o {
+		for c := range sums[b] {
+			for e := range elBins {
+				for a := range azBins {
+					o[b].Pages[c][e][a] = sums[b][c][e][a].page()
+				}
+			}
+		}
+	}
+	return o, nil
 }
 
 //go:embed physics.gob.zst

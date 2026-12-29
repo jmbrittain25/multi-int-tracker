@@ -7,9 +7,9 @@ import (
 	"slices"
 	"sort"
 
-	"github.com/jmbrittain25/in-cluster-viz/internal/feed"
-	"github.com/jmbrittain25/in-cluster-viz/internal/geo"
-	"github.com/jmbrittain25/in-cluster-viz/internal/wire"
+	"github.com/jmbrittain25/multi-int-tracker/internal/feed"
+	"github.com/jmbrittain25/multi-int-tracker/internal/geo"
+	"github.com/jmbrittain25/multi-int-tracker/internal/wire"
 )
 
 // Node is something seen of one entity over a stretch of time in which nothing

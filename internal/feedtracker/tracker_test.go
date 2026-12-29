@@ -10,10 +10,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jmbrittain25/in-cluster-viz/internal/feed"
-	"github.com/jmbrittain25/in-cluster-viz/internal/geo"
-	"github.com/jmbrittain25/in-cluster-viz/internal/hifi/world"
-	"github.com/jmbrittain25/in-cluster-viz/internal/wire"
+	"github.com/jmbrittain25/multi-int-tracker/internal/feed"
+	"github.com/jmbrittain25/multi-int-tracker/internal/geo"
+	"github.com/jmbrittain25/multi-int-tracker/internal/terrain"
+	"github.com/jmbrittain25/multi-int-tracker/internal/wire"
 )
 
 var t0 = time.Date(2027, 1, 4, 0, 0, 0, 0, time.UTC)
@@ -360,7 +360,7 @@ func TestCrossDomain(t *testing.T) {
 	x.speed, x.alt, x.mode = 12, 0, "maritime"
 	s.play([]*thing{x}, 1560, 3600, 60)
 	coast := 34.5 // of Cyprus, going north
-	for world.IsWater(33.2, coast) {
+	for terrain.IsWater(33.2, coast) {
 		coast += 0.001
 	}
 	y := &thing{name: "amphibian", mode: "maritime", lon: 33.2, lat: coast - 0.045, speed: 2.8, course: 0}

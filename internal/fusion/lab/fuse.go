@@ -3,8 +3,8 @@ package lab
 import (
 	"context"
 
-	"github.com/jmbrittain25/in-cluster-viz/internal/feedtracker"
-	"github.com/jmbrittain25/in-cluster-viz/internal/fusion"
+	"github.com/jmbrittain25/multi-int-tracker/internal/feedtracker"
+	"github.com/jmbrittain25/multi-int-tracker/internal/fusion"
 )
 
 // Fuse runs the fusion over a recording and the output of a tracker, each file

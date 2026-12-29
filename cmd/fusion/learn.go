@@ -9,9 +9,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jmbrittain25/in-cluster-viz/internal/feedtracker"
-	"github.com/jmbrittain25/in-cluster-viz/internal/fusion"
-	"github.com/jmbrittain25/in-cluster-viz/internal/fusion/lab"
+	"github.com/jmbrittain25/multi-int-tracker/internal/feedtracker"
+	"github.com/jmbrittain25/multi-int-tracker/internal/fusion"
+	"github.com/jmbrittain25/multi-int-tracker/internal/fusion/lab"
 )
 
 // learn fits the learned numbers on recordings, given as arguments.

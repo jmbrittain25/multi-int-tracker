@@ -5,9 +5,9 @@ import (
 	"slices"
 	"time"
 
-	"github.com/jmbrittain25/in-cluster-viz/internal/feed"
-	"github.com/jmbrittain25/in-cluster-viz/internal/geo"
-	"github.com/jmbrittain25/in-cluster-viz/internal/wire"
+	"github.com/jmbrittain25/multi-int-tracker/internal/feed"
+	"github.com/jmbrittain25/multi-int-tracker/internal/geo"
+	"github.com/jmbrittain25/multi-int-tracker/internal/wire"
 )
 
 // Record is one version of what the memory holds of an entity. Every match in it

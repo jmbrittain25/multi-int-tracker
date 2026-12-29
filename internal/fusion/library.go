@@ -2,21 +2,14 @@ package fusion
 
 import (
 	"math"
-	"math/rand/v2"
-	"sync"
 
-	"github.com/jmbrittain25/in-cluster-viz/internal/feed"
-	"github.com/jmbrittain25/in-cluster-viz/internal/hifi/signature"
+	"github.com/jmbrittain25/multi-int-tracker/internal/feed"
 )
 
-// Looks is where a library learns what each class looks like: a model of
-// reflections, or a store of labelled detections.
-type Looks func(classID string, variant uint64, l signature.Look) signature.Profile
-
 const (
-	azBins  = 37 // every 5 degrees from the nose (0) to the tail (180); left mirrors right
-	elBins  = 6  // every 15 degrees of elevation
-	posBins = 48 // along the line of sight, over spread times the projected size
+	azBins  = feed.Sides      // every 5 degrees from the nose (0) to the tail (180); left mirrors right
+	elBins  = feed.Elevations // every 15 degrees of elevation
+	posBins = 48              // along the line of sight, over spread times the projected size
 	spread  = 1.5
 )
 
@@ -40,45 +33,6 @@ func Projected(length, width, height, az, el float64) float64 {
 	sa, ca := math.Sincos(az * math.Pi / 180)
 	se, ce := math.Sincos(el * math.Pi / 180)
 	return (length*math.Abs(ca)+width*math.Abs(sa))*ce + height*math.Abs(se)
-}
-
-// BuildLibrary asks a model for looks at made-up members of every class.
-// variants must not be those of entities to be recognised later.
-func BuildLibrary(looks Looks, frequency, bandwidth float64, perPage int, seed uint64) *Library {
-	n := len(Classes) - 1
-	lib := &Library{Bandwidth: bandwidth, Pages: make([][elBins][azBins]Page, n)}
-	var wg sync.WaitGroup
-	gate := make(chan struct{}, 4)
-	for c := range n {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			gate <- struct{}{}
-			defer func() { <-gate }()
-			r := rand.New(rand.NewPCG(seed, uint64(c)))
-			k := &Classes[c]
-			for e := range elBins {
-				for a := range azBins {
-					var acc pageSum
-					for range perPage {
-						az := math.Abs(float64(a)*5 + (r.Float64()-0.5)*7)
-						if az > 180 {
-							az = 360 - az
-						}
-						if r.IntN(2) == 0 {
-							az = -az
-						}
-						el := (float64(e) + r.Float64()) * 15
-						p := looks(k.ID, r.Uint64()|1<<63, signature.Look{Az: az, El: el, Frequency: frequency, Bandwidth: bandwidth, Pol: "HH"})
-						acc.add(p.Sigma, p.Bin, 1/p.Spread, Projected(k.Length, k.Width, k.Height, az, el), 1)
-					}
-					lib.Pages[c][e][a] = acc.page()
-				}
-			}
-		}()
-	}
-	wg.Wait()
-	return lib
 }
 
 // pageSum gathers looks for one page.

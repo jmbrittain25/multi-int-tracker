@@ -3,7 +3,7 @@ package fusion
 import (
 	"math"
 
-	"github.com/jmbrittain25/in-cluster-viz/internal/geo"
+	"github.com/jmbrittain25/multi-int-tracker/internal/geo"
 )
 
 // mat4 is a 4x4 matrix over east, north, east speed, north speed.

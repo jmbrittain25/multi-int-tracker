@@ -9,10 +9,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jmbrittain25/in-cluster-viz/internal/feed"
-	"github.com/jmbrittain25/in-cluster-viz/internal/geo"
-	"github.com/jmbrittain25/in-cluster-viz/internal/hifi/world"
-	"github.com/jmbrittain25/in-cluster-viz/internal/wire"
+	"github.com/jmbrittain25/multi-int-tracker/internal/feed"
+	"github.com/jmbrittain25/multi-int-tracker/internal/geo"
+	"github.com/jmbrittain25/multi-int-tracker/internal/terrain"
+	"github.com/jmbrittain25/multi-int-tracker/internal/wire"
 )
 
 // Tracker turns measurements, given in order of availability, into track
@@ -217,7 +217,7 @@ func whereabouts(mode string, lon, lat, east, north float64) (wire.Kind, [4]floa
 	}
 	water := 0.0
 	for _, d := range [9][2]float64{{0, 0}, {1, 0}, {-1, 0}, {0, 1}, {0, -1}, {0.7, 0.7}, {-0.7, 0.7}, {0.7, -0.7}, {-0.7, -0.7}} {
-		if x, y := geo.Step(lon, lat, d[0]*east, d[1]*north); world.IsWater(x, y) {
+		if x, y := geo.Step(lon, lat, d[0]*east, d[1]*north); terrain.IsWater(x, y) {
 			water += 1.0 / 9
 		}
 	}

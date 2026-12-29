@@ -4,11 +4,11 @@ import (
 	"math"
 	"sort"
 
-	"github.com/jmbrittain25/in-cluster-viz/internal/feed"
-	"github.com/jmbrittain25/in-cluster-viz/internal/geo"
-	"github.com/jmbrittain25/in-cluster-viz/internal/hifi/class"
-	"github.com/jmbrittain25/in-cluster-viz/internal/hifi/world"
-	"github.com/jmbrittain25/in-cluster-viz/internal/wire"
+	"github.com/jmbrittain25/multi-int-tracker/internal/class"
+	"github.com/jmbrittain25/multi-int-tracker/internal/feed"
+	"github.com/jmbrittain25/multi-int-tracker/internal/geo"
+	"github.com/jmbrittain25/multi-int-tracker/internal/terrain"
+	"github.com/jmbrittain25/multi-int-tracker/internal/wire"
 )
 
 // Every feed answers the same question in its own words: what kind of thing is
@@ -225,7 +225,7 @@ func Water(lon, lat float64, r [3]float64) float64 {
 		x, y := d[0]*major, d[1]*minor
 		lo, la := geo.Step(lon, lat, x*c-y*s, x*s+y*c)
 		n += w
-		if world.IsWater(lo, la) {
+		if terrain.IsWater(lo, la) {
 			wet += w
 		}
 	}

@@ -3,7 +3,7 @@ package tracker
 import (
 	"testing"
 
-	"github.com/jmbrittain25/in-cluster-viz/internal/wire"
+	"github.com/jmbrittain25/multi-int-tracker/internal/wire"
 )
 
 // A new track is reported within seconds, and then at the usual pace.

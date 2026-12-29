@@ -4,7 +4,7 @@ import (
 	"math"
 	"slices"
 
-	"github.com/jmbrittain25/in-cluster-viz/internal/feed"
+	"github.com/jmbrittain25/multi-int-tracker/internal/feed"
 )
 
 // Features lets every track carry an estimate of what the thing looks like in

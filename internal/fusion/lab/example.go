@@ -4,8 +4,8 @@ import (
 	"cmp"
 	"slices"
 
-	"github.com/jmbrittain25/in-cluster-viz/internal/feedtracker"
-	"github.com/jmbrittain25/in-cluster-viz/internal/fusion"
+	"github.com/jmbrittain25/multi-int-tracker/internal/feedtracker"
+	"github.com/jmbrittain25/multi-int-tracker/internal/fusion"
 )
 
 // Example is what happened to one true entity, to draw it.

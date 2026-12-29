@@ -1,7 +1,7 @@
 """Judges a tracker as the map shows it: moment by moment, by what had been
 issued by then. A check of internal/score that shares no code with it.
 
-  python3 docs/hifi/checks/tracker_map.py /tmp/x 48 60     from hour 48 to 60
+  python3 docs/tracker/checks/tracker_map.py /tmp/x 48 60     from hour 48 to 60
 
 The folder is that of tracker.py. With "old" as fourth argument it counts as the
 scores did before: points issued only later count, tracks that were dropped after

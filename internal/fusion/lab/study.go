@@ -1,7 +1,7 @@
 package lab
 
 import (
-	"github.com/jmbrittain25/in-cluster-viz/internal/fusion"
+	"github.com/jmbrittain25/multi-int-tracker/internal/fusion"
 )
 
 // Study teaches the library from entities that reported what they are, as the

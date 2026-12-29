@@ -3,8 +3,8 @@ package feedtracker
 import (
 	"math"
 
-	"github.com/jmbrittain25/in-cluster-viz/internal/geo"
-	"github.com/jmbrittain25/in-cluster-viz/internal/wire"
+	"github.com/jmbrittain25/multi-int-tracker/internal/geo"
+	"github.com/jmbrittain25/multi-int-tracker/internal/wire"
 )
 
 // The filter is an interacting multiple model estimator with two motion models,

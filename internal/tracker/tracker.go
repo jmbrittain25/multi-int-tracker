@@ -1,6 +1,7 @@
-// Package tracker is the prototype's stand-in for the real tracker: a constant
-// velocity Kalman filter for each object with nearest-match association. It
-// sees measurements only, never the truth.
+// Package tracker is the simple tracker for plain measurements at a high rate,
+// live over Kafka or from a recording: a constant velocity Kalman filter for each
+// object with nearest-match association. It sees measurements only, never the
+// truth. The tracker for the richer feeds is in internal/feedtracker.
 package tracker
 
 import (
@@ -8,8 +9,8 @@ import (
 	"math"
 	"sort"
 
-	"github.com/jmbrittain25/in-cluster-viz/internal/geo"
-	"github.com/jmbrittain25/in-cluster-viz/internal/wire"
+	"github.com/jmbrittain25/multi-int-tracker/internal/geo"
+	"github.com/jmbrittain25/multi-int-tracker/internal/wire"
 )
 
 type Config struct {

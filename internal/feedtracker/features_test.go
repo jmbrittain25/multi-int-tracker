@@ -4,7 +4,7 @@ import (
 	"math"
 	"testing"
 
-	"github.com/jmbrittain25/in-cluster-viz/internal/feed"
+	"github.com/jmbrittain25/multi-int-tracker/internal/feed"
 )
 
 // strength is a state of one number: the mean radar cross section.

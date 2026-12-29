@@ -1,6 +1,6 @@
 # The basic tracker
 
-`sim feed-tracker` (`internal/feedtracker`) watches the input prefix and writes one file per track point.
+`tracker feeds` (`internal/feedtracker`) watches the input prefix and writes one file per track point.
 It is meant to be simple and sound, not the best tracker possible.
 
 ## How it works
@@ -23,7 +23,7 @@ It is meant to be simple and sound, not the best tracker possible.
 
 ## Checks
 
-`docs/hifi/checks/tracker.py` compares track files with the truth and shares no code with the tracker. A track belongs
+`docs/tracker/checks/tracker.py` compares track files with the truth and shares no code with the tracker. A track belongs
 to the entity that gave most of its measurements.
 
 **These figures are out of sample.** The changes below were chosen on two windows of the 72 h run (seed 1, hours 0-12
@@ -60,7 +60,7 @@ before the last fix, but every choice was made on the 72 h run. Before is the tr
 
 They were 394 m typical error, 21 % of objects untracked, 40 % of tracks without an object, and a velocity uncertainty
 that held 46 % of the time instead of 95 %. Hours 0-12 and 48-60 score alike, with the old tracker and the new: **nothing
-degrades with time.** Most of it was the counting (`internal/score`, `internal/store`):
+degrades with time.** Most of it was the counting (`internal/score`, `internal/store` in [in-cluster-viz](https://github.com/jmbrittain25/in-cluster-viz)):
 
 | Cause | Effect | Now |
 |---|---|---|
@@ -71,7 +71,7 @@ degrades with time.** Most of it was the counting (`internal/score`, `internal/s
 | Speed up or down was held to 1 mm/s for ships, which heave | Outside the ellipsoid nearly always (sea: 28 % inside) | Tracker: 0.3 m/s at sea, 0.7 m/s on roads |
 
 The new scores of the check run, from the map's own scorer in a database of its own (tracker before its last small fix):
-27 % of objects untracked, 1.7 % of tracks without an object, 301 m, velocity inside 85 %. `docs/hifi/checks/tracker_map.py`,
+27 % of objects untracked, 1.7 % of tracks without an object, 301 m, velocity inside 85 %. `docs/tracker/checks/tracker_map.py`,
 which shares no code with it, gives:
 
 | Seed 5, 12 h | Counted as before, old tracker | Counted anew, old tracker | Counted anew, new tracker |
@@ -108,16 +108,16 @@ The S3 comparison, the restart and `-feeds mti` were measured on an earlier 4 h 
 
 ## Plots
 
-![Map](../plots/tracker/map.png)
+![Map](plots/map.png)
 Seed 5. Tracks lie on the roads, lanes and airways. Straight orange lines across bends are gaps; those across the sea are wrong joins or aircraft taken for vehicles.
 
-![Errors](../plots/tracker/errors.png)
+![Errors](plots/errors.png)
 The last bin, 12 and more, is wrong association. On the ground and at sea such tracks also make projections err more than stated.
 
-![Story](../plots/tracker/story.png)
+![Story](plots/story.png)
 One ship over 12 h: the name comes after 40 minutes and settles the class at once.
 
-![Completeness](../plots/tracker/completeness.png)
+![Completeness](plots/completeness.png)
 Nearly all moving ships have a track. Of the vehicles, a quarter seen three times in an hour have none at a given moment. Small ground classes are mixed up.
 
 ## Known limits

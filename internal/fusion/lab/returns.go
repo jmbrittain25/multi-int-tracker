@@ -5,7 +5,7 @@ import (
 	"math"
 	"slices"
 
-	"github.com/jmbrittain25/in-cluster-viz/internal/fusion"
+	"github.com/jmbrittain25/multi-int-tracker/internal/fusion"
 )
 
 // Return is about entities that come back after a gap of From to To hours

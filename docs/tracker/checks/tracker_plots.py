@@ -25,8 +25,8 @@ def grid(ax, axis="both"):
 
 
 def coast(ax, box):
-    """Water from the simulator's own mask, for orientation."""
-    path = os.path.join(os.path.dirname(__file__), "../../../internal/hifi/world/data/water.bin.gz")
+    """Water from the mask of internal/terrain, for orientation."""
+    path = os.path.join(os.path.dirname(__file__), "../../../internal/terrain/data/water.bin.gz")
     if not os.path.exists(path):
         return
     w, h, per = 16 * 1200, 12 * 1200, 1200

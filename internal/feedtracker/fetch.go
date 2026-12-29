@@ -3,8 +3,8 @@ package feedtracker
 import (
 	"context"
 
-	"github.com/jmbrittain25/in-cluster-viz/internal/feed"
-	"github.com/jmbrittain25/in-cluster-viz/internal/objstore"
+	"github.com/jmbrittain25/multi-int-tracker/internal/feed"
+	"github.com/jmbrittain25/multi-int-tracker/internal/objstore"
 )
 
 // Fetch reads and checks measurement files, for others that read the same feeds.

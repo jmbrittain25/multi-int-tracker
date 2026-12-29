@@ -13,11 +13,11 @@ import (
 
 	"golang.org/x/sync/errgroup"
 
-	"github.com/jmbrittain25/in-cluster-viz/internal/feed"
-	"github.com/jmbrittain25/in-cluster-viz/internal/objstore"
+	"github.com/jmbrittain25/multi-int-tracker/internal/feed"
+	"github.com/jmbrittain25/multi-int-tracker/internal/objstore"
 )
 
-// Helpers for docs/hifi/checks/tracker.py, which compares tracks with the truth.
+// Helpers for docs/tracker/checks/tracker.py, which compares tracks with the truth.
 // They run only when asked for:
 //
 //	EVAL_DIR=/tmp/x EVAL_RUN=runs/demo go test ./internal/feedtracker -run Dump -count 1

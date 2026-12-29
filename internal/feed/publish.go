@@ -7,7 +7,7 @@ import (
 
 	"golang.org/x/sync/errgroup"
 
-	"github.com/jmbrittain25/in-cluster-viz/internal/objstore"
+	"github.com/jmbrittain25/multi-int-tracker/internal/objstore"
 )
 
 // Publisher writes files so that a Watcher can find them in little time and

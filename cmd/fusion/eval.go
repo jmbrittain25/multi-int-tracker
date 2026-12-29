@@ -11,9 +11,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jmbrittain25/in-cluster-viz/internal/feedtracker"
-	"github.com/jmbrittain25/in-cluster-viz/internal/fusion"
-	"github.com/jmbrittain25/in-cluster-viz/internal/fusion/lab"
+	"github.com/jmbrittain25/multi-int-tracker/internal/feedtracker"
+	"github.com/jmbrittain25/multi-int-tracker/internal/fusion"
+	"github.com/jmbrittain25/multi-int-tracker/internal/fusion/lab"
 )
 
 // uses reads a list such as features,reports,images,signals.

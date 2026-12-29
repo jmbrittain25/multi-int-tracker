@@ -13,7 +13,7 @@ import (
 
 	"golang.org/x/sync/errgroup"
 
-	"github.com/jmbrittain25/in-cluster-viz/internal/objstore"
+	"github.com/jmbrittain25/multi-int-tracker/internal/objstore"
 )
 
 // Bucket is what a Watcher needs of a store. *objstore.Store is one.

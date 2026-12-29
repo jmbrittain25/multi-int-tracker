@@ -10,12 +10,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jmbrittain25/in-cluster-viz/internal/feed"
-	"github.com/jmbrittain25/in-cluster-viz/internal/feedtracker"
-	"github.com/jmbrittain25/in-cluster-viz/internal/fusion"
-	"github.com/jmbrittain25/in-cluster-viz/internal/fusion/lab"
-	"github.com/jmbrittain25/in-cluster-viz/internal/hifi/run"
-	"github.com/jmbrittain25/in-cluster-viz/internal/objstore"
+	"github.com/jmbrittain25/multi-int-tracker/internal/feed"
+	"github.com/jmbrittain25/multi-int-tracker/internal/feedtracker"
+	"github.com/jmbrittain25/multi-int-tracker/internal/fusion"
+	"github.com/jmbrittain25/multi-int-tracker/internal/fusion/lab"
+	"github.com/jmbrittain25/multi-int-tracker/internal/objstore"
 )
 
 // With S3 at hand: the fusion reads what sensors and tracker wrote, writes only
@@ -34,12 +33,7 @@ func TestRunOnS3(t *testing.T) {
 	}
 	root := fmt.Sprintf("runs/fusion-test-%d", time.Now().UnixNano())
 	defer store.RemoveAll(context.WithoutCancel(ctx), root+"/")
-	cfg, err := run.Load("")
-	if err != nil {
-		t.Fatal(err)
-	}
-	cfg.Duration, cfg.Seed = 25*time.Minute, 12
-	rec, err := lab.Record(ctx, cfg, func(time.Time, int) {})
+	rec, err := lab.Load("../lab/testdata/levant.gob.zst", 25*time.Minute)
 	if err != nil {
 		t.Fatal(err)
 	}

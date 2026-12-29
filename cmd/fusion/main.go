@@ -2,6 +2,7 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"flag"
 	"fmt"
@@ -9,11 +10,10 @@ import (
 	"os/signal"
 	"runtime/pprof"
 	"syscall"
-	"time"
 
-	"github.com/jmbrittain25/in-cluster-viz/internal/fusion"
-	"github.com/jmbrittain25/in-cluster-viz/internal/fusion/lab"
-	"github.com/jmbrittain25/in-cluster-viz/internal/hifi/run"
+	"github.com/jmbrittain25/multi-int-tracker/internal/fusion"
+	"github.com/jmbrittain25/multi-int-tracker/internal/fusion/lab"
+	"github.com/jmbrittain25/multi-int-tracker/internal/objstore"
 )
 
 func main() {
@@ -31,37 +31,39 @@ func main() {
 	var err error
 	switch os.Args[1] {
 	case "record":
-		config := fs.String("config", "", "settings of the simulator")
-		duration := fs.Duration("duration", 6*time.Hour, "simulated time")
-		seed := fs.Uint64("seed", 1, "another seed is another world")
+		name := fs.String("run", env("RUN_PREFIX", "runs/demo"), "prefix of a finished run of the simulator in the bucket")
 		out := fs.String("o", "recording.gob.zst", "file to write")
 		fs.Parse(os.Args[2:])
-		var cfg run.Config
-		if cfg, err = run.Load(*config); err == nil {
-			cfg.Duration, cfg.Seed = *duration, *seed
+		var store *objstore.Store
+		if store, err = objstore.Open(objstore.FromEnv()); err == nil {
 			var rec *lab.Recording
-			began := time.Now()
-			rec, err = lab.Record(ctx, cfg, func(now time.Time, n int) {
-				fmt.Fprintf(os.Stderr, "%s  %d files  %.0f s\n", now.Format("15:04"), n, time.Since(began).Seconds())
-			})
+			rec, err = lab.FromRun(ctx, store, *name, func(read, of int) { fmt.Fprintf(os.Stderr, "%d of %d files\n", read, of) })
 			if err == nil {
 				err = rec.Save(*out)
 			}
 		}
 	case "library":
-		looks := fs.Int("looks", 48, "looks behind each page")
+		in := fs.String("i", "-", "labelled looks to learn from, as sim looks writes them; - is standard input")
 		out := fs.String("o", "internal/fusion/physics.gob.zst", "file to write")
 		wrong := fs.Float64("wrong", 0, "spoil the library that comes with the program by so many decibels instead, to test with")
 		fs.Parse(os.Args[2:])
-		var b []byte
 		var l fusion.Libraries
 		if *wrong > 0 {
 			l = fusion.Physics().Wrong(*wrong, 1)
 		} else {
-			l = fusion.PhysicsLibraries(*looks, 7)
+			from := os.Stdin
+			if *in != "-" {
+				if from, err = os.Open(*in); err != nil {
+					break
+				}
+			}
+			l, err = fusion.BuildLibraries(bufio.NewReaderSize(from, 1<<20))
 		}
-		if b, err = l.Encode(); err == nil {
-			err = os.WriteFile(*out, b, 0o644)
+		if err == nil {
+			var b []byte
+			if b, err = l.Encode(); err == nil {
+				err = os.WriteFile(*out, b, 0o644)
+			}
 		}
 	case "run":
 		err = liveRun(ctx, fs, os.Args[2:])

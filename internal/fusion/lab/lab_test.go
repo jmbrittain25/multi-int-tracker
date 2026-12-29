@@ -2,26 +2,22 @@ package lab
 
 import (
 	"maps"
+	"os"
 	"testing"
-	"time"
 
-	"github.com/jmbrittain25/in-cluster-viz/internal/fusion"
-	"github.com/jmbrittain25/in-cluster-viz/internal/hifi/run"
+	"github.com/jmbrittain25/multi-int-tracker/internal/fusion"
 )
 
 // TestFusionHelps replays a little of a simulated world that nothing was learned
-// from. The fusion must do clearly better than the tracker alone, mix entities
+// from: 50 minutes of seed 11 between 30 and 37 degrees east and north, without
+// signals. `fusion record` made the recording from a run of multi-int-sim. The fusion must do clearly better than the tracker alone, mix entities
 // up no more, and give the same answer twice.
 func TestFusionHelps(t *testing.T) {
-	if testing.Short() {
-		t.Skip("takes half a minute")
+	path := os.Getenv("LAB_RUN") // a recording of a whole run, for a check that means more
+	if path == "" {
+		path = "testdata/levant.gob.zst"
 	}
-	cfg, err := run.Load("")
-	if err != nil {
-		t.Fatal(err)
-	}
-	cfg.Duration, cfg.Seed = 50*time.Minute, 11
-	r, err := Record(t.Context(), cfg, func(time.Time, int) {})
+	r, err := Load(path, 0)
 	if err != nil {
 		t.Fatal(err)
 	}

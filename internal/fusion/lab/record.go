@@ -1,15 +1,18 @@
-// Package lab makes and replays recordings of the simulator in one compact file,
-// to develop and measure the fusion without S3 in between. The files that the
+// Package lab turns finished runs of multi-int-sim into recordings of one compact
+// file and replays them, to develop and measure the fusion without S3 in between. The files that the
 // fusion sees are the same; the truth beside them is for scoring and for
 // training only.
 package lab
 
 import (
 	"bufio"
+	"bytes"
 	"cmp"
 	"context"
 	"encoding/gob"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"slices"
@@ -17,13 +20,12 @@ import (
 	"time"
 
 	"github.com/klauspost/compress/zstd"
+	"github.com/parquet-go/parquet-go"
 	"golang.org/x/sync/errgroup"
 
-	"github.com/jmbrittain25/in-cluster-viz/internal/feed"
-	"github.com/jmbrittain25/in-cluster-viz/internal/hifi"
-	"github.com/jmbrittain25/in-cluster-viz/internal/hifi/run"
-	"github.com/jmbrittain25/in-cluster-viz/internal/hifi/space"
-	"github.com/jmbrittain25/in-cluster-viz/internal/hifi/world"
+	"github.com/jmbrittain25/multi-int-tracker/internal/feed"
+	"github.com/jmbrittain25/multi-int-tracker/internal/objstore"
+	"github.com/jmbrittain25/multi-int-tracker/internal/wire"
 )
 
 // Item is one file of any measurement feed but the raw images, in order of delivery. One of
@@ -75,6 +77,7 @@ type State struct {
 	Alt        float32
 	VE, VN, VU float32
 	Domain     uint8
+	Away       bool // outside the region: nothing else here is known
 }
 
 // Recording is one simulated run.
@@ -89,69 +92,86 @@ type head struct {
 	Items      int
 }
 
-// Record simulates and keeps everything that is delivered before the end. say,
-// if not nil, hears of the progress.
-func Record(ctx context.Context, cfg run.Config, say func(now time.Time, items int)) (*Recording, error) {
-	cfg.World.Seed, cfg.World.Start = cfg.Seed, cfg.Start
-	w, err := world.New(cfg.World)
+// FromRun reads a finished run of the simulator from S3, with its truth. What
+// arrives only after the end is not in it, nor are raw images. say, if not nil,
+// hears of the progress.
+func FromRun(ctx context.Context, s *objstore.Store, run string, say func(read, of int)) (*Recording, error) {
+	run = strings.Trim(run, "/")
+	clock, err := feed.ReadClock(ctx, s, run)
 	if err != nil {
+		return nil, fmt.Errorf("%s is not a run: %w", run, err)
+	}
+	if clock.State != "done" {
+		return nil, fmt.Errorf("%s is not finished yet: it is %s, at %s", run, clock.State, clock.Now.Format(time.RFC3339))
+	}
+	rec := &Recording{Start: clock.Start, End: clock.End, Beings: map[string]*Being{}}
+	if err := rec.beings(ctx, s, run); err != nil {
 		return nil, err
 	}
-	end := cfg.Start.Add(cfg.Duration)
-	systems, err := run.Systems(hifi.Env{Seed: cfg.Seed, Start: cfg.Start, End: end, World: w}, cfg)
-	if err != nil {
+	type link struct {
+		entities []string
+		note     string
+	}
+	links := map[string]*link{}
+	if err := each(ctx, s, run+"/"+feed.Truth+"/links/", func(l *feed.LinkRow) {
+		k := links[l.ID]
+		if k == nil {
+			k = &link{note: l.Note}
+			links[l.ID] = k
+		}
+		if l.Entity != "" {
+			k.entities = append(k.entities, l.Entity)
+		}
+	}); err != nil {
 		return nil, err
 	}
-	var sats []*space.Satellite
-	for _, s := range systems {
-		sats = append(sats, s.Satellites()...)
-	}
-	rec := &Recording{Start: cfg.Start, End: end, Beings: map[string]*Being{}}
-	order := make([]*Being, len(w.Entities()))
-	for i, e := range w.Entities() {
-		order[i] = &Being{ID: e.ID, Class: e.Class.ID, Persona: string(e.Persona), Address: e.Address, Length: e.Length, Width: e.Width, Height: e.Height}
-		rec.Beings[e.ID] = order[i]
-	}
-	for now := cfg.Start; now.Before(end); now = now.Add(time.Second) {
-		since := now.Sub(cfg.Start)
-		if since%space.OrbitEvery == 0 {
-			for _, s := range sats {
-				if err := s.Renew(now); err != nil {
-					return nil, err
-				}
+	var files []feed.File
+	for _, f := range feed.Measurements {
+		if f == feed.Imagery {
+			continue
+		}
+		in := run + "/" + feed.In
+		list, err := s.List(ctx, in+"/"+f+"/")
+		if err != nil {
+			return nil, err
+		}
+		for _, o := range list {
+			k, err := feed.ParseKey(in, o.Key)
+			if err != nil {
+				return nil, err
+			}
+			if k.Available.Before(clock.End) {
+				files = append(files, k)
 			}
 		}
-		if since%time.Minute == 0 {
-			for i, s := range w.States() {
-				order[i].States = append(order[i].States, State{s.Lon, s.Lat, float32(s.Alt), float32(s.VE), float32(s.VN), float32(s.VU), uint8(s.Domain)})
-			}
-		}
-		if say != nil && since%(10*time.Minute) == 0 {
-			say(now, len(rec.Items))
-		}
-		found := make([][]Item, len(systems))
+	}
+	rec.Items = make([]Item, len(files))
+	const batch = 5000
+	for from := 0; from < len(files); from += batch {
 		g, gctx := errgroup.WithContext(ctx)
-		for i, s := range systems {
+		g.SetLimit(32)
+		for i := from; i < min(from+batch, len(files)); i++ {
 			g.Go(func() error {
-				var bad error
-				err := s.Step(gctx, func(it hifi.Item) {
-					if it.Header.Feed == feed.Imagery || it.Header.Feed == feed.Tasks || !it.Header.Available.Before(end) {
-						return
-					}
-					o, err := decode(it)
-					bad = errors.Join(bad, err)
-					found[i] = append(found[i], o)
-				})
-				return errors.Join(err, bad)
+				f := &files[i]
+				b, err := s.Get(gctx, f.Key)
+				if err != nil {
+					return err
+				}
+				l := links[f.ID]
+				if l == nil {
+					return fmt.Errorf("the truth does not know %s", f.Key)
+				}
+				rec.Items[i], err = decode(f.Feed, b)
+				rec.Items[i].Entities, rec.Items[i].Note = l.entities, l.note
+				return err
 			})
 		}
 		if err := g.Wait(); err != nil {
 			return nil, err
 		}
-		for _, f := range found {
-			rec.Items = append(rec.Items, f...)
+		if say != nil {
+			say(min(from+batch, len(files)), len(files))
 		}
-		w.Step()
 	}
 	slices.SortStableFunc(rec.Items, func(a, b Item) int {
 		x, y := a.Header(), b.Header()
@@ -160,13 +180,56 @@ func Record(ctx context.Context, cfg run.Config, say func(now time.Time, items i
 	return rec, nil
 }
 
-func decode(it hifi.Item) (Item, error) {
-	o := Item{Entities: it.Entities, Note: it.Note}
-	b, err := it.Data()
+// beings reads the true entities and where they were in each minute.
+func (r *Recording) beings(ctx context.Context, s *objstore.Store, run string) error {
+	b, err := s.Get(ctx, run+"/"+feed.Truth+"/entities.json")
 	if err != nil {
-		return o, err
+		return err
 	}
-	v, err := feed.Decode(it.Header.Feed, b)
+	var es []feed.Entry
+	if err := json.Unmarshal(b, &es); err != nil {
+		return err
+	}
+	minutes := int((r.End.Sub(r.Start) + time.Minute - 1) / time.Minute)
+	for _, e := range es {
+		b := &Being{ID: e.ID, Class: e.Class, Persona: e.Persona, Address: e.Address, Length: e.Length, Width: e.Width, Height: e.Height, States: make([]State, minutes)}
+		for i := range b.States { // the truth has no rows for who is outside the region
+			b.States[i] = State{Domain: uint8(wire.ParseKind(e.Kind)), Away: true}
+		}
+		r.Beings[e.ID] = b
+	}
+	return each(ctx, s, run+"/"+feed.Truth+"/states/", func(t *feed.StateRow) {
+		since := time.UnixMilli(t.T).Sub(r.Start)
+		if b := r.Beings[t.Object]; b != nil && since%time.Minute == 0 && since >= 0 && int(since/time.Minute) < minutes {
+			b.States[since/time.Minute] = State{t.Lon, t.Lat, t.Alt, t.VE, t.VN, t.VU, uint8(wire.ParseKind(t.Kind)), false}
+		}
+	})
+}
+
+// each hands over the rows of every Parquet file under a prefix, in order.
+func each[T any](ctx context.Context, s *objstore.Store, prefix string, f func(*T)) error {
+	list, err := s.List(ctx, prefix)
+	if err != nil {
+		return err
+	}
+	for _, o := range list {
+		b, err := s.Get(ctx, o.Key)
+		if err != nil {
+			return err
+		}
+		rows, err := parquet.Read[T](bytes.NewReader(b), int64(len(b)))
+		if err != nil {
+			return fmt.Errorf("%s: %w", o.Key, err)
+		}
+		for i := range rows {
+			f(&rows[i])
+		}
+	}
+	return nil
+}
+
+func decode(name string, b []byte) (o Item, err error) {
+	v, err := feed.Decode(name, b)
 	switch v := v.(type) {
 	case *feed.Detection:
 		v.HRR.Profile = append(make([]float32, 0, len(v.HRR.Profile)), v.HRR.Profile...) // without room to grow

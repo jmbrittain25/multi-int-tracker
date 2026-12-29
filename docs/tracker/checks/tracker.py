@@ -1,7 +1,7 @@
 """Compares the tracks of a run with its truth, from the files alone.
 
   EVAL_DIR=/tmp/x EVAL_RUN=runs/demo go test ./internal/feedtracker -run Dump -count 1
-  python3 docs/hifi/checks/tracker.py /tmp/x [folder for plots]
+  python3 docs/tracker/checks/tracker.py /tmp/x [folder for plots]
 
 The first line copies the run from S3. This script shares no code with the
 tracker. It takes the entity that gave most of a track's measurements as what

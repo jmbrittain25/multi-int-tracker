@@ -117,7 +117,7 @@ section says how a tracker could take it.
 
 ### What to ask of the tracker's developers
 
-To put numbers on this, I built the alternatives into this repository's simple tracker and ran
+To put numbers on this, I built the alternatives into the simple tracker here and ran
 the fusion behind each of them, on the same two days as the results below.
 
 ![What a different tracker would change](plots/tracker.png)
@@ -147,7 +147,7 @@ In the order in which I would ask:
 
 The simple tracker shows it as an example: `internal/feedtracker/features.go` is all that a
 tracker needs to know, `internal/fusion/trackstate.go` is the state. It is off unless asked for
-(`sim feed-tracker -features state`), and `-features none` is purely kinematic.
+(`tracker feeds -features state`), and `-features none` is purely kinematic.
 
 Three things to watch:
 
@@ -394,7 +394,7 @@ it stays at 2, which has the best identity F1.
 - **The score from the fusion works inside one process only**, so it does not fit a tracker of many
   processes. The state in each track does.
 - **The map shows fused tracks, but not the entity memory.** Start it with `TRACKS=fusion` (see
-  `compose.hifi.yaml`). Probabilities and older versions are only in the files.
+  `compose.hifi.yaml` in [in-cluster-viz](https://github.com/jmbrittain25/in-cluster-viz)). Probabilities and older versions are only in the files.
 
 ## Next steps
 

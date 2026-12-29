@@ -1,8 +1,9 @@
 // Package class lists the kinds of entity in the simulation. They are generic:
-// sizes, speeds and signatures are typical of the kind, not of a real model.
+// sizes, speeds and signatures are typical of the kind, not of a real model. The
+// classifier and trackers name classes by these IDs.
 package class
 
-import "github.com/jmbrittain25/in-cluster-viz/internal/wire"
+import "github.com/jmbrittain25/multi-int-tracker/internal/wire"
 
 type Class struct {
 	ID    string // as written in classification files

@@ -4,9 +4,9 @@ import (
 	"math"
 	"sort"
 
-	"github.com/jmbrittain25/in-cluster-viz/internal/feedtracker"
-	"github.com/jmbrittain25/in-cluster-viz/internal/fusion"
-	"github.com/jmbrittain25/in-cluster-viz/internal/geo"
+	"github.com/jmbrittain25/multi-int-tracker/internal/feedtracker"
+	"github.com/jmbrittain25/multi-int-tracker/internal/fusion"
+	"github.com/jmbrittain25/multi-int-tracker/internal/geo"
 )
 
 // Report is everything that is measured of one replay.
@@ -369,6 +369,9 @@ func (r *Recording) At(b *Being, t float64) (lon, lat float64, ok bool) {
 	// Cubic through both places and speeds.
 	f := x - float64(i)
 	a, c := &b.States[i], &b.States[i+1]
+	if a.Away || c.Away {
+		return 0, 0, false
+	}
 	de, dn := geo.Offset(a.Lon, a.Lat, c.Lon, c.Lat)
 	h := func(d, v0, v1 float64) float64 {
 		return d*(3*f*f-2*f*f*f) + 60*v0*(f-2*f*f+f*f*f) + 60*v1*(f*f*f-f*f)

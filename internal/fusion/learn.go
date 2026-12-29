@@ -6,7 +6,7 @@ import (
 	"math"
 	"slices"
 
-	"github.com/jmbrittain25/in-cluster-viz/internal/wire"
+	"github.com/jmbrittain25/multi-int-tracker/internal/wire"
 )
 
 // Labelled is a node whose entity is known: from the truth of a simulation, or,

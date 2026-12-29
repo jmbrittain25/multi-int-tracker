@@ -1,0 +1,47 @@
+# The basic tracker on the files of a simulator that runs already, or did.
+#   docker compose up -d --build                      runs/<RUN>/in to runs/<RUN>/out
+#   docker compose --profile fusion up -d --build     also the fusion, to runs/<RUN>/fusion
+# It joins the network of the S3 server: that of `docker compose up` in multi-int-sim,
+# or NETWORK=in-cluster-viz-hifi_default for the one of in-cluster-viz, which starts
+# all of this itself.
+name: multi-int-tracker
+
+x-app: &app
+  image: multi-int-tracker:dev
+  build: .
+  environment:
+    S3_ENDPOINT: ${S3_ENDPOINT:-s3:7070}
+    S3_BUCKET: ${S3_BUCKET:-viz}
+    AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-vizlocal}
+    AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-vizlocal-secret}
+    FEED_IN_PREFIX: runs/${RUN:-demo}/in
+    FEED_OUT_PREFIX: runs/${RUN:-demo}/out
+  read_only: true
+  cap_drop: [ALL]
+  restart: unless-stopped
+  networks: [feeds]
+
+services:
+  tracker:
+    <<: *app
+    command: ["tracker", "feeds"]
+    mem_limit: 1500m
+
+  # kinematic stands in for an existing low-latency tracker: it sees MTI only, and
+  # no features unless TRACKER_FEATURES is own (it compares sizes) or state (see
+  # docs/fusion/REPORT.md). Another choice needs another RUN.
+  kinematic:
+    <<: *app
+    profiles: [fusion]
+    command: ["tracker", "feeds", "-feeds", "mti", "-features", "${TRACKER_FEATURES:-none}", "-out", "runs/${RUN:-demo}/kinematic"]
+    mem_limit: 1500m
+  fusion:
+    <<: *app
+    profiles: [fusion]
+    command: ["fusion", "run", "-in", "runs/${RUN:-demo}/in", "-tracks", "runs/${RUN:-demo}/kinematic", "-out", "runs/${RUN:-demo}/fusion"]
+    mem_limit: 4g
+
+networks:
+  feeds:
+    name: ${NETWORK:-multi-int-sim_default}
+    external: true

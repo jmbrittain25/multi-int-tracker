@@ -1,7 +1,7 @@
 package lab
 
 import (
-	"github.com/jmbrittain25/in-cluster-viz/internal/feedtracker"
+	"github.com/jmbrittain25/multi-int-tracker/internal/feedtracker"
 )
 
 // Kinematic runs the stand-in for the low-latency tracker over the detections

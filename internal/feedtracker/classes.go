@@ -6,10 +6,10 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/jmbrittain25/in-cluster-viz/internal/feed"
-	"github.com/jmbrittain25/in-cluster-viz/internal/geo"
-	"github.com/jmbrittain25/in-cluster-viz/internal/hifi/class"
-	"github.com/jmbrittain25/in-cluster-viz/internal/wire"
+	"github.com/jmbrittain25/multi-int-tracker/internal/class"
+	"github.com/jmbrittain25/multi-int-tracker/internal/feed"
+	"github.com/jmbrittain25/multi-int-tracker/internal/geo"
+	"github.com/jmbrittain25/multi-int-tracker/internal/wire"
 )
 
 // What kind of thing a track is: a Bayesian product over the published list of
@@ -24,7 +24,7 @@ const beliefFloor = -9
 
 // rcsMedian is what the radar typically reports for a class, over all aspects,
 // in dBsm. A tracker gets such a table from looks at known things; this one
-// comes from runs of the simulator with the truth at hand (docs/hifi/checks/
+// comes from runs of the simulator with the truth at hand (docs/tracker/checks/
 // tracker.py prints it), rounded. Only the spread below decides how much it says.
 var rcsMedian = map[string]float64{
 	"car": 8, "pickup": 10, "box_truck": 14, "tractor_trailer": 17, "bus": 13, "tracked_vehicle": 14, "radar_vehicle": 17,

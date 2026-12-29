@@ -3,7 +3,7 @@ package lab
 import (
 	"slices"
 
-	"github.com/jmbrittain25/in-cluster-viz/internal/fusion"
+	"github.com/jmbrittain25/multi-int-tracker/internal/fusion"
 )
 
 // LearnGate fits the gate on the detections of a recording.

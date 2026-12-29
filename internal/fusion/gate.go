@@ -4,8 +4,8 @@ import (
 	"math"
 	"sort"
 
-	"github.com/jmbrittain25/in-cluster-viz/internal/feed"
-	"github.com/jmbrittain25/in-cluster-viz/internal/wire"
+	"github.com/jmbrittain25/multi-int-tracker/internal/feed"
+	"github.com/jmbrittain25/multi-int-tracker/internal/wire"
 )
 
 // The gate looks at each detection before the tracker does, and says how likely
