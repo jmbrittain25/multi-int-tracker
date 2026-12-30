@@ -1,0 +1,51 @@
+name: checks
+on: [push, pull_request]
+permissions: {contents: read}
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: scripts/companion.sh multi-int-sim
+      - run: scripts/formats.sh check
+      - uses: actions/setup-go@v6
+        with: {go-version-file: go.mod}
+      - run: test -z "$(gofmt -l .)"
+      - run: go vet ./...
+      - run: docker compose up -d s3
+        working-directory: ../multi-int-sim
+      - name: Test
+        run: |
+          . ./.env.dev
+          go test ./...
+  # A fresh run of the simulator through the tracker and the fusion, as the README starts them.
+  run:
+    runs-on: ubuntu-latest
+    env: {SPEED: "0", DURATION: 50m, SEED: "11"}
+    steps:
+      - uses: actions/checkout@v5
+      - run: scripts/companion.sh multi-int-sim
+      - uses: actions/setup-go@v6
+        with: {go-version-file: go.mod}
+      - run: docker compose up -d --build && timeout 10m docker compose wait simulator
+        working-directory: ../multi-int-sim
+      - run: docker compose --profile fusion up -d --build
+      - name: Wait for tracks of all three
+        run: |
+          timeout 5m bash -c 'cd ../multi-int-sim; until docker compose exec -T s3 grep -q "\"idle\": true" /data/viz/runs/demo/fusion/fusion.json; do sleep 3; done'
+          for d in out/tracks kinematic/tracks fusion/tracks; do
+            n=$(cd ../multi-int-sim && docker compose exec -T s3 find /data/viz/runs/demo/$d -type f | wc -l)
+            echo "$d: $n files"; test "$n" -gt 1000
+          done
+      - name: The fusion must help on the whole run too
+        run: |
+          . ./.env.dev
+          go run ./cmd/fusion record -run runs/demo -o /tmp/run.gob.zst
+          LAB_RUN=/tmp/run.gob.zst go test ./internal/fusion/lab -run TestFusionHelps -v
+      - name: The library must follow from the simulator's signatures
+        run: |
+          (cd ../multi-int-sim && go build -o /tmp/sim ./cmd/sim)
+          /tmp/sim looks | go run ./cmd/fusion library -o /tmp/physics.gob.zst
+          cmp /tmp/physics.gob.zst internal/fusion/physics.gob.zst
+      - if: failure()
+        run: docker compose --profile fusion ps -a && docker compose --profile fusion logs --tail 40
