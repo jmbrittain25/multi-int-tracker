@@ -10,6 +10,7 @@ import (
 	"golang.org/x/sync/errgroup"
 
 	"github.com/jmbrittain25/multi-int-tracker/internal/feed"
+	"github.com/jmbrittain25/multi-int-tracker/internal/geo"
 	"github.com/jmbrittain25/multi-int-tracker/internal/wire"
 )
 
@@ -34,6 +35,12 @@ type Config struct {
 	Count bool
 	// Told, if set, is called at the end of every round.
 	Told func()
+	// Trust holds the claims of the feeds against what radar sees, learns how far
+	// each source can be believed, and lets that weigh in the matching. Off, the
+	// fusion takes every word as it comes.
+	Trust bool
+	// Before is what was learned of sources before, if anything.
+	Before *TrustState
 }
 
 func DefaultConfig() Config {
@@ -60,7 +67,8 @@ type Engine struct {
 	Matched []Attached // interceptions that found their carrier
 	rounds  int
 	rnd     *rand.Rand
-	hook    *hook // nil unless the tracker asks for scores
+	hook    *hook    // nil unless the tracker asks for scores
+	check   *Checker // nil unless feeds are trusted no further than they agree
 }
 
 // Advise makes ready for Score.
@@ -77,9 +85,34 @@ func NewEngine(cfg Config, l *Learned, libs Libraries) *Engine {
 	if cfg.Forget > 0 {
 		g.Forget = cfg.Forget
 	}
-	return &Engine{Config: cfg, Learned: l, Libs: libs, Graph: g, cutter: NewCutter(cfg.Cut, l.Gate),
+	e := &Engine{Config: cfg, Learned: l, Libs: libs, Graph: g, cutter: NewCutter(cfg.Cut, l.Gate),
 		changed: map[*Piece]bool{}, nodes: map[*Piece]*Node{}, lastOf: map[string]*Node{}, reports: map[string][]*feed.Report{},
 		rnd: rand.New(rand.NewPCG(cfg.Seed, 99))}
+	if cfg.Trust {
+		e.check = NewChecker(cfg.Before)
+		g.warn = e.check.Warnings
+	}
+	return e
+}
+
+// Checks is what holds the feeds against each other, or nil if every word is
+// taken as it comes.
+func (e *Engine) Checks() *Checker { return e.check }
+
+// Findings gives what the checks have concluded that is new or changed.
+func (e *Engine) Findings() []feed.Finding {
+	if e.check == nil {
+		return nil
+	}
+	return e.check.News(e.now, e.entityOf)
+}
+
+// entityOf is the entity that a stream of reports is part of.
+func (e *Engine) entityOf(stream string) string {
+	if s := e.Graph.Streams[stream]; s != nil && s.ent != nil {
+		return s.ent.ID
+	}
+	return ""
 }
 
 // Advance moves the clock and runs the rounds that fall due.
@@ -100,7 +133,13 @@ func (e *Engine) Add(v any) {
 	switch v := v.(type) {
 	case *feed.Detection:
 		e.Advance(seconds(v.Available))
-		e.cutter.Detect(v)
+		h := e.cutter.Detect(v)
+		if e.check != nil {
+			e.check.Detect(h)
+			if de, dn, ok := e.check.shiftOf(feed.MTI, v.Sensor); ok {
+				h.Obs.Lon, h.Obs.Lat = geo.Step(h.Obs.Lon, h.Obs.Lat, -de, -dn)
+			}
+		}
 	case *feed.TrackPoint:
 		e.Advance(float64(v.Issued) / 1000)
 		for _, p := range e.cutter.Track(v) {
@@ -113,17 +152,31 @@ func (e *Engine) Add(v any) {
 		e.Advance(seconds(v.Available))
 		if e.Uses.Reports {
 			k := v.System + ":" + v.Address
+			if e.check != nil {
+				k = e.check.Report(v) // two that send one address are told apart
+			}
 			e.reports[k] = append(e.reports[k], v)
 		}
 	case *feed.Classified:
 		e.Advance(seconds(v.Available))
+		if e.check != nil {
+			e.check.Classified(v)
+		}
 		if e.Uses.Images {
 			e.images = append(e.images, v)
 		}
 	case *feed.Signal:
 		e.Advance(seconds(v.Available))
+		if e.check != nil {
+			e.check.Heard(v)
+		}
 		if e.Uses.Signals {
+			weight := 1.0
+			if e.check != nil {
+				v, weight = e.check.heard(v)
+			}
 			h := e.Learned.hear(v)
+			h.ev.Scale(weight)
 			e.signals = append(e.signals, h)
 			e.Graph.prints.add(h.print)
 		}
@@ -202,8 +255,15 @@ func (e *Engine) Round() {
 		n.ent.touch()
 		fresh = append(fresh, n)
 	}
+	if e.check != nil {
+		e.check.index(pieces)
+	}
 	for _, c := range e.images {
-		s, ev := NewSighting(c)
+		flat := 0.1
+		if e.check != nil {
+			c, flat = e.check.classified(c)
+		}
+		s, ev := newSighting(c, flat)
 		dom := wire.Maritime
 		if Water(s.Position.Lon, s.Position.Lat, [3]float64{100, 0, 100}) < 0.5 {
 			dom = wire.Ground
@@ -214,9 +274,17 @@ func (e *Engine) Round() {
 	}
 	e.images = nil
 	if e.OnlyPieces {
+		if e.check != nil {
+			e.check.Run(e.now) // the checks need no matching
+		}
 		return
 	}
 	g.Connect(fresh)
+	var redo []*Node     // to be thought over because trust changed
+	var doubts []*Stream // streams whose place in the graph may change with it
+	if e.check != nil {
+		redo, doubts = e.weigh()
+	}
 	var streams []*Stream
 	var news []*Stream
 	heard := map[*Stream]float64{} // since when there is something new
@@ -224,10 +292,21 @@ func (e *Engine) Round() {
 		var ks []Kin
 		rs := e.reports[k]
 		for _, r := range rs {
-			ks = append(ks, ReportState(r))
+			x := ReportState(r)
+			if e.check != nil {
+				e.check.weighReport(k, r, &x)
+			}
+			ks = append(ks, x)
 		}
-		s := g.Report(k, rs[0].ID, wire.ParseKind(rs[0].Domain), ks, ReportEvidence(rs[len(rs)-1]))
+		ev := ReportEvidence(rs[len(rs)-1])
+		if e.check != nil {
+			ev = reportEvidence(rs[len(rs)-1], e.check.doubt(k, onClass))
+		}
+		s := g.Report(k, rs[0].ID, wire.ParseKind(rs[0].Domain), ks, ev)
 		s.last = rs[len(rs)-1]
+		if e.check != nil && !s.doubted && e.check.doubt(k, onPosition) > doubtedAt {
+			redo = append(redo, g.doubt(s)...)
+		}
 		streams = append(streams, s)
 		heard[s] = ks[0].T
 		for _, x := range ks {
@@ -236,6 +315,12 @@ func (e *Engine) Round() {
 		news = append(news, s)
 	}
 	clear(e.reports)
+	for _, s := range doubts {
+		if !slices.Contains(streams, s) {
+			streams = append(streams, s)
+		}
+		g.Match(s, g.Nodes)
+	}
 	isFresh := map[*Node]bool{}
 	for _, n := range fresh {
 		isFresh[n] = true
@@ -283,6 +368,9 @@ func (e *Engine) Round() {
 			work = append(work, n)
 		}
 	}
+	for _, n := range redo {
+		add(n)
+	}
 	for _, n := range fresh {
 		add(n)
 		for _, p := range n.preds[:min(2, len(n.preds))] {
@@ -318,6 +406,9 @@ func (e *Engine) Round() {
 	}
 	e.think(work, streams, e.Draws, e.Count)
 	e.attach()
+	if e.check != nil {
+		e.check.note(g)
+	}
 	if e.Told != nil {
 		e.Told()
 	}

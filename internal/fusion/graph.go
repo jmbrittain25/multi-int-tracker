@@ -65,6 +65,7 @@ type Stream struct {
 	since   float64     // matches with nodes that end before this are not thought over
 	counts  map[*Entity]int
 	last    *feed.Report
+	doubted bool // its places are not believed: it matches nothing that radar saw
 }
 
 // fit is how a node and a stream go together.
@@ -121,6 +122,8 @@ type Graph struct {
 	seq      int
 	told     map[*Entity]told // what the outside knows
 	sweeps   int
+	// warn, if set, says what is wrong with what a stream says.
+	warn func(stream string) []string
 }
 
 // Uses turns kinds of evidence off, to measure what each brings.
@@ -475,7 +478,7 @@ func (g *Graph) Match(s *Stream, nodes []*Node) {
 	for _, n := range nodes {
 		had := slices.Index(s.fitting, n)
 		var good bool
-		if g.near(n, s) {
+		if !s.doubted && g.near(n, s) {
 			good = g.fit(n, s).good
 		}
 		if good && had < 0 {

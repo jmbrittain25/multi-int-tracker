@@ -85,11 +85,16 @@ type Recording struct {
 	Start, End time.Time
 	Items      []Item
 	Beings     map[string]*Being
+	// What was made false on purpose, if anything.
+	Lies    []feed.Lie
+	Offsets []feed.SensorOffset
 }
 
 type head struct {
 	Start, End time.Time
 	Items      int
+	Lies       []feed.Lie
+	Offsets    []feed.SensorOffset
 }
 
 // FromRun reads a finished run of the simulator from S3, with its truth. What
@@ -107,6 +112,21 @@ func FromRun(ctx context.Context, s *objstore.Store, run string, say func(read, 
 	rec := &Recording{Start: clock.Start, End: clock.End, Beings: map[string]*Being{}}
 	if err := rec.beings(ctx, s, run); err != nil {
 		return nil, err
+	}
+	for _, x := range []struct {
+		name string
+		into any
+	}{{"lies.json", &rec.Lies}, {"offsets.json", &rec.Offsets}} {
+		b, err := s.Get(ctx, run+"/"+feed.Truth+"/"+x.name)
+		if objstore.IsMissing(err) {
+			continue
+		}
+		if err == nil {
+			err = json.Unmarshal(b, x.into)
+		}
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", x.name, err)
+		}
 	}
 	type link struct {
 		entities []string
@@ -255,7 +275,7 @@ func (r *Recording) Save(path string) error {
 		return err
 	}
 	g := gob.NewEncoder(z)
-	err = errors.Join(g.Encode(head{r.Start, r.End, len(r.Items)}), g.Encode(r.Beings))
+	err = errors.Join(g.Encode(head{r.Start, r.End, len(r.Items), r.Lies, r.Offsets}), g.Encode(r.Beings))
 	for i := range r.Items {
 		if err == nil {
 			err = g.Encode(&r.Items[i])
@@ -304,7 +324,7 @@ func LoadBox(path string, part time.Duration, box *Box) (*Recording, error) {
 	if err := errors.Join(g.Decode(&h), g.Decode(&r.Beings)); err != nil {
 		return nil, err
 	}
-	r.Start, r.End = h.Start, h.End
+	r.Start, r.End, r.Lies, r.Offsets = h.Start, h.End, h.Lies, h.Offsets
 	if part > 0 && h.Start.Add(part).Before(h.End) {
 		r.End = h.Start.Add(part)
 	}

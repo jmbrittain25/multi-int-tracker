@@ -1,0 +1,187 @@
+package fusion
+
+import (
+	"encoding/json"
+	"fmt"
+	"math"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/jmbrittain25/multi-int-tracker/internal/feed"
+	"github.com/jmbrittain25/multi-int-tracker/internal/geo"
+	"github.com/jmbrittain25/multi-int-tracker/internal/wire"
+)
+
+var testStart = time.Date(2027, 1, 4, 8, 0, 0, 0, time.UTC)
+
+// vessel is a ship of the test, on a straight course over open sea.
+type vessel struct {
+	lon, lat      float64
+	speed, course float64
+}
+
+// at is where it is after so many seconds.
+func (v vessel) at(s float64) (lon, lat float64) {
+	sin, cos := math.Sincos(v.course * geo.Deg)
+	return geo.Step(v.lon, v.lat, v.speed*sin*s, v.speed*cos*s)
+}
+
+// watched puts into the checker what radar saw of a vessel over so many seconds,
+// one look a minute, as one piece of the class named.
+func watched(c *Checker, id string, v vessel, seconds float64, classID string) *Piece {
+	p := &Piece{ID: id + "/0", Track: id, Kind: wire.Maritime, Speed: v.speed, done: true}
+	sin, cos := math.Sincos(v.course * geo.Deg)
+	for s := 0.0; s <= seconds; s += 60 {
+		lon, lat := v.at(s)
+		h := &Hit{ID: fmt.Sprintf("%s-%.0f", id, s), Sensor: "S", Mode: wire.Maritime,
+			Obs: Obs{T: secondsAt(s), Lon: lon, Lat: lat, R: [3]float64{900, 0, 900}}}
+		c.Detect(h)
+		p.Hits = append(p.Hits, h)
+		k := Kin{T: secondsAt(s), Lon: lon, Lat: lat, VE: v.speed * sin, VN: v.speed * cos}
+		k.P[0][0], k.P[1][1], k.P[2][2], k.P[3][3] = 400, 400, 0.25, 0.25
+		p.Path = append(p.Path, k)
+	}
+	p.Looks = GuessEvidence([]feed.Guess{{Name: classID, Prob: 1}}, 0.001)
+	p.Ev = p.Looks
+	p.Sides = []Side{{N: len(p.Hits)}}
+	c.index([]*Piece{p})
+	return p
+}
+
+func secondsAt(s float64) float64 { return float64(testStart.Unix()) + s }
+
+// says is a self report of a vessel after so many seconds.
+func says(address string, v vessel, s float64, edit func(*feed.Report)) *feed.Report {
+	lon, lat := v.at(s)
+	r := &feed.Report{System: "AIS", Address: address, Domain: "maritime", Speed: v.speed, Course: v.course,
+		Position: feed.FromENU(lon, lat, 0, geo.Cov3{100, 0, 0, 100, 0, 100}), Type: "Cargo", Length: 190, Beam: 32}
+	r.ID = fmt.Sprintf("rep-%s-%.0f", address, s)
+	r.Collected = testStart.Add(time.Duration(s) * time.Second)
+	if edit != nil {
+		edit(r)
+	}
+	return r
+}
+
+// found returns the standing findings of a kind, by source.
+func found(c *Checker, kind string) map[string]feed.Finding {
+	o := map[string]feed.Finding{}
+	for _, f := range c.Findings() {
+		if f.Kind == kind && !f.Withdrawn {
+			o[f.Source] = f
+		}
+	}
+	return o
+}
+
+const hour = 3600.0
+
+func TestFalsePositionIsFoundByRadar(t *testing.T) {
+	c := NewChecker(nil)
+	honest := vessel{33.0, 33.5, 7, 90}
+	liar := vessel{33.0, 33.8, 7, 90}
+	watched(c, "h", honest, 2*hour, "container_ship")
+	watched(c, "l", liar, 2*hour, "container_ship")
+	for s := 0.0; s <= 2*hour; s += 360 {
+		c.Report(says("100", honest, s, nil))
+		// The liar says it is five kilometres north of where radar sees it.
+		c.Report(says("200", liar, s, func(r *feed.Report) {
+			lon, lat := geo.Step(r.Position.Lon, r.Position.Lat, 0, 5000)
+			r.Position = feed.FromENU(lon, lat, 0, geo.Cov3{100, 0, 0, 100, 0, 100})
+		}))
+	}
+	c.Run(secondsAt(2*hour + judgeAfter + 1))
+	bad := found(c, feed.FalsePosition)
+	if _, ok := bad["AIS:200"]; !ok || len(bad) != 1 {
+		t.Fatalf("false positions found: %v", bad)
+	}
+	if !strings.Contains(bad["AIS:200"].Detail, "south") {
+		t.Errorf("does not say where radar sees it: %q", bad["AIS:200"].Detail)
+	}
+	if s := c.sources["self_reports/AIS:100"]; s.b[onPosition].unsound() > 0.05 {
+		t.Errorf("the honest ship is doubted: %.2f", s.b[onPosition].unsound())
+	}
+}
+
+func TestTwoThingsWithOneAddress(t *testing.T) {
+	c := NewChecker(nil)
+	a := vessel{33.0, 33.5, 6, 90}
+	b := vessel{34.5, 33.5, 6, 270}
+	watched(c, "a", a, hour, "container_ship")
+	watched(c, "b", b, hour, "container_ship")
+	for s := 0.0; s <= hour; s += 360 {
+		c.Report(says("100", a, s, nil))
+		c.Report(says("100", b, s+180, nil))
+	}
+	c.Run(secondsAt(hour + judgeAfter + 1))
+	if f, ok := found(c, feed.CopiedID)["AIS:100"]; !ok || f.Prob < 0.8 {
+		t.Fatalf("copied address not found: %v", c.Findings())
+	}
+	if got := len(c.threads["AIS:100"]); got != 2 {
+		t.Errorf("the address is in %d threads", got)
+	}
+}
+
+func TestSameHullUnderAnotherAddress(t *testing.T) {
+	c := NewChecker(nil)
+	v := vessel{33.0, 33.5, 6, 90}
+	watched(c, "v", v, 2*hour, "bulk_carrier")
+	for s := 0.0; s < hour; s += 360 {
+		c.Report(says("100", v, s, nil))
+	}
+	for s := hour + 120; s <= 2*hour; s += 360 {
+		c.Report(says("999", v, s, nil))
+	}
+	c.Run(secondsAt(2*hour + judgeAfter + 1))
+	f, ok := found(c, feed.IDChange)["AIS:999"]
+	if !ok || f.Other != "AIS:100" {
+		t.Fatalf("change of address not found: %v", c.Findings())
+	}
+	if got := c.stream("AIS:999"); got != "AIS:100" {
+		t.Errorf("the new address files under %q", got)
+	}
+}
+
+func TestFalseKindIsFoundByRadar(t *testing.T) {
+	c := NewChecker(nil)
+	honest := vessel{33.0, 33.5, 7, 90}
+	liar := vessel{33.0, 33.9, 7, 90}
+	watched(c, "h", honest, hour, "bulk_carrier")
+	watched(c, "l", liar, hour, "container_ship")
+	for s := 0.0; s <= hour; s += 360 {
+		c.Report(says("100", honest, s, nil))
+		c.Report(says("200", liar, s, func(r *feed.Report) { r.Type, r.Length, r.Beam = "Fishing", 24, 7 }))
+	}
+	c.Run(secondsAt(hour + judgeAfter + 1))
+	bad := found(c, feed.FalseType)
+	if f, ok := bad["AIS:200"]; !ok || !strings.Contains(f.Detail, "container ship") || len(bad) != 1 {
+		t.Fatalf("false kinds found: %v", bad)
+	}
+}
+
+func TestTrustIsKept(t *testing.T) {
+	c := NewChecker(nil)
+	v := vessel{33.0, 33.5, 7, 90}
+	watched(c, "v", v, hour, "container_ship")
+	for s := 0.0; s <= hour; s += 360 {
+		c.Report(says("200", v, s, func(r *feed.Report) {
+			lon, lat := geo.Step(r.Position.Lon, r.Position.Lat, 0, 8000)
+			r.Position = feed.FromENU(lon, lat, 0, geo.Cov3{100, 0, 0, 100, 0, 100})
+		}))
+	}
+	c.Run(secondsAt(hour + judgeAfter + 1))
+	b, err := json.Marshal(c.State())
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := new(TrustState)
+	if err := json.Unmarshal(b, before); err != nil {
+		t.Fatal(err)
+	}
+	next := NewChecker(before)
+	s := next.sources["self_reports/AIS:200"]
+	if s == nil || s.b[onPosition].unsound() < 0.9 {
+		t.Fatalf("what was learned is lost: %+v", s)
+	}
+}
