@@ -154,6 +154,7 @@ def main():
     p.add_argument("--duration", default="4h")
     p.add_argument("--jobs", type=int, default=3, help="scorings at a time")
     p.add_argument("--only", help="scenarios to run, separated by commas")
+    p.add_argument("--no-score", action="store_true", help="only generate and record the scenarios")
     p.add_argument("--s3-data", default=os.environ.get("STUDY_S3_DATA"),
                    help="folder of the bucket if it is on this machine: runs are deleted once recorded")
     a = p.parse_args()
@@ -172,6 +173,8 @@ def main():
             except Exception as e:  # the others are still worth having
                 say(f"{name}: {e}")
                 failed.append(name)
+                continue
+            if a.no_score:
                 continue
             for trust in (True, False) if s["both"] else (True,):
                 jobs.append((name, pool.submit(score, a, name, s, rec, trust)))

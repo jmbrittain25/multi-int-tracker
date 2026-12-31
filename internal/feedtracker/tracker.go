@@ -354,7 +354,9 @@ func (tr *Tracker) assign(dets []*feed.Detection) {
 		for a, c := range assign(cost) {
 			j := group[a]
 			if c >= len(tracks) {
-				tr.begin(dets[j], &ms[j], &looks[j])
+				if !tr.ghost(dets[j], &ms[j]) {
+					tr.begin(dets[j], &ms[j], &looks[j])
+				}
 				continue
 			}
 			for _, op := range options[j] {
