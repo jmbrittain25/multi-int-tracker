@@ -155,6 +155,7 @@ def main():
     p.add_argument("--jobs", type=int, default=3, help="scorings at a time")
     p.add_argument("--only", help="scenarios to run, separated by commas")
     p.add_argument("--no-score", action="store_true", help="only generate and record the scenarios")
+    p.add_argument("--no-generate", action="store_true", help="only score what has been recorded")
     p.add_argument("--s3-data", default=os.environ.get("STUDY_S3_DATA"),
                    help="folder of the bucket if it is on this machine: runs are deleted once recorded")
     a = p.parse_args()
@@ -168,6 +169,8 @@ def main():
     with concurrent.futures.ThreadPoolExecutor(a.jobs) as pool:
         jobs = []
         for name, s in todo.items():
+            if a.no_generate and not os.path.exists(os.path.join(a.work, f"{name}.gob.zst")):
+                continue
             try:
                 rec = generate(a, name, s)
             except Exception as e:  # the others are still worth having

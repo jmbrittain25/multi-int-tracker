@@ -6,6 +6,7 @@ import (
 	"sort"
 
 	"github.com/jmbrittain25/multi-int-tracker/internal/geo"
+	"github.com/jmbrittain25/multi-int-tracker/internal/wire"
 )
 
 // radar keeps what radar saw, so that claims can be held against it: the pieces
@@ -14,6 +15,7 @@ type radar struct {
 	pieces map[spot][]*Piece
 	held   map[spot]map[*Piece]bool
 	looked map[spot]int // detections by five minutes and place
+	inAir  map[spot]int // of them, by the search for aircraft
 	reg    *registration
 }
 
@@ -31,28 +33,37 @@ func spotOf(t, age, lon, lat float64) spot {
 }
 
 func newRadar() *radar {
-	return &radar{pieces: map[spot][]*Piece{}, held: map[spot]map[*Piece]bool{}, looked: map[spot]int{}, reg: newRegistration()}
+	return &radar{pieces: map[spot][]*Piece{}, held: map[spot]map[*Piece]bool{}, looked: map[spot]int{}, inAir: map[spot]int{}, reg: newRegistration()}
 }
 
 // saw notes that radar looked at a place.
 func (r *radar) saw(h *Hit) {
-	r.looked[spotOf(h.Obs.T, lookAge, h.Obs.Lon, h.Obs.Lat)]++
+	k := spotOf(h.Obs.T, lookAge, h.Obs.Lon, h.Obs.Lat)
+	r.looked[k]++
+	if h.Mode == wire.Air {
+		r.inAir[k]++
+	}
 }
 
-// around says whether radar looked within about 60 km of a place in the five
-// minutes before and after a time: that nothing was seen means nothing
-// otherwise.
-func (r *radar) around(t, lon, lat float64) bool {
+// around says whether the search that could see a thing of the domain found
+// anything within about 30 km of a place in the five minutes before and after a
+// time: that nothing was seen there means nothing otherwise.
+func (r *radar) around(t, lon, lat float64, claims wire.Kind) bool {
 	k := spotOf(t, lookAge, lon, lat)
 	n := 0
 	for dt := int32(-1); dt <= 1; dt++ {
-		for dx := int32(-2); dx <= 2; dx++ {
-			for dy := int32(-2); dy <= 2; dy++ {
-				n += r.looked[spot{k.t + dt, k.x + dx, k.y + dy}]
+		for dx := int32(-1); dx <= 1; dx++ {
+			for dy := int32(-1); dy <= 1; dy++ {
+				s := spot{k.t + dt, k.x + dx, k.y + dy}
+				if claims == wire.Air {
+					n += r.inAir[s]
+				} else {
+					n += r.looked[s] - r.inAir[s]
+				}
 			}
 		}
 	}
-	return n >= 3
+	return n >= 2
 }
 
 // add files a piece under all times and places of its hits.

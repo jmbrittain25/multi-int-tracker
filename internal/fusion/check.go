@@ -24,6 +24,7 @@ type Checker struct {
 	visibility   [4]float64
 	seenKinds    map[string]float64 // the same by domain and stated kind, as far as learned
 	radar        *radar
+	best         map[*Piece]holder // the thread that each piece bears out most often
 	findings     map[string]*finding
 	seq          int
 	history      []feed.TrustAt
@@ -48,6 +49,9 @@ type Checker struct {
 
 	radarOffsets map[string]*feed.Offset
 
+	// keep is how long radar and reports are held to judge by, in seconds.
+	keep float64
+
 	newClass []string // threads whose claims about their kind changed in trust
 	merges   [][2]string
 }
@@ -58,7 +62,9 @@ func NewChecker(before *TrustState) *Checker {
 		classifiers: map[string]*calibration{}, visibility: [4]float64{0.6, 0.55, 0.75, 0.6}, radar: newRadar(),
 		seenKinds: map[string]float64{},
 		findings:  map[string]*finding{}, threads: map[string][]*thread{}, byKey: map[string]*thread{}, alias: map[string]string{}, into: map[string][]string{},
+		best:   map[*Piece]holder{},
 		stamps: map[spot][]*stamp{}, suspects: map[string]bool{}, hulls: map[string][]string{}, offsets: map[string]*offsetData{}, radarOffsets: map[string]*feed.Offset{}}
+	c.keep = keepForJudging
 	c.load(before)
 	return c
 }
@@ -68,6 +74,7 @@ const radarTrust = 0.99
 
 const (
 	judgeAfter          = 900.0 // seconds that a claim waits, so that radar of its time is in
+	keepForJudging      = 6 * 3600.0
 	leastSeen, mostSeen = 0.3, 0.95
 	shiftGate           = 3.0 // m/s between the speed of a claim and of a piece that may be it
 )
@@ -85,6 +92,18 @@ type stamp struct {
 	thread                     *thread
 }
 
+// holder is a thread and how many of its reports a piece bears out.
+type holder struct {
+	th *thread
+	n  int
+}
+
+// another says whether a piece is held by a thread of something else.
+func (c *Checker) another(p *Piece, th *thread) (holder, bool) {
+	h, ok := c.best[p]
+	return h, ok && h.th != th && c.stream(h.th.key) != c.stream(th.key)
+}
+
 // thread is the reports of one address that hang together as the way of one
 // thing: two that send the same address make two.
 type thread struct {
@@ -97,6 +116,11 @@ type thread struct {
 	changed      bool               // the support for its class changed
 	switches     int                // between it and another of its address
 	mergedInto   string
+	matches      map[*Piece]int // reports that each piece bore out
+	// What radar sees where the reports are not: from where they say, always
+	// the same way off.
+	offKnown   bool
+	offE, offN float64
 }
 
 // claim is one report that waits to be judged.
@@ -285,6 +309,9 @@ func (c *Checker) Run(now float64) (kind []string, merges [][2]string) {
 	if c.rounds%6 == 0 {
 		c.estimateOffsets()
 	}
+	if c.rounds%12 == 0 {
+		c.prune(now - c.keep)
+	}
 	if c.rounds%3 == 0 {
 		c.reshare()
 	}
@@ -294,6 +321,51 @@ func (c *Checker) Run(now float64) (kind []string, merges [][2]string) {
 		c.snapshot(now)
 	}
 	return c.newClass, c.merges
+}
+
+// prune drops what is too old to be judged by, so that a run that goes on for
+// days does not grow without end. What was concluded stays.
+func (c *Checker) prune(before float64) {
+	old := func(s spot, age float64) bool { return float64(s.t+1)*age < before }
+	for s := range c.radar.pieces {
+		if old(s, pieceAge) {
+			delete(c.radar.pieces, s)
+			delete(c.radar.held, s)
+		}
+	}
+	for s := range c.radar.looked {
+		if old(s, lookAge) {
+			delete(c.radar.looked, s)
+			delete(c.radar.inAir, s)
+		}
+	}
+	for s := range c.stamps {
+		if old(s, pieceAge) {
+			delete(c.stamps, s)
+		}
+	}
+	gone := func(p *Piece) bool { return len(p.Path) > 0 && p.Path[len(p.Path)-1].T < before }
+	for _, th := range c.byKey {
+		// The newest is kept: what comes back is held against it.
+		if i := sort.Search(len(th.stamps), func(i int) bool { return th.stamps[i].t >= before }); i > 0 {
+			th.stamps = slices.Delete(th.stamps, 0, min(i, len(th.stamps)-1))
+		}
+		for p := range th.support {
+			if gone(p) {
+				delete(th.support, p)
+			}
+		}
+		for p := range th.matches {
+			if gone(p) {
+				delete(th.matches, p)
+			}
+		}
+	}
+	for p := range c.best {
+		if gone(p) {
+			delete(c.best, p)
+		}
+	}
 }
 
 // density is the log density of finding state k near state x.
@@ -373,7 +445,7 @@ func (c *Checker) judgeReport(x *claim) {
 	if s.speed > slowest[dom] {
 		c.residuals(feed.SelfReports, r.Sensor, res)
 	}
-	if s.speed < slowest[dom] || !c.radar.around(s.t, lon, lat) {
+	if s.speed < slowest[dom] || !c.radar.around(s.t, lon, lat, dom) {
 		return // radar could not have told either way
 	}
 	sum, top := 0.0, 0.0
@@ -405,9 +477,16 @@ func (c *Checker) judgeReport(x *claim) {
 	if th.supported < 2 {
 		bears = 0.6 * q
 	}
-	ratio := (1 - bears) + bears*sum/chance
 	src := c.source(feed.SelfReports, th.key)
-	c.learn(src, onPosition, clamp(-math.Log(ratio), -4, 1.5))
+	if th.offKnown {
+		// Once the thing is seen elsewhere, radar is asked which of the two
+		// places it bears out: nothing at either says nothing.
+		shifted := c.support(th, &k, th.offE, th.offN, dom, around, gate)
+		c.learn(src, onPosition, clamp(math.Log(((1-bears)+bears*shifted/chance)/((1-bears)+bears*sum/chance)), -4, 3))
+	} else {
+		ratio := (1 - bears) + bears*sum/chance
+		c.learn(src, onPosition, clamp(-math.Log(ratio), -4, 1.5))
+	}
 	matched := q * sum / chance / ((1 - q) + q*sum/chance)
 	p := src.b[onPosition].unsound()
 	if p < 0.95 {
@@ -427,12 +506,29 @@ func (c *Checker) judgeReport(x *claim) {
 	if matched > 0.8 && match != nil {
 		// What radar saw there is what this thread claims to be.
 		th.support[match] = max(th.support[match], matched)
+		if th.matches == nil {
+			th.matches = map[*Piece]int{}
+		}
+		th.matches[match]++
+		if h, ok := c.best[match]; !ok || h.th == th || th.matches[match] > h.n {
+			c.best[match] = holder{th, th.matches[match]}
+		}
 	}
+	if !th.offKnown && len(th.unsupported) >= 3 {
+		if n, e, north := c.elsewhere(th); n >= 3 && 3*n >= len(th.unsupported) {
+			th.offKnown, th.offE, th.offN = true, e, north
+			c.learn(src, onPosition, 0.8*float64(min(n, 6)))
+			p = src.b[onPosition].unsound()
+		}
+	}
+	// Radar misses much, above all what flies or drives, so absence alone is
+	// believed only of ships, or when it goes on long.
+	shown := th.offKnown || dom == wire.Maritime || p > 0.97 && len(th.unsupported) >= 10
 	switch {
-	case p > 0.9 && len(th.unsupported) >= 3:
+	case p > 0.9 && len(th.unsupported) >= 3 && shown:
 		detail := fmt.Sprintf("reports places where radar sees nothing like it, %d times in a row", len(th.unsupported))
-		if e, n, found := c.elsewhere(th); found {
-			detail += fmt.Sprintf("; radar sees something moving the same way %s of what it says", strings.TrimPrefix(shiftWords(-e, -n), "places things "))
+		if th.offKnown {
+			detail += fmt.Sprintf("; radar sees something moving the same way %s of what it says", strings.TrimPrefix(shiftWords(th.offE, th.offN), "places things "))
 		}
 		f := c.conclude(feed.FalsePosition, src, p, func(f *feed.Finding) {
 			f.Detail = detail
@@ -448,9 +544,29 @@ func (c *Checker) judgeReport(x *claim) {
 	}
 }
 
+// support is how well radar bears out a report moved east and north, by what
+// bears out no other thread.
+func (c *Checker) support(th *thread, k *Kin, east, north float64, dom wire.Kind, around, gate float64) float64 {
+	moved := *k
+	moved.Lon, moved.Lat = geo.Step(k.Lon, k.Lat, east, north)
+	sum := 0.0
+	for _, y := range c.states(k.T, moved.Lon, moved.Lat, around, dom) {
+		if h, ok := c.another(y.p, th); ok && h.n >= 2 {
+			continue
+		}
+		if geo.Distance(moved.Lon, moved.Lat, y.x.Lon, y.x.Lat) > gate+6*math.Sqrt(y.x.P[0][0]+y.x.P[1][1]) {
+			continue
+		}
+		sum += math.Exp(density(&moved, &y.x))
+	}
+	return sum
+}
+
 // elsewhere looks for the thing that the recent reports of a thread may be of:
-// something that moves as they say, always the same way off from where they say.
-func (c *Checker) elsewhere(th *thread) (east, north float64, found bool) {
+// something that moves as they say, always the same way off from where they say,
+// and bears out no other thread. It gives how many of the reports it explains,
+// and where it is from them.
+func (c *Checker) elsewhere(th *thread) (count int, east, north float64) {
 	type off struct {
 		claim int
 		e, n  float64
@@ -461,13 +577,17 @@ func (c *Checker) elsewhere(th *thread) (east, north float64, found bool) {
 			continue
 		}
 		for _, x := range c.states(s.t, s.lon, s.lat, 60e3, wire.ParseKind(s.report.Domain)) {
+			if h, ok := c.another(x.p, th); ok && h.n >= 2 {
+				continue
+			}
 			if math.Hypot(x.x.VE-s.ve, x.x.VN-s.vn) < 1.5 {
 				e, n := geo.Offset(s.lon, s.lat, x.x.Lon, x.x.Lat)
-				all = append(all, off{i, e, n})
+				if math.Hypot(e, n) > 3000 {
+					all = append(all, off{i, e, n})
+				}
 			}
 		}
 	}
-	best := 0
 	for _, a := range all {
 		claims := map[int]bool{}
 		for _, b := range all {
@@ -475,12 +595,11 @@ func (c *Checker) elsewhere(th *thread) (east, north float64, found bool) {
 				claims[b.claim] = true
 			}
 		}
-		if len(claims) > best {
-			best, east, north = len(claims), a.e, a.n
+		if len(claims) > count {
+			count, east, north = len(claims), a.e, a.n
 		}
 	}
-	// The claim is off from the truth by the opposite of where radar sees it.
-	return -east, -north, best >= 3 && best >= len(th.unsupported)/2
+	return count, east, north
 }
 
 // judgeIDs looks for new addresses that go on where another stopped. Radar does
@@ -643,6 +762,15 @@ func (c *Checker) merge(b, a *thread, start *stamp) {
 		a.support[p] = max(a.support[p], w)
 		a.changed = true
 	}
+	for p, n := range b.matches {
+		if a.matches == nil {
+			a.matches = map[*Piece]int{}
+		}
+		a.matches[p] += n
+		if h := c.best[p]; h.th == b || h.th == a || a.matches[p] > h.n {
+			c.best[p] = holder{a, a.matches[p]}
+		}
+	}
 }
 
 // statedKind is what a report says of the kind of its sender, and of its size.
@@ -694,6 +822,11 @@ func (c *Checker) judgeKinds() {
 		}
 		radar, held, looks := NewEvidence(), 0, 0
 		for _, p := range pieces {
+			// What bears out another more often is taken for that one: a small
+			// boat beside a ship must not be measured by the ship.
+			if h, ok := c.another(p, th); ok && h.n > th.matches[p] {
+				continue
+			}
 			if p.Ev == nil || len(p.Sides) == 0 {
 				continue
 			}
@@ -775,20 +908,26 @@ func likeliest(b Beliefs) string {
 	return "a " + strings.ToLower(Classes[best].Title)
 }
 
-// reported finds what a report of a sound source says at a place and time.
+// reported finds what a report of a sound source says at a place and time, if
+// only one sender was about: where there are several, which of them was in the
+// picture is a guess.
 func (c *Checker) reported(t, lon, lat, sigma float64) *feed.Report {
 	k := spotOf(t, pieceAge, lon, lat)
 	var best *feed.Report
-	nearest := 150 + 3*sigma
+	nearest := 60 + 2*sigma
+	about := map[string]bool{}
 	for dt := int32(-3); dt <= 3; dt++ {
 		for dx := int32(-1); dx <= 1; dx++ {
 			for dy := int32(-1); dy <= 1; dy++ {
 				for _, s := range c.stamps[spot{k.t + dt, k.x + dx, k.y + dy}] {
 					d := math.Abs(s.t - t)
-					if d > 1800 || s.speed > 3 && d > 120 {
+					if d > 600 || s.speed > 3 && d > 120 {
 						continue
 					}
 					x, y := geo.Step(s.lon, s.lat, s.ve*(t-s.t), s.vn*(t-s.t))
+					if geo.Distance(x, y, lon, lat) < 150+3*sigma {
+						about[s.thread.address] = true
+					}
 					if r := geo.Distance(x, y, lon, lat); r < nearest {
 						src := c.sources[feed.SelfReports+"/"+s.thread.key]
 						if src != nil && (src.b[onPosition].unsound() > 0.3 || src.b[onClass].unsound() > 0.3) {
@@ -799,6 +938,9 @@ func (c *Checker) reported(t, lon, lat, sigma float64) *feed.Report {
 				}
 			}
 		}
+	}
+	if len(about) > 1 {
+		return nil
 	}
 	return best
 }
@@ -856,7 +998,8 @@ func (q *calibration) overconfident() bool {
 		return false
 	}
 	a := q.accuracy()
-	return q.said()-a > max(0.1, 2*math.Sqrt(a*(1-a)/q.N))
+	// The references are not all right themselves, so a small gap is left be.
+	return q.said()-a > max(0.15, 2*math.Sqrt(a*(1-a)/q.N))
 }
 
 // temper is the power of the stated probabilities that makes the classifier as

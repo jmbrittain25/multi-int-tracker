@@ -41,6 +41,7 @@ func watched(c *Checker, id string, v vessel, seconds float64, classID string) *
 		k := Kin{T: secondsAt(s), Lon: lon, Lat: lat, VE: v.speed * sin, VN: v.speed * cos}
 		k.P[0][0], k.P[1][1], k.P[2][2], k.P[3][3] = 400, 400, 0.25, 0.25
 		p.Path = append(p.Path, k)
+		p.steps = append(p.steps, Step{k, k, within[wire.Maritime]})
 	}
 	p.Looks = GuessEvidence([]feed.Guess{{Name: classID, Prob: 1}}, 0.001)
 	p.Ev = p.Looks
@@ -183,5 +184,63 @@ func TestTrustIsKept(t *testing.T) {
 	s := next.sources["self_reports/AIS:200"]
 	if s == nil || s.b[onPosition].unsound() < 0.9 {
 		t.Fatalf("what was learned is lost: %+v", s)
+	}
+}
+
+// What radar misses is no lie: a truck that reports from where radar sees other
+// things and not it is doubted, but not accused.
+func TestUnseenIsNotAccused(t *testing.T) {
+	c := NewChecker(nil)
+	other := vessel{36.0, 33.0, 20, 0}
+	truck := vessel{36.2, 33.0, 22, 0}
+	p := watched(c, "o", other, hour, "box_truck")
+	p.Kind = wire.Ground
+	for s := 0.0; s <= hour; s += 180 {
+		c.Report(says("7", truck, s, func(r *feed.Report) {
+			r.System, r.Domain, r.Type, r.Length, r.Beam = "FLEET", "ground", "Truck", 16, 2.5
+		}))
+	}
+	c.Run(secondsAt(hour + judgeAfter + 1))
+	if bad := found(c, feed.FalsePosition); len(bad) != 0 {
+		t.Fatalf("accused of false places: %v", bad)
+	}
+	if p := c.sources["self_reports/FLEET:7"].b[onPosition].unsound(); p < 0.9 {
+		t.Errorf("not even doubted: %.2f", p)
+	}
+}
+
+// A small boat beside a ship is not measured by the ship.
+func TestBoatBesideShipKeepsItsKind(t *testing.T) {
+	c := NewChecker(nil)
+	ship := vessel{33.0, 33.5, 7, 90}
+	boat := vessel{33.0, 33.50025, 7, 90} // alongside, 28 m north
+	watched(c, "s", ship, hour, "bulk_carrier")
+	for s := 0.0; s <= hour; s += 360 {
+		c.Report(says("100", ship, s, func(r *feed.Report) { r.Length, r.Beam = 190, 32 }))
+	}
+	for s := 30.0; s <= hour; s += 720 {
+		c.Report(says("200", boat, s, func(r *feed.Report) { r.Type, r.Length, r.Beam = "Fishing", 22, 7 }))
+	}
+	c.Run(secondsAt(hour + judgeAfter + 1))
+	if bad := found(c, feed.FalseType); len(bad) != 0 {
+		t.Fatalf("false kinds found: %v", bad)
+	}
+}
+
+func TestOldIsDropped(t *testing.T) {
+	c := NewChecker(nil)
+	v := vessel{33.0, 33.5, 7, 90}
+	watched(c, "v", v, hour, "container_ship")
+	for s := 0.0; s <= hour; s += 360 {
+		c.Report(says("100", v, s, nil))
+	}
+	c.Run(secondsAt(hour + judgeAfter + 1))
+	if len(c.radar.pieces) == 0 || len(c.best) == 0 {
+		t.Fatal("nothing to judge by")
+	}
+	c.prune(secondsAt(8 * hour))
+	th := c.byKey["AIS:100"]
+	if len(c.radar.pieces) != 0 || len(c.radar.looked) != 0 || len(c.stamps) != 0 || len(c.best) != 0 || len(th.support) != 0 || len(th.stamps) != 1 {
+		t.Errorf("kept: %d pieces, %d looks, %d stamps, %d held, %d of the thread", len(c.radar.pieces), len(c.radar.looked), len(c.stamps), len(c.best), len(th.stamps))
 	}
 }
