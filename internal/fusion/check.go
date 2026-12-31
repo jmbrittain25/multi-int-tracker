@@ -54,6 +54,7 @@ type Checker struct {
 
 	newClass []string // threads whose claims about their kind changed in trust
 	merges   [][2]string
+	verdicts []Judgment // the latest words of classifiers that were judged
 }
 
 // NewChecker starts from what was learned before, if anything.
@@ -953,16 +954,16 @@ type calibration struct {
 	mean float64
 }
 
-func (q *calibration) add(p float64, hit bool) {
+// add counts one word that was judged: right is 1 if it was right, 0 if not,
+// and in between if the reference itself was not sure.
+func (q *calibration) add(p, right float64) {
 	const most = 300
 	q.Said = append(q.Said, float32(p))
 	if len(q.Said) > most {
 		q.Said = q.Said[len(q.Said)-most:]
 	}
 	q.N++
-	if hit {
-		q.Hits++
-	}
+	q.Hits += right
 	if q.N > most { // the old weighs less
 		q.Hits *= most / q.N
 		q.N = most
@@ -1051,9 +1052,29 @@ func (c *Checker) classifierTrust(feedName string) (trust, n float64) {
 	return sum / n, n
 }
 
-func (c *Checker) judged(feedName, sensor string, p float64, hit bool, id string, collected float64) {
+// Judgment is how one word of a classifier was judged, and by what.
+type Judgment struct {
+	ID     string  `json:"id"` // of the classification or the interception
+	Feed   string  `json:"feed"`
+	Sensor string  `json:"sensor"`
+	Said   string  `json:"said"` // its likeliest answer
+	Prob   float64 `json:"prob"` // and how sure it was of it
+	Right  float64 `json:"right"`
+	By     string  `json:"by"` // what it was held against: radar, report or both
+}
+
+// Judgments lists the latest words of the classifiers that were judged, oldest
+// first, so that a study can hold the judging itself against the truth.
+func (c *Checker) Judgments() []Judgment { return slices.Clone(c.verdicts) }
+
+func (c *Checker) judged(feedName, sensor, said string, p, right float64, by, id string, collected float64) {
+	const most = 5000
+	c.verdicts = append(c.verdicts, Judgment{ID: id, Feed: feedName, Sensor: sensor, Said: said, Prob: round(p, 3), Right: round(right, 3), By: by})
+	if len(c.verdicts) > most {
+		c.verdicts = slices.Delete(c.verdicts, 0, len(c.verdicts)-most)
+	}
 	q := c.calibration(feedName, sensor)
-	q.add(p, hit)
+	q.add(p, right)
 	s := &source{feed: feedName, name: sensor}
 	switch {
 	case q.overconfident():
@@ -1098,6 +1119,7 @@ func (c *Checker) judgeImages(now float64) {
 			}
 		}
 		var ref []string
+		by := "report"
 		if r := c.reported(t, lon, lat, sigma); r != nil {
 			if ids, ok := stated[r.Type]; ok {
 				ref = ids
@@ -1110,6 +1132,7 @@ func (c *Checker) judgeImages(now float64) {
 		}
 		c.residuals(feed.Classification, x.Sensor, res)
 		if ref == nil {
+			by = "radar"
 			for _, s := range states {
 				if s.p.Looks == nil || geo.Distance(lon, lat, s.x.Lon, s.x.Lat) > 100+3*sigma {
 					continue
@@ -1125,7 +1148,11 @@ func (c *Checker) judgeImages(now float64) {
 		if ref == nil {
 			continue
 		}
-		c.judged(feed.Classification, x.Sensor, x.Classes[0].Prob, slices.Contains(ref, x.Classes[0].Name), x.ID, t)
+		right := 0.0
+		if slices.Contains(ref, x.Classes[0].Name) {
+			right = 1
+		}
+		c.judged(feed.Classification, x.Sensor, x.Classes[0].Name, x.Classes[0].Prob, right, by, x.ID, t)
 	}
 	c.images = keep
 }
@@ -1170,7 +1197,11 @@ func (c *Checker) judgeSignals(now float64) {
 		}
 		c.residuals(feed.Signals, x.Sensor, res)
 		if known && any {
-			c.judged(feed.Signals, x.Sensor, x.Emitters[0].Prob, hit, x.ID, t)
+			right := 0.0
+			if hit {
+				right = 1
+			}
+			c.judged(feed.Signals, x.Sensor, x.Emitters[0].Name, x.Emitters[0].Prob, right, "radar", x.ID, t)
 		}
 	}
 	c.intercepts = keep

@@ -49,6 +49,12 @@ type OffsetScore struct {
 type ClassifierScore struct {
 	Said, Estimated, Truly float64
 	N                      int
+	// Of the words that the checks judged, those judged wrong that were right
+	// and those judged right that were wrong, by the truth: the faults of the
+	// judging itself.
+	Blamed, Credited int
+	// Judged counts the words judged, by what they were held against.
+	Judged map[string]int `json:",omitempty"`
 }
 
 // address leaves out the system of a source.
@@ -227,10 +233,33 @@ func (r *Recording) Checked(e *fusion.Engine) *Checks {
 		}
 		right[key] = x
 	}
+	truth := map[string]bool{} // by classification: whether its likeliest answer is right
+	for i := range r.Items {
+		it := &r.Items[i]
+		if x := it.Classified; x != nil && len(it.Entities) > 0 && len(x.Classes) > 0 {
+			if b := r.Beings[it.Entities[0]]; b != nil {
+				truth[x.ID] = x.Classes[0].Name == b.Class
+			}
+		}
+	}
 	for k, v := range c.Classifiers() {
-		s := ClassifierScore{Said: v[0], Estimated: v[1], N: int(v[2])}
+		s := ClassifierScore{Said: v[0], Estimated: v[1], N: int(v[2]), Judged: map[string]int{}}
 		if x := right[k]; x[1] > 0 {
 			s.Truly = float64(x[0]) / float64(x[1])
+		}
+		for _, j := range c.Judgments() {
+			if j.Feed+"/"+j.Sensor != k {
+				continue
+			}
+			s.Judged[j.By]++
+			if ok, known := truth[j.ID]; known {
+				switch {
+				case ok && j.Right < 0.5:
+					s.Blamed++
+				case !ok && j.Right >= 0.5:
+					s.Credited++
+				}
+			}
 		}
 		o.Classifiers[k] = s
 	}

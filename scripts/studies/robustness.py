@@ -122,7 +122,7 @@ def generate(a, name, s):
     cfg = os.path.join(a.work, f"{name}.yaml")
     with open(cfg, "w") as f:
         f.write(yaml(config))
-    prefix = f"runs/st-{name}"
+    prefix = f"{a.prefix}-{name}"
     t1 = run([a.sim, "hifi", "-config", cfg, "-run", prefix, "-seed", str(a.seed), "-duration", a.duration, "-speed", "0", "-fresh"],
              os.path.join(a.work, f"{name}-sim.log"))
     t2 = run([a.fusion, "record", "-run", prefix, "-o", rec + ".part"], os.path.join(a.work, f"{name}-record.log"))
@@ -151,6 +151,7 @@ def main():
     p.add_argument("--fusion", required=True, help="the fusion tool")
     p.add_argument("--work", required=True, help="folder for recordings and results")
     p.add_argument("--seed", type=int, default=3)
+    p.add_argument("--prefix", default="runs/st", help="the runs go to the bucket as <prefix>-<scenario>")
     p.add_argument("--duration", default="4h")
     p.add_argument("--jobs", type=int, default=3, help="scorings at a time")
     p.add_argument("--only", help="scenarios to run, separated by commas")
