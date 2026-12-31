@@ -86,7 +86,7 @@ type CellResult struct {
 	Cell     int
 	Items    int
 	Points   int
-	Seconds  float64 // of the processor, on one thread
+	Seconds  float64           // of the processor, on one thread
 	Entities map[string]string // by detection
 }
 
