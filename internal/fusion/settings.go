@@ -614,3 +614,88 @@ func (d Duration) String() string {
 
 // logit is the log odds of a probability.
 func logit(p float64) float64 { return math.Log(p / (1 - p)) }
+
+// Configure gives the graph its settings.
+func (g *Graph) Configure(s *Settings) {
+	g.Settings = s
+	g.Forget = s.table.levels[0].eff.Horizon
+	g.byClass = false
+	for _, l := range s.table.levels {
+		if l.own && strings.HasPrefix(l.name, "type:") || l.own && strings.HasPrefix(l.name, "class:") {
+			g.byClass = true // beliefs about the class matter
+		}
+	}
+	g.Resettle()
+}
+
+// give lets a node go by settings.
+func (g *Graph) give(n *Node, e Effective) {
+	if n.set == e {
+		return
+	}
+	n.set = e
+	n.bias = g.L.Join - logit(e.Threshold)
+	if n.ent != nil {
+		n.ent.touch()
+	}
+}
+
+// Resettle gives every node the settings of the entity it is in now, by what
+// is known of that entity's class: as the fusion grows sure of what something
+// is, the settings of its class take over.
+func (g *Graph) Resettle() {
+	for e := range g.Entities {
+		if len(e.Nodes) == 0 {
+			continue
+		}
+		var c []float64
+		if g.byClass {
+			c = g.Beliefs(e).Class
+		}
+		set := g.Settings.For(e.Domain(), c)
+		for _, n := range e.Nodes {
+			g.give(n, set)
+		}
+	}
+}
+
+// configure gives the engine its own copy of the settings, with the global
+// horizon of Config.Forget if set, and a tuner unless learning is off.
+func (e *Engine) configure() {
+	set := e.Config.Settings
+	if set == nil {
+		set = DefaultSettings()
+	}
+	set = set.Clone()
+	if e.Forget > 0 {
+		if err := set.SetHorizon(e.Forget); err != nil {
+			panic(err)
+		}
+	}
+	if !set.Learn.Off && !e.OnlyPieces {
+		e.tuner = NewTuner(set, e.Tuned)
+	}
+	e.Graph.Configure(set)
+}
+
+// Tuner is what learns settings, or nil.
+func (e *Engine) Tuner() *Tuner { return e.tuner }
+
+// keepUp learns from what has settled and moves the window, after a round.
+func (e *Engine) keepUp() {
+	g := e.Graph
+	if e.tuner != nil && e.tuner.Run(g, e.now) {
+		g.Configure(g.Settings) // the nodes take the new settings in the next round
+	}
+	g.sleepy = g.sleepy[:0]
+	if w := g.Settings.Window; !w.Off && e.now >= e.slideAt {
+		if e.slideAt > 0 {
+			e.slide()
+		}
+		e.slideAt = e.now + float64(w.Every)
+	}
+}
+
+// Slept is how many entities left the working set, and how many dormant
+// addresses were heard again.
+func (e *Engine) Slept() (slept, woken int) { return e.slept, e.Graph.woken }

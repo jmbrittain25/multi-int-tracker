@@ -62,7 +62,16 @@ func eval(ctx context.Context, fs *flag.FlagSet, args []string) error {
 	tile := fs.Float64("tracker-tile", 0, "run one tracker for each region of so many degrees, with no handoff")
 	fs.Float64Var(&cfg.Cut.Close, "close", 0, "let the tracker say where another choice was this near, and cut there")
 	box := fs.String("box", "", "use only what is measured in this area: west,south,east,north")
-	forget := fs.Float64("forget", cfg.Forget/3600, "hours without a sign after which an entity is forgotten")
+	forget := fs.Float64("forget", 0, "hours without a sign after which an entity can no longer be joined, for all; 0: as the settings say")
+	settingsFile := fs.String("settings", "", "settings of joining, as JSON (see docs/fusion/settings.example.json)")
+	threshold := fs.Float64("threshold", 0, "least probability of a join, for all; 0: as the settings say")
+	window := fs.Bool("window", true, "keep only what can still be joined in the working set")
+	late := fs.Float64("late", 0, "hours that data may come late and still find its entity in the window; 0: as the settings say")
+	learnSet := fs.Bool("learn-settings", true, "learn what the settings leave open from the fusion's own evidence")
+	tuned := fs.String("settings-before", "", "start from the settings learned before, in this file")
+	tunedSave := fs.String("settings-save", "", "write here the settings that were learned")
+	freeze := fs.Bool("settings-freeze", false, "keep the learned settings as they were at the start")
+	trace := fs.String("trace", "", "write here, for each hour, the working set, time and memory, and the levels of settings in use, as JSON lines")
 	brief := fs.Bool("brief", false, "leave out how sure matches are and what was known when, which takes long on long recordings")
 	lagged := fs.Bool("past", false, "with -brief, still measure what was known when")
 	alone := fs.Bool("alone", false, "score the tracker only, without the fusion")
@@ -108,6 +117,24 @@ func eval(ctx context.Context, fs *flag.FlagSet, args []string) error {
 		}
 	}
 	cfg.Forget = *forget * 3600
+	if cfg.Settings, err = fusion.ReadSettings(*settingsFile); err != nil {
+		return err
+	}
+	if *threshold > 0 {
+		if err := cfg.Settings.SetThreshold(*threshold); err != nil {
+			return err
+		}
+	}
+	cfg.Settings.Window.Off = !*window
+	if *late > 0 {
+		cfg.Settings.Window.Late = fusion.Duration(*late * 3600)
+	}
+	cfg.Settings.Learn.Off = !*learnSet
+	if *tuned != "" {
+		if cfg.Tuned, err = readTuned(*tuned); err != nil {
+			return err
+		}
+	}
 	if *before != "" && cfg.Trust {
 		if cfg.Before, err = readTrust(*before); err != nil {
 			return err
@@ -130,7 +157,17 @@ func eval(ctx context.Context, fs *flag.FlagSet, args []string) error {
 		rounds[0]++
 		work[0], work[1], work[2] = work[0]+pieces, work[1]+nodes, work[2]+streams
 	}
+	tr, err := newTracer(*trace)
+	if err != nil {
+		return err
+	}
+	cfg.Told = tr.round
 	e := fusion.NewEngine(cfg, l, libs)
+	tr.e = e
+	e.Graph.Archive()
+	if t := e.Tuner(); t != nil {
+		t.Freeze = *freeze
+	}
 	var pts []feedtracker.Point
 	var past *lab.Hindsight
 	if *hook {
@@ -170,6 +207,29 @@ func eval(ctx context.Context, fs *flag.FlagSet, args []string) error {
 	if ctx.Err() != nil {
 		return ctx.Err() // half a replay is no result
 	}
+	if err := tr.close(); err != nil {
+		return err
+	}
+	if t := e.Tuner(); t != nil && *tunedSave != "" {
+		b, err := json.MarshalIndent(t.State, "", " ")
+		if err != nil {
+			return err
+		}
+		if err := os.WriteFile(*tunedSave, b, 0o644); err != nil {
+			return err
+		}
+	}
+	if t := e.Tuner(); t != nil {
+		fmt.Printf("%-24s returns %d, joins judged %d\n", "settings learned from", t.Counted[0], t.Counted[1])
+		for _, k := range e.Graph.Settings.Levels() {
+			if x, ok := t.State.Learned[k]; ok {
+				fmt.Printf("  learned %-28s horizon %6.1f h  threshold %.3f  (%.0f gaps, %.0f joins)\n", k, x.Horizon/3600, x.Threshold, x.Gaps, x.Joins)
+			}
+		}
+	}
+	if slept, woken := e.Slept(); slept > 0 {
+		fmt.Printf("%-24s %d entities left the working set, %d addresses came back\n", "window", slept, woken)
+	}
 	if *study != "" {
 		better, looks := r.Study(e)
 		fmt.Printf("%.0f looks at entities that say what they are\n", looks)
@@ -184,6 +244,7 @@ func eval(ctx context.Context, fs *flag.FlagSet, args []string) error {
 	if !*brief {
 		e.Doubt(0, *walk)
 	}
+	e.Graph.Restore() // what left the working set counts too
 	if *examples != "" {
 		b, err := json.Marshal(r.Examples(pts, e, 60))
 		if err == nil {

@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"os"
 	"strings"
-	"time"
 
 	"github.com/jmbrittain25/multi-int-tracker/internal/feedtracker"
 	"github.com/jmbrittain25/multi-int-tracker/internal/fusion"
@@ -27,7 +26,10 @@ func liveRun(ctx context.Context, fs *flag.FlagSet, args []string) error {
 	tracks := fs.String("tracks", env("FUSION_TRACKS_PREFIX", "runs/demo/out"), "prefix that the tracker writes to")
 	out := fs.String("out", env("FUSION_OUT_PREFIX", "runs/demo/fusion"), "prefix to write to")
 	with := fs.String("uses", env("FUSION_USES", "features,reports,images,signals"), "kinds of evidence, separated by commas")
-	forget := fs.String("forget", env("FUSION_FORGET", "12h"), "how long an entity without a sign is remembered")
+	forget := fs.String("forget", env("FUSION_FORGET", ""), "how long an entity without a sign can still be joined, for all, such as 12h or 2d; empty: as the settings say")
+	settingsFile := fs.String("settings", env("FUSION_SETTINGS", ""), "settings of joining, a JSON file (see docs/fusion/settings.example.json)")
+	tuned := fs.String("settings-state", env("FUSION_SETTINGS_STATE", "fusion/settings-learned.json"), "key where learned settings are kept for the next run; empty keeps none")
+	tunedFresh := fs.Bool("settings-fresh", env("FUSION_SETTINGS_FRESH", "") == "true", "start without the settings that earlier runs learned")
 	model := fs.String("learned", env("FUSION_LEARNED", ""), "learned numbers to use, instead of those that come with the program")
 	trust := fs.Bool("trust-feeds", env("FUSION_TRUST", "on") != "off", "hold the feeds against radar and let the trust so learned weigh")
 	state := fs.String("trust-state", env("FUSION_TRUST_STATE", "fusion/trust-state.json"), "key where the learned trust is kept for the next run; empty keeps none")
@@ -37,11 +39,18 @@ func liveRun(ctx context.Context, fs *flag.FlagSet, args []string) error {
 		Feeds: feedtracker.Feeds, Config: fusion.DefaultConfig(), Model: fusion.Trained(), Libs: fusion.Physics()}
 	o.Config.Draws = 6
 	o.Config.Trust, o.TrustState, o.TrustFresh = *trust, strings.Trim(*state, "/"), *fresh
-	memory, err := time.ParseDuration(*forget)
-	if err != nil || memory <= 0 {
-		return fmt.Errorf("forget: %q is no time such as 12h", *forget)
+	var err error
+	if *forget != "" {
+		memory, err := fusion.ParseDuration(*forget)
+		if err != nil || memory <= 0 {
+			return fmt.Errorf("forget: %q is no time such as 12h", *forget)
+		}
+		o.Config.Forget = float64(memory)
 	}
-	o.Config.Forget = memory.Seconds()
+	if o.Config.Settings, err = fusion.ReadSettings(*settingsFile); err != nil {
+		return err
+	}
+	o.SettingsState, o.SettingsFresh = strings.Trim(*tuned, "/"), *tunedFresh
 	if o.Config.Uses, err = uses(*with); err != nil {
 		return err
 	}

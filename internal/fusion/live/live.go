@@ -67,6 +67,10 @@ type Options struct {
 	// none. TrustFresh starts without what is kept there.
 	TrustState string
 	TrustFresh bool
+	// SettingsState is the key where learned settings are kept for the next run;
+	// empty keeps none. SettingsFresh starts without what is kept there.
+	SettingsState string
+	SettingsFresh bool
 }
 
 // Progress is fusion.json. Like the tracker, the fusion starts from the first
@@ -98,7 +102,7 @@ func Run(ctx context.Context, s *objstore.Store, o Options) error {
 	if o.Out == o.In || o.Out == o.Tracks {
 		return fmt.Errorf("the fusion needs an output prefix of its own, not %s", o.Out)
 	}
-	b, err := json.Marshal([]any{o.Model, o.Feeds, o.Config.Every, o.Config.Cut, o.Config.Draws, o.Config.Uses, o.Config.Seed, o.Config.Forget})
+	b, err := json.Marshal([]any{o.Model, o.Feeds, o.Config.Every, o.Config.Cut, o.Config.Draws, o.Config.Uses, o.Config.Seed, o.Config.Forget, o.Config.Settings})
 	if err != nil {
 		return err
 	}
@@ -155,6 +159,7 @@ type runner struct {
 	settings []byte // that the results follow from, but for the trust of before
 	// A round has changed what is trusted and it is not yet kept.
 	learned bool
+	tunedAt float64 // data time of the learned settings that were kept last
 	model   string
 	store   *objstore.Store
 	was     Progress
@@ -197,6 +202,16 @@ func (r *runner) run(ctx context.Context) error {
 			return err
 		}
 		settings = slices.Concat(settings, []byte("trust"), prior)
+	}
+	if cfg.Settings == nil || !cfg.Settings.Learn.Off {
+		prior, err := r.tunedBefore(ctx, resumed)
+		if err != nil {
+			return err
+		}
+		if cfg.Tuned, err = readTuned(prior); err != nil {
+			return err
+		}
+		settings = slices.Concat(settings, []byte("settings"), prior)
 	}
 	r.model = fmt.Sprintf("%x", sha256.Sum256(settings))[:12]
 	if w := r.was; resumed && (w.Version != version || w.Input != r.In || w.Tracks != r.Tracks || w.Model != r.model) {
@@ -295,6 +310,62 @@ func (r *runner) prior(ctx context.Context, resumed bool) ([]byte, error) {
 	return b, r.store.Put(ctx, key, b)
 }
 
+// tunedBefore is what settings were learned when the run began, kept with the
+// results like the trust of before.
+func (r *runner) tunedBefore(ctx context.Context, resumed bool) ([]byte, error) {
+	key := r.Out + "/settings-before.json"
+	if resumed {
+		b, err := r.store.Get(ctx, key)
+		if err == nil {
+			return b, nil
+		}
+		if !objstore.IsMissing(err) {
+			return nil, fmt.Errorf("the settings learned when this run began: %w", err)
+		}
+	}
+	b := []byte("{}")
+	if r.SettingsState != "" && !r.SettingsFresh {
+		kept, err := r.store.Get(ctx, r.SettingsState)
+		switch {
+		case err == nil:
+			b = kept
+		case !objstore.IsMissing(err):
+			return nil, err
+		}
+	}
+	return b, r.store.Put(ctx, key, b)
+}
+
+func readTuned(b []byte) (*fusion.SettingsState, error) {
+	s := new(fusion.SettingsState)
+	if err := json.Unmarshal(b, s); err != nil {
+		return nil, fmt.Errorf("the settings learned before: %w", err)
+	}
+	if s.Version == 0 {
+		return nil, nil // nothing was learned
+	}
+	return s, nil
+}
+
+// keepTuned stores what was learned of settings, for the next run, once it
+// has changed.
+func (r *runner) keepTuned(ctx context.Context) error {
+	t := r.engine.Tuner()
+	if t == nil || r.SettingsState == "" || t.State.At <= r.tunedAt {
+		return nil
+	}
+	b, err := json.Marshal(t.State)
+	if err != nil {
+		return err
+	}
+	if err := r.store.Put(ctx, r.SettingsState, b); err != nil {
+		slog.Warn("keeping the learned settings", "err", err)
+		return nil
+	}
+	r.tunedAt = t.State.At
+	return nil
+}
+
 // readState reads what was trusted; "{}" is nothing.
 func readState(b []byte) (*fusion.TrustState, error) {
 	s := new(fusion.TrustState)
@@ -320,6 +391,9 @@ func (r *runner) empty(ctx context.Context) error {
 
 func (r *runner) save(ctx context.Context) error {
 	if err := errors.Join(r.pub.Flush(), r.memory.Wait()); err != nil {
+		return err
+	}
+	if err := r.keepTuned(ctx); err != nil {
 		return err
 	}
 	if r.learned && r.TrustState != "" {
