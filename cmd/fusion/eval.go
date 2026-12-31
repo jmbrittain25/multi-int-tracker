@@ -17,6 +17,7 @@ import (
 	"github.com/jmbrittain25/multi-int-tracker/internal/feedtracker"
 	"github.com/jmbrittain25/multi-int-tracker/internal/fusion"
 	"github.com/jmbrittain25/multi-int-tracker/internal/fusion/lab"
+	"github.com/jmbrittain25/multi-int-tracker/internal/mht"
 )
 
 // uses reads a list such as features,reports,images,signals.
@@ -54,6 +55,9 @@ func eval(ctx context.Context, fs *flag.FlagSet, args []string) error {
 	examples := fs.String("examples", "", "write here what happened to some entities that the tracker lost often")
 	hook := fs.Bool("hook", false, "let the tracker ask for scores")
 	tracker := fs.String("tracker", feedtracker.NoFeatures, "what the tracker compares besides place and speed: "+strings.Join(feedtracker.Modes, ", "))
+	kind := fs.String("tracker-kind", lab.GNN, "the tracker that the fusion runs behind: gnn (global nearest neighbour) or mht (multiple hypotheses, best hypothesis only; own features mean none)")
+	var multi mht.Config
+	multi.Flags(fs, "mht-")
 	weight := fs.Float64("tracker-weight", 0, "weight of features in the state of the tracker, if not the learned one")
 	most := fs.Float64("tracker-most", 0, "most that those features can speak for a match, if not the usual")
 	least := fs.Float64("tracker-least", 0, "most that they can speak against one, negative")
@@ -146,7 +150,15 @@ func eval(ctx context.Context, fs *flag.FlagSet, args []string) error {
 		if *least < 0 {
 			state.Least = *least
 		}
-		pts = r.Track(lab.Tracking{Mode: *tracker, Features: state, Eager: *eager, Oracle: *oracle, Tile: *tile, Close: cfg.Cut.Close})
+		if *kind != lab.GNN && *kind != lab.MHT {
+			return fmt.Errorf("there is no tracker called %q: gnn or mht", *kind)
+		}
+		if *kind == lab.MHT && *tracker == feedtracker.StateFeatures {
+			if _, err := mht.New(mht.Config{Features: state}); err != nil {
+				return err
+			}
+		}
+		pts = r.Track(lab.Tracking{Kind: *kind, MHT: multi, Mode: *tracker, Features: state, Eager: *eager, Oracle: *oracle, Tile: *tile, Close: cfg.Cut.Close})
 		if *alone {
 			fmt.Printf("%-24s %v  (%.0f s)\n", *name, lab.ScoreIdentity(r.Pairs(lab.Sources(pts))), time.Since(began).Seconds())
 			return ctx.Err()

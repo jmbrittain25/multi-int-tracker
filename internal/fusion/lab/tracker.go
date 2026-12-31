@@ -8,10 +8,23 @@ import (
 
 	"github.com/jmbrittain25/multi-int-tracker/internal/feed"
 	"github.com/jmbrittain25/multi-int-tracker/internal/feedtracker"
+	"github.com/jmbrittain25/multi-int-tracker/internal/mht"
+)
+
+// Kinds of tracker.
+const (
+	GNN = "gnn" // global nearest neighbour, internal/feedtracker
+	MHT = "mht" // multiple hypotheses, internal/mht
 )
 
 // Tracking is one way to run the stand-in for the low-latency tracker.
 type Tracking struct {
+	// Kind is GNN (also if empty) or MHT. The MHT knows no features of its own:
+	// with feedtracker.OwnFeatures it is purely kinematic, and with
+	// StateFeatures it puts Features into the state of each leaf.
+	Kind string
+	// MHT holds its settings; zero values are the defaults.
+	MHT      mht.Config
 	Mode     string // one of feedtracker.Modes
 	Features feedtracker.Features
 	// Eager is added to every score: what looks like the worth of features may
@@ -36,7 +49,7 @@ func (r *Recording) Track(o Tracking) []feedtracker.Point {
 	if o.Oracle > 0 {
 		owner = r.Owner()
 	}
-	trackers := map[[2]int]*feedtracker.Tracker{}
+	trackers := map[[2]int]engine{}
 	var order [][2]int
 	most := newMajority(owner)
 	var out []feedtracker.Point
@@ -62,11 +75,9 @@ func (r *Recording) Track(o Tracking) []feedtracker.Point {
 		}
 		tr := trackers[tile]
 		if tr == nil {
-			tr = feedtracker.NewTracker()
-			tr.Use(o.Mode, o.Features)
-			tr.Eager, tr.Close, tr.PointEvery = o.Eager, o.Close, o.PointEvery
+			var oracle func(track string, d *feed.Detection, _, _ float64) float64
 			if o.Oracle > 0 {
-				tr.Scorer = func(track string, d *feed.Detection, _, _ float64) float64 {
+				oracle = func(track string, d *feed.Detection, _, _ float64) float64 {
 					t, e := most.of(track), owner[d.ID]
 					switch {
 					case t == "" || e == "":
@@ -76,6 +87,29 @@ func (r *Recording) Track(o Tracking) []feedtracker.Point {
 					}
 					return -o.Oracle
 				}
+			}
+			if o.Kind == MHT {
+				c := o.MHT
+				if o.PointEvery != 0 {
+					c.PointEvery = o.PointEvery
+				}
+				if o.Mode == feedtracker.StateFeatures {
+					c.Features = o.Features
+				}
+				c.Scorer = oracle
+				m, err := mht.New(c)
+				if err != nil {
+					panic(err) // a programming error: features that can not branch
+				}
+				tr = m
+			} else {
+				g := feedtracker.NewTracker()
+				g.Use(o.Mode, o.Features)
+				g.Eager, g.Close, g.PointEvery = o.Eager, o.Close, o.PointEvery
+				if oracle != nil {
+					g.Scorer = oracle
+				}
+				tr = g
 			}
 			trackers[tile] = tr
 			order = append(order, tile)
@@ -87,6 +121,11 @@ func (r *Recording) Track(o Tracking) []feedtracker.Point {
 	}
 	slices.SortStableFunc(out, func(a, b feedtracker.Point) int { return cmp.Compare(a.Issued, b.Issued) })
 	return out
+}
+
+type engine interface {
+	Add(v any) []feedtracker.Point
+	Finish() []feedtracker.Point
 }
 
 // majority knows which entity most detections of each track are from.
