@@ -19,15 +19,18 @@ import (
 // points. It knows no other time than that of the files, so the same files give
 // the same points whenever it runs. It is not safe for concurrent use.
 type Tracker struct {
-	now    float64 // availability of the newest file
-	first  float64 // availability of the first file
-	next   float64 // when to sweep next
-	live   []*track
-	gone   []*track // dropped, for late files
-	byAddr map[string]*track
-	dwells []*dwell
-	still  stills
-	out    []Point
+	// PointEvery is how many seconds of one track pass between two points
+	// without news; 0 means the usual, and less than 0 a point for every look.
+	PointEvery float64
+	now        float64 // availability of the newest file
+	first      float64 // availability of the first file
+	next       float64 // when to sweep next
+	live       []*track
+	gone       []*track // dropped, for late files
+	byAddr     map[string]*track
+	dwells     []*dwell
+	still      stills
+	out        []Point
 
 	// Scorer, if set, takes the place of the tracker's own comparison of size and
 	// strength: it gives the log likelihood ratio that a detection belongs to a
@@ -460,7 +463,11 @@ func (tr *Tracker) check(t *track) {
 
 // due writes a point if there is news, or if the last one is old enough.
 func (tr *Tracker) due(t *track) {
-	if t.confirmed && t.dirty && (tr.now-t.written >= pointEvery || t.saying() != t.said) {
+	every := float64(pointEvery)
+	if tr.PointEvery != 0 {
+		every = max(tr.PointEvery, 0)
+	}
+	if t.confirmed && t.dirty && (tr.now-t.written >= every || t.saying() != t.said) {
 		tr.write(t)
 	}
 }

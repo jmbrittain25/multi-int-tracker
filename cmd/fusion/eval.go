@@ -64,6 +64,7 @@ func eval(ctx context.Context, fs *flag.FlagSet, args []string) error {
 	box := fs.String("box", "", "use only what is measured in this area: west,south,east,north")
 	forget := fs.Float64("forget", cfg.Forget/3600, "hours without a sign after which an entity is forgotten")
 	brief := fs.Bool("brief", false, "leave out how sure matches are and what was known when, which takes long on long recordings")
+	lagged := fs.Bool("past", false, "with -brief, still measure what was known when")
 	alone := fs.Bool("alone", false, "score the tracker only, without the fusion")
 	library := fs.String("library", "", "library to use, instead of the one that comes with the program")
 	fs.BoolVar(&cfg.Trust, "trust-feeds", true, "hold the feeds against radar and let the trust so learned weigh")
@@ -151,7 +152,7 @@ func eval(ctx context.Context, fs *flag.FlagSet, args []string) error {
 			return ctx.Err()
 		}
 		hour := 0
-		if !*brief {
+		if !*brief || *lagged {
 			past = r.Hindsight(pts)
 		}
 		r.Fuse(ctx, e, pts, func(now float64) {

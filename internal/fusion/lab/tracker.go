@@ -26,6 +26,8 @@ type Tracking struct {
 	Tile float64
 	// Close makes the tracker say where another choice was this near.
 	Close float64
+	// PointEvery is how often the tracker writes points, as on the tracker.
+	PointEvery float64
 }
 
 // Track runs a tracker over the detections of a recording.
@@ -62,7 +64,7 @@ func (r *Recording) Track(o Tracking) []feedtracker.Point {
 		if tr == nil {
 			tr = feedtracker.NewTracker()
 			tr.Use(o.Mode, o.Features)
-			tr.Eager, tr.Close = o.Eager, o.Close
+			tr.Eager, tr.Close, tr.PointEvery = o.Eager, o.Close, o.PointEvery
 			if o.Oracle > 0 {
 				tr.Scorer = func(track string, d *feed.Detection, _, _ float64) float64 {
 					t, e := most.of(track), owner[d.ID]
