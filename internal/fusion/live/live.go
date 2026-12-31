@@ -45,7 +45,7 @@ const (
 )
 
 const (
-	version   = 2 // of the results: raise it when the same input gives others
+	version   = 3 // of the results: raise it when the same input gives others
 	pollEvery = 500 * time.Millisecond
 	settle    = 3 * time.Second  // real time after which a file has no late neighbours
 	patience  = 20 * time.Second // real time to wait for a tracker that is behind
@@ -525,26 +525,34 @@ func (r *runner) tell() {
 		return
 	}
 	at := time.UnixMilli(int64(g.Now * 1000)).UTC()
-	changed, gone := g.Changed()
-	type news struct {
+	news := r.engine.IDs.News()
+	type out struct {
 		record *fusion.Record
-		point  feed.TrackPoint
+		point  *feed.TrackPoint
 	}
-	out := make([]news, len(changed))
-	trails := make([]*fusion.Piece, len(changed))
+	o := make([]out, len(news))
+	trails := make([]*fusion.Piece, len(news))
 	var eg errgroup.Group
 	eg.SetLimit(runtime.GOMAXPROCS(0))
-	for i, e := range changed {
-		eg.Go(func() error {
-			trails[i] = e.Trail()
-			return nil
-		})
+	for i := range news {
+		if e := news[i].Entity; e != nil {
+			eg.Go(func() error {
+				trails[i] = e.Trail()
+				return nil
+			})
+		}
 	}
 	eg.Wait()
-	for i, e := range changed {
-		out[i].record = g.Record(e, trails[i])
-		if trails[i] != nil {
-			out[i].point = g.Point(e, trails[i], "confirmed")
+	for i := range news {
+		v := &news[i]
+		if v.Entity == nil {
+			o[i].record = v.Bare(at)
+			continue
+		}
+		o[i].record = g.Record(v.Entity, trails[i], v)
+		if trails[i] != nil && len(v.Entity.Nodes) > 0 && v.Status == feed.EntityOpen {
+			p := g.Point(v.Entity, trails[i], v.ID, "confirmed")
+			o[i].point = &p
 		}
 	}
 	fail := func(err error) {
@@ -552,21 +560,14 @@ func (r *runner) tell() {
 			r.err = err
 		}
 	}
-	for i, n := range out {
+	for _, n := range o {
 		r.now.Records++
 		id := fmt.Sprintf("%s-v%04d", n.record.Entity, n.record.Version)
 		fail(r.put(Entities, id, at, n.record))
 		r.remember(at, n.record)
-		if trails[i] != nil && len(changed[i].Nodes) > 0 {
-			fail(r.put(feed.Tracks, id, at, &n.point))
+		if n.point != nil {
+			fail(r.put(feed.Tracks, id, at, n.point))
 		}
-	}
-	for _, x := range gone {
-		rec := &fusion.Record{Entity: x.ID, Version: x.Version + 1, Issued: at, Status: "merged", Into: x.Into, Parts: []fusion.Part{}, Path: []fusion.PathItem{}, Classes: []feed.Guess{}}
-		r.now.Records++
-		id := fmt.Sprintf("%s-v%04d", rec.Entity, rec.Version)
-		fail(r.put(Entities, id, at, rec))
-		r.remember(at, rec)
 	}
 	r.now.Entities = len(g.Entities)
 	if r.Config.Trust {

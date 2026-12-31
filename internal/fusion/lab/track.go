@@ -27,10 +27,16 @@ func (r *Recording) Pairs(identity map[string]string) [][2]string {
 	return o
 }
 
-// Sources maps each detection to the track that used it.
+// Sources maps each detection to the track that used it: the newest point
+// that names it, unless its track withdrew it later.
 func Sources(points []feedtracker.Point) map[string]string {
 	o := map[string]string{}
 	for i := range points {
+		for _, s := range points[i].Withdrawn {
+			if o[s] == points[i].ID {
+				delete(o, s)
+			}
+		}
 		for _, s := range points[i].Sources {
 			o[s] = points[i].ID
 		}

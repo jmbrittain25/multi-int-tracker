@@ -2,6 +2,7 @@ package fusion
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/jmbrittain25/multi-int-tracker/internal/feed"
 	"github.com/jmbrittain25/multi-int-tracker/internal/wire"
@@ -11,16 +12,44 @@ import (
 // tracker but its track points: which detections stand behind each of them. The
 // states of the tracker are not used as measurements, because they hold the same
 // detections and would count them twice.
+//
+// A tracker may change its mind. The newest point that names a detection says
+// where it belongs: a detection that another track named before moves to the
+// newer one, and one that its track withdraws is free again, for another track
+// or as a detection without a track. Pieces that lose detections are finished
+// again; one that loses all of them is taken out.
 type Cutter struct {
 	cut   Cut
 	hits  map[string]*Hit // detections that no track has claimed yet
 	open  map[string]*Piece
 	parts map[string]int
 	gate  *GateModel
+	held  map[string]holding // claimed detections, while the tracker may still move them
+	order []claimed          // the same, in the order of their claims, to forget them
+	now   float64
+	Mind  Minds
+}
+
+type holding struct {
+	p  *Piece
+	at float64
+}
+
+type claimed struct {
+	id string
+	at float64
+}
+
+// Minds counts how the tracker changed its mind.
+type Minds struct {
+	Taken     int // detections that another track named before
+	Withdrawn int // detections that their track gave up
+	Late      int // the same, for detections no longer held
+	Emptied   int // pieces that lost all their detections
 }
 
 func NewCutter(c Cut, gate *GateModel) *Cutter {
-	return &Cutter{cut: c, hits: map[string]*Hit{}, open: map[string]*Piece{}, parts: map[string]int{}, gate: gate}
+	return &Cutter{cut: c, hits: map[string]*Hit{}, open: map[string]*Piece{}, parts: map[string]int{}, gate: gate, held: map[string]holding{}}
 }
 
 // Detect remembers a detection until a track claims it.
@@ -44,21 +73,67 @@ func (c *Cutter) Unclaimed(t float64) []*Hit {
 	return o
 }
 
+// forget lets go of claims older than the time in which a tracker may change
+// its mind.
+func (c *Cutter) forget(now float64) {
+	n := 0
+	for n < len(c.order) && c.order[n].at < now-c.cut.Hold {
+		x := c.order[n]
+		if h, ok := c.held[x.id]; ok && h.at == x.at {
+			delete(c.held, x.id)
+		}
+		n++
+	}
+	c.order = c.order[n:]
+}
+
 // Track takes one track point and returns the pieces that it changed.
 func (c *Cutter) Track(tp *feed.TrackPoint) []*Piece {
 	var changed []*Piece
-	p := c.open[tp.ID]
-	mark := func() {
-		if p != nil && (len(changed) == 0 || changed[len(changed)-1] != p) {
+	mark := func(p *Piece) {
+		if p != nil && !slices.Contains(changed, p) {
 			changed = append(changed, p)
 		}
 	}
+	c.now = max(c.now, float64(tp.Issued)/1000)
+	c.forget(c.now)
+	for _, id := range tp.Withdrawn {
+		h, ok := c.held[id]
+		if !ok {
+			c.Mind.Late++
+			continue
+		}
+		if h.p.Track != tp.ID {
+			continue // a newer point of another track named it
+		}
+		c.Mind.Withdrawn++
+		delete(c.held, id)
+		if x := h.p.take(id); x != nil {
+			x.left = h.p
+			c.hits[id] = x // free again
+			c.lost(h.p)
+			mark(h.p)
+		}
+	}
+	p := c.open[tp.ID]
 	for _, id := range tp.Sources {
 		h := c.hits[id]
-		if h == nil {
+		var from *Piece // that had it before
+		if h != nil {
+			delete(c.hits, id)
+			from, h.left = h.left, nil
+		} else if was, ok := c.held[id]; ok && was.p.Track != tp.ID {
+			// The tracker changed its mind: it belongs to this track now.
+			if h = was.p.take(id); h == nil {
+				continue
+			}
+			c.Mind.Taken++
+			from = was.p
+			c.lost(was.p)
+			mark(was.p)
+		} else {
 			continue // not a detection, or claimed already
 		}
-		delete(c.hits, id)
 		if h.bogus > 0.95 {
 			continue
 		}
@@ -67,7 +142,7 @@ func (c *Cutter) Track(tp *feed.TrackPoint) []*Piece {
 			lead, close := tp.Close[id]
 			if c.cut.splitAt(p, h) || close && lead < c.cut.Close {
 				p.done = true
-				mark() // a last time
+				mark(p) // a last time
 				p = nil
 			}
 		}
@@ -81,14 +156,35 @@ func (c *Cutter) Track(tp *feed.TrackPoint) []*Piece {
 			}
 		}
 		p.insert(h)
-		mark()
+		if from != nil {
+			p.moved = true
+			if from.lostTo == nil {
+				from.lostTo = map[string]int{}
+			}
+			from.lostTo[p.ID]++
+		}
+		c.held[id] = holding{p, c.now}
+		c.order = append(c.order, claimed{id, c.now})
+		mark(p)
 	}
 	if tp.Status == "dropped" && p != nil {
 		p.done = true
-		mark()
+		mark(p)
 		delete(c.open, tp.ID)
 	}
 	return changed
+}
+
+// lost closes a piece that has no detections left: its track begins a new one.
+func (c *Cutter) lost(p *Piece) {
+	if len(p.Hits) > 0 {
+		return
+	}
+	c.Mind.Emptied++
+	p.done = true
+	if c.open[p.Track] == p {
+		delete(c.open, p.Track)
+	}
 }
 
 func kindOf(h *Hit) wire.Kind {
@@ -117,4 +213,31 @@ func (p *Piece) insert(h *Hit) {
 	for i := range p.Hits { // it came late: once more from the start
 		p.lead(i)
 	}
+}
+
+// take removes a detection from the piece and returns it, or nil if the piece
+// does not have it.
+func (p *Piece) take(id string) *Hit {
+	i := slices.IndexFunc(p.Hits, func(h *Hit) bool { return h.ID == id })
+	if i < 0 {
+		return nil
+	}
+	h := p.Hits[i]
+	p.Hits = slices.Delete(p.Hits, i, i+1)
+	p.moved = true
+	for i := range p.Hits {
+		p.lead(i)
+	}
+	return h
+}
+
+// heir is the piece that took most of what a piece lost, if any.
+func (p *Piece) heir() string {
+	best, n := "", 0
+	for _, q := range sortedKeys(p.lostTo) {
+		if p.lostTo[q] > n {
+			best, n = q, p.lostTo[q]
+		}
+	}
+	return best
 }

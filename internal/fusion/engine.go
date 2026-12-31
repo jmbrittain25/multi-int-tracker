@@ -69,6 +69,8 @@ type Engine struct {
 	rnd     *rand.Rand
 	hook    *hook    // nil unless the tracker asks for scores
 	check   *Checker // nil unless feeds are trusted no further than they agree
+	// IDs gives the entities public IDs after every round.
+	IDs *Registry
 }
 
 // Advise makes ready for Score.
@@ -87,7 +89,7 @@ func NewEngine(cfg Config, l *Learned, libs Libraries) *Engine {
 	}
 	e := &Engine{Config: cfg, Learned: l, Libs: libs, Graph: g, cutter: NewCutter(cfg.Cut, l.Gate),
 		changed: map[*Piece]bool{}, nodes: map[*Piece]*Node{}, lastOf: map[string]*Node{}, reports: map[string][]*feed.Report{},
-		rnd: rand.New(rand.NewPCG(cfg.Seed, 99))}
+		rnd: rand.New(rand.NewPCG(cfg.Seed, 99)), IDs: NewRegistry("E")}
 	if cfg.Trust {
 		e.check = NewChecker(cfg.Before)
 		g.warn = e.check.Warnings
@@ -110,7 +112,7 @@ func (e *Engine) Findings() []feed.Finding {
 // entityOf is the entity that a stream of reports is part of.
 func (e *Engine) entityOf(stream string) string {
 	if s := e.Graph.Streams[stream]; s != nil && s.ent != nil {
-		return s.ent.ID
+		return e.IDs.IDOf(s.ent)
 	}
 	return ""
 }
@@ -143,6 +145,10 @@ func (e *Engine) Add(v any) {
 	case *feed.TrackPoint:
 		e.Advance(float64(v.Issued) / 1000)
 		for _, p := range e.cutter.Track(v) {
+			if len(p.Hits) == 0 {
+				e.drop(p) // the tracker took all its detections back
+				continue
+			}
 			e.changed[p] = true
 			if e.hook != nil {
 				e.hook.follow(e, p)
@@ -228,6 +234,7 @@ func (e *Engine) Round() {
 	for p := range e.changed {
 		pieces = append(pieces, p)
 	}
+	pieces = e.dropEmpty(pieces)
 	sortPieces(pieces)
 	clear(e.changed)
 	parallel(len(pieces), func(i int) { pieces[i].Finish(e.Libs, e.Learned.Tune) })
@@ -251,6 +258,7 @@ func (e *Engine) Round() {
 		if n.ent == nil {
 			g.Add(n)
 		}
+		n.moved()
 		clear(n.fits)
 		n.ent.touch()
 		fresh = append(fresh, n)
@@ -409,6 +417,7 @@ func (e *Engine) Round() {
 	if e.check != nil {
 		e.check.note(g)
 	}
+	e.IDs.Update(g, func(*Entity) float64 { return g.Forget })
 	if e.Told != nil {
 		e.Told()
 	}

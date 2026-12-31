@@ -73,6 +73,12 @@ func eval(ctx context.Context, fs *flag.FlagSet, args []string) error {
 	l := fusion.Trained()
 	fs.Float64Var(&l.Strays, "strays", l.Strays, "how many more things there are that no entity explains")
 	model := fs.String("learned", "", "learned numbers to use, instead of those that come with the program")
+	idsOut := fs.String("ids", "", "write here how public IDs, the sampler's own and the tracker's held up over time, as JSON")
+	hold := fs.Int("id-hold", 1, "rounds that a merge or split must be seen before it is published")
+	holdNew := fs.Int("id-hold-new", 1, "rounds that an entity made only of what is new must be seen before it has an ID")
+	var mind lab.Mind
+	mindText := fs.String("mind", "", "let the tracker change its mind, in events per track and hour, as swap=0.5,doubt=1,fragment=0.5,restart=0.2")
+	fs.Uint64Var(&mind.Seed, "mind-seed", 1, "seed of the changes of mind")
 	fs.Float64Var(&l.Hint, "hint", l.Hint, "weight of the tracker's own links")
 	fs.Float64Var(&l.Join, "join", l.Join, "added to every link")
 	fs.Float64Var(&l.Feature, "feature", l.Feature, "weight of features")
@@ -82,6 +88,9 @@ func eval(ctx context.Context, fs *flag.FlagSet, args []string) error {
 	fs.Parse(args)
 	var err error
 	if cfg.Uses, err = uses(*with); err != nil {
+		return err
+	}
+	if err := mind.Parse(*mindText); err != nil {
 		return err
 	}
 	for i := range cfg.Cut.Gap {
@@ -126,11 +135,20 @@ func eval(ctx context.Context, fs *flag.FlagSet, args []string) error {
 	}
 	began := time.Now()
 	var rounds, work [3]int
+	all := 0 // rounds
 	cfg.Trace = func(pieces, nodes, streams int) {
 		rounds[0]++
+		all++
 		work[0], work[1], work[2] = work[0]+pieces, work[1]+nodes, work[2]+streams
 	}
 	e := fusion.NewEngine(cfg, l, libs)
+	e.IDs.Hold, e.IDs.HoldNew, e.IDs.Keep = *hold, *holdNew, true
+	var watch *lab.IDWatch
+	if *idsOut != "" {
+		watch = r.IDs(600)
+		e.Told = func() { watch.Look(e) }
+	}
+	var made lab.MindCount
 	var pts []feedtracker.Point
 	var past *lab.Hindsight
 	if *hook {
@@ -147,6 +165,7 @@ func eval(ctx context.Context, fs *flag.FlagSet, args []string) error {
 			state.Least = *least
 		}
 		pts = r.Track(lab.Tracking{Mode: *tracker, Features: state, Eager: *eager, Oracle: *oracle, Tile: *tile, Close: cfg.Cut.Close})
+		pts, made = mind.Unsure(pts)
 		if *alone {
 			fmt.Printf("%-24s %v  (%.0f s)\n", *name, lab.ScoreIdentity(r.Pairs(lab.Sources(pts))), time.Since(began).Seconds())
 			return ctx.Err()
@@ -178,6 +197,21 @@ func eval(ctx context.Context, fs *flag.FlagSet, args []string) error {
 			return err
 		}
 		if err := os.WriteFile(*study, b, 0o644); err != nil {
+			return err
+		}
+	}
+	if watch != nil {
+		ir := &lab.IDReport{Name: *name, Hours: r.End.Sub(r.Start).Hours(), Hold: *hold, HoldNew: *holdNew, Mind: mind, Made: made, Cutter: e.Minds(),
+			Scores: watch.Scores(r, cfg.Every), Flicker: lab.Flickers(e.IDs.Log, 3600)}
+		ir.Flicker.Hours = ir.Hours
+		ir.Frozen = float64(e.IDs.Frozen) / float64(max(1, all))
+		ir.Flicker.MsPerRound = float64(e.IDs.Took.Microseconds()) / 1000 / float64(max(1, all))
+		showIDs(ir)
+		b, err := json.MarshalIndent(ir, "", " ")
+		if err == nil {
+			err = os.WriteFile(*idsOut, b, 0o644)
+		}
+		if err != nil {
 			return err
 		}
 	}
@@ -301,4 +335,15 @@ func gate(fs *flag.FlagSet, args []string) error {
 		return err
 	}
 	return os.WriteFile(*out, b, 0o644)
+}
+
+func showIDs(r *lab.IDReport) {
+	fmt.Printf("  IDs over time (hold %d, new %d, %.1f IDs wait a round; tracker changed its mind: %+v; fusion saw %+v)\n", r.Hold, r.HoldNew, r.Frozen, r.Made, r.Cutter)
+	for _, s := range r.Scores {
+		fmt.Printf("  %-9s %5d entities %7.0f h: %5d changes (%d back), %.3f per entity and hour, %.2f IDs each (most %d), kept one %.3f; %6d IDs, purity %.3f, impure %.3f; F1 over time %.3f, as issued %.3f\n",
+			s.Kind, s.Entities, s.EntityHours, s.Switches, s.Returns, s.PerHour, s.Distinct, s.Most, s.Once, s.IDs, s.Purity, s.Impure, s.OverTime.F1, s.Issued.F1)
+	}
+	f := r.Flicker
+	fmt.Printf("  public IDs: %d new, %d splits (%d undone within the hour), %d merges (%d undone), %d ended; %.1f ms a round\n",
+		f.New, f.Splits, f.SplitsUndone, f.Merges, f.MergesUndone, f.Ended, f.MsPerRound)
 }
