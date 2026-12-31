@@ -75,6 +75,10 @@ func main() {
 		err = revisit(ctx, fs, os.Args[2:])
 	case "eval":
 		err = eval(ctx, fs, os.Args[2:])
+	case "checkpoints":
+		err = checkpointStudy(ctx, fs, os.Args[2:])
+	case "cells":
+		err = cellStudy(ctx, fs, os.Args[2:])
 	default:
 		usage()
 	}
@@ -86,6 +90,6 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: fusion run|record|library|learn|eval|gate|revisit [flags]")
+	fmt.Fprintln(os.Stderr, "usage: fusion run|record|library|learn|eval|gate|revisit|checkpoints|cells [flags]")
 	os.Exit(2)
 }

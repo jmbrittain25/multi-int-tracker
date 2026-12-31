@@ -56,6 +56,16 @@ func (e *Engine) snapOptions() snap.Options {
 // SnapshotStats say what a snapshot holds.
 type SnapshotStats struct {
 	Objects int
+	Raw     int64 // bytes before compression
+}
+
+// SnapshotSizes counts, by type of object, how many a snapshot would hold and
+// their bytes before compression.
+func (e *Engine) SnapshotSizes() (map[string][2]int64, error) {
+	o := e.snapOptions()
+	o.Sizes = true
+	st, err := snap.Write(io.Discard, e, o)
+	return st.Sizes, err
 }
 
 // ErrSnapshotSchema says that a snapshot was made by a program whose state has
@@ -79,7 +89,7 @@ func (e *Engine) Snapshot(w io.Writer) (SnapshotStats, error) {
 				"name it in funcsSetAgain in snapshot.go and set it again in Restore", f)
 		}
 	}
-	return SnapshotStats{Objects: st.Objects}, nil
+	return SnapshotStats{Objects: st.Objects, Raw: st.Bytes}, nil
 }
 
 // Restore reads an engine from a snapshot. l and libs must be those that the

@@ -5,6 +5,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -21,6 +22,13 @@ func env(k, d string) string {
 	return d
 }
 
+func envInt(k string, d int) int {
+	if v, err := strconv.Atoi(os.Getenv(k)); err == nil {
+		return v
+	}
+	return d
+}
+
 // liveRun works beside a tracker, on the files in S3.
 func liveRun(ctx context.Context, fs *flag.FlagSet, args []string) error {
 	in := fs.String("in", env("FEED_IN_PREFIX", "runs/demo/in"), "prefix to read measurement files from")
@@ -32,11 +40,14 @@ func liveRun(ctx context.Context, fs *flag.FlagSet, args []string) error {
 	trust := fs.Bool("trust-feeds", env("FUSION_TRUST", "on") != "off", "hold the feeds against radar and let the trust so learned weigh")
 	state := fs.String("trust-state", env("FUSION_TRUST_STATE", "fusion/trust-state.json"), "key where the learned trust is kept for the next run; empty keeps none")
 	fresh := fs.Bool("trust-fresh", env("FUSION_TRUST_FRESH", "") == "true", "start without the trust that earlier runs learned")
+	every := fs.Int("checkpoint-every", envInt("FUSION_CHECKPOINT_EVERY", 12), "rounds between two checkpoints, from which a restart goes on; 0 writes none")
+	keep := fs.Int("checkpoint-keep", envInt("FUSION_CHECKPOINT_KEEP", 3), "checkpoints to keep")
 	fs.Parse(args)
 	o := live.Options{In: strings.Trim(*in, "/"), Tracks: strings.Trim(*tracks, "/"), Out: strings.Trim(*out, "/"),
 		Feeds: feedtracker.Feeds, Config: fusion.DefaultConfig(), Model: fusion.Trained(), Libs: fusion.Physics()}
 	o.Config.Draws = 6
 	o.Config.Trust, o.TrustState, o.TrustFresh = *trust, strings.Trim(*state, "/"), *fresh
+	o.CheckpointEvery, o.CheckpointKeep = *every, *keep
 	memory, err := time.ParseDuration(*forget)
 	if err != nil || memory <= 0 {
 		return fmt.Errorf("forget: %q is no time such as 12h", *forget)

@@ -87,12 +87,28 @@ type Options struct {
 	// pointers to its own, of the same types, in the same order.
 	External []any
 	Registry *Registry
+	// Sizes makes Write count the bytes of each type of object.
+	Sizes bool
 }
 
 // Stats tell what was written or read.
 type Stats struct {
 	Objects int      // behind pointers
 	Funcs   []string // where a function or channel was set, as Type.Field
+	Bytes   int64    // before compression
+	// By type of object, how many and how many bytes, with Options.Sizes.
+	Sizes map[string][2]int64
+}
+
+type counter struct {
+	w io.Writer
+	n int64
+}
+
+func (c *counter) Write(b []byte) (int, error) {
+	n, err := c.w.Write(b)
+	c.n += int64(n)
+	return n, err
 }
 
 type objKey struct {
@@ -123,7 +139,13 @@ func Write(w io.Writer, root any, o Options) (st Stats, err error) {
 		return st, errors.New("snap: the root must be a pointer")
 	}
 	pl := newPlanner(o.Registry)
-	e := &encoder{w: bufio.NewWriterSize(w, 1<<20), pl: pl, ids: map[objKey]uint64{}}
+	cw := &counter{w: w}
+	e := &encoder{w: bufio.NewWriterSize(cw, 1<<20), pl: pl, ids: map[objKey]uint64{}}
+	pos := func() int64 { return cw.n + int64(e.w.Buffered()) }
+	var sizes map[reflect.Type][2]int64
+	if o.Sizes {
+		sizes = map[reflect.Type][2]int64{}
+	}
 	e.raw([]byte(magic))
 	e.uint(format)
 	sum := pl.schema(rv.Type().Elem())
@@ -141,14 +163,28 @@ func Write(w io.Writer, root any, o Options) (st Stats, err error) {
 	e.ref(rv.UnsafePointer(), rv.Type().Elem())
 	for i := 0; i < len(e.queue); i++ {
 		k := e.queue[i]
+		if sizes == nil {
+			pl.get(k.t).enc(e, k.p)
+			continue
+		}
+		at := pos()
 		pl.get(k.t).enc(e, k.p)
+		x := sizes[k.t]
+		sizes[k.t] = [2]int64{x[0] + 1, x[1] + pos() - at}
 	}
 	e.raw([]byte(trailer))
 	e.uint(uint64(len(e.queue)))
 	if err := e.w.Flush(); err != nil {
 		return st, err
 	}
-	return Stats{Objects: len(e.queue), Funcs: e.funcs}, nil
+	st = Stats{Objects: len(e.queue), Funcs: e.funcs, Bytes: cw.n}
+	if sizes != nil {
+		st.Sizes = map[string][2]int64{}
+		for t, x := range sizes {
+			st.Sizes[typeName(t)] = x
+		}
+	}
+	return st, nil
 }
 
 // Read reads what Write wrote into root, a pointer to a value of the same
