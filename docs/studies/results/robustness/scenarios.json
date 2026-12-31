@@ -1,0 +1,375 @@
+{
+ "clean": {
+  "group": "base",
+  "label": "nothing made worse",
+  "quality": {},
+  "lies": {},
+  "both": true,
+  "past": true
+ },
+ "fp05": {
+  "group": "lies",
+  "label": "false_position 5%",
+  "quality": {},
+  "lies": {
+   "false_position": 0.05
+  },
+  "both": true,
+  "past": false
+ },
+ "fp20": {
+  "group": "lies",
+  "label": "false_position 20%",
+  "quality": {},
+  "lies": {
+   "false_position": 0.2
+  },
+  "both": true,
+  "past": false
+ },
+ "ci05": {
+  "group": "lies",
+  "label": "copied_id 5%",
+  "quality": {},
+  "lies": {
+   "copied_id": 0.05
+  },
+  "both": true,
+  "past": false
+ },
+ "ci20": {
+  "group": "lies",
+  "label": "copied_id 20%",
+  "quality": {},
+  "lies": {
+   "copied_id": 0.2
+  },
+  "both": true,
+  "past": false
+ },
+ "ic05": {
+  "group": "lies",
+  "label": "id_change 5%",
+  "quality": {},
+  "lies": {
+   "id_change": 0.05
+  },
+  "both": true,
+  "past": false
+ },
+ "ic20": {
+  "group": "lies",
+  "label": "id_change 20%",
+  "quality": {},
+  "lies": {
+   "id_change": 0.2
+  },
+  "both": true,
+  "past": false
+ },
+ "ft05": {
+  "group": "lies",
+  "label": "false_type 5%",
+  "quality": {},
+  "lies": {
+   "false_type": 0.05
+  },
+  "both": true,
+  "past": false
+ },
+ "ft20": {
+  "group": "lies",
+  "label": "false_type 20%",
+  "quality": {},
+  "lies": {
+   "false_type": 0.2
+  },
+  "both": true,
+  "past": false
+ },
+ "all01": {
+  "group": "lies",
+  "label": "all four kinds 1% each",
+  "quality": {},
+  "lies": {
+   "false_position": 0.01,
+   "copied_id": 0.01,
+   "id_change": 0.01,
+   "false_type": 0.01
+  },
+  "both": true,
+  "past": false
+ },
+ "all05": {
+  "group": "lies",
+  "label": "all four kinds 5% each",
+  "quality": {},
+  "lies": {
+   "false_position": 0.05,
+   "copied_id": 0.05,
+   "id_change": 0.05,
+   "false_type": 0.05
+  },
+  "both": true,
+  "past": false
+ },
+ "all20": {
+  "group": "lies",
+  "label": "all four kinds 20% each",
+  "quality": {},
+  "lies": {
+   "false_position": 0.2,
+   "copied_id": 0.2,
+   "id_change": 0.2,
+   "false_type": 0.2
+  },
+  "both": true,
+  "past": false
+ },
+ "classifiers": {
+  "group": "other",
+  "label": "classifiers sure and wrong",
+  "quality": {
+   "classification": {
+    "overconfidence": 3,
+    "wrong": 0.3
+   },
+   "signals": {
+    "wrong": 0.2
+   }
+  },
+  "lies": {},
+  "both": true,
+  "past": false
+ },
+ "offsets": {
+  "group": "other",
+  "label": "sensors off by a constant",
+  "quality": {
+   "mti": {
+    "sensor_offset_m": 100
+   },
+   "signals": {
+    "offset_m": [
+     900,
+     -600
+    ]
+   },
+   "imagery": {
+    "sensor_offset_m": 100
+   }
+  },
+  "lies": {},
+  "both": true,
+  "past": false
+ },
+ "everything": {
+  "group": "other",
+  "label": "all of it at once",
+  "quality": {
+   "mti": {
+    "drop": 0.05,
+    "delay_jitter": "8s",
+    "sensor_offset_m": 40
+   },
+   "signals": {
+    "offset_m": [
+     900,
+     -600
+    ],
+    "wrong": 0.2
+   },
+   "imagery": {
+    "sensor_offset_m": 30,
+    "delay_factor": 1.5
+   },
+   "classification": {
+    "overconfidence": 3,
+    "wrong": 0.15
+   },
+   "self_reports": {
+    "drop": 0.1,
+    "delay_factor": 3,
+    "delay_jitter": "30s",
+    "outages": [
+     {
+      "from": "40m",
+      "to": "55m"
+     }
+    ]
+   }
+  },
+  "lies": {
+   "false_position": 0.1,
+   "copied_id": 0.05,
+   "id_change": 0.1,
+   "false_type": 0.15
+  },
+  "both": true,
+  "past": false
+ },
+ "lat-none": {
+  "group": "delay",
+  "label": "late feeds arrive at once",
+  "quality": {
+   "signals": {
+    "delay_factor": 0.001
+   },
+   "imagery": {
+    "delay_factor": 0.001
+   },
+   "classification": {
+    "delay_factor": 0.001
+   },
+   "self_reports": {
+    "delay_factor": 0.001
+   }
+  },
+  "lies": {},
+  "both": false,
+  "past": true
+ },
+ "lat-x3": {
+  "group": "delay",
+  "label": "late feeds 3 times later",
+  "quality": {
+   "signals": {
+    "delay_factor": 3
+   },
+   "imagery": {
+    "delay_factor": 3
+   },
+   "classification": {
+    "delay_factor": 3
+   },
+   "self_reports": {
+    "delay_factor": 3
+   }
+  },
+  "lies": {},
+  "both": false,
+  "past": true
+ },
+ "lat-x8": {
+  "group": "delay",
+  "label": "late feeds 8 times later",
+  "quality": {
+   "signals": {
+    "delay_factor": 8
+   },
+   "imagery": {
+    "delay_factor": 8
+   },
+   "classification": {
+    "delay_factor": 8
+   },
+   "self_reports": {
+    "delay_factor": 8
+   }
+  },
+  "lies": {},
+  "both": false,
+  "past": true
+ },
+ "radar-late": {
+  "group": "delay",
+  "label": "radar 30 to 90 s later, out of order",
+  "quality": {
+   "mti": {
+    "delay_add": "30s",
+    "delay_jitter": "60s"
+   }
+  },
+  "lies": {},
+  "both": false,
+  "past": true
+ },
+ "no-reports": {
+  "group": "missing",
+  "label": "no self reports",
+  "quality": {
+   "self_reports": {
+    "off": true
+   }
+  },
+  "lies": {},
+  "both": false,
+  "past": false
+ },
+ "no-signals": {
+  "group": "missing",
+  "label": "no signals",
+  "quality": {
+   "signals": {
+    "off": true
+   }
+  },
+  "lies": {},
+  "both": false,
+  "past": false
+ },
+ "no-imagery": {
+  "group": "missing",
+  "label": "no imagery or classifier",
+  "quality": {
+   "imagery": {
+    "off": true
+   },
+   "classification": {
+    "off": true
+   }
+  },
+  "lies": {},
+  "both": false,
+  "past": false
+ },
+ "radar-only": {
+  "group": "missing",
+  "label": "radar alone",
+  "quality": {
+   "self_reports": {
+    "off": true
+   },
+   "signals": {
+    "off": true
+   },
+   "imagery": {
+    "off": true
+   },
+   "classification": {
+    "off": true
+   }
+  },
+  "lies": {},
+  "both": false,
+  "past": false
+ },
+ "gaps": {
+  "group": "missing",
+  "label": "a fifth of radar lost, an hour without reports and signals",
+  "quality": {
+   "mti": {
+    "drop": 0.2
+   },
+   "self_reports": {
+    "outages": [
+     {
+      "from": "40m",
+      "to": "100m"
+     }
+    ]
+   },
+   "signals": {
+    "outages": [
+     {
+      "from": "40m",
+      "to": "100m"
+     }
+    ]
+   }
+  },
+  "lies": {},
+  "both": false,
+  "past": false
+ }
+}

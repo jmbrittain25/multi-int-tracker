@@ -61,8 +61,14 @@ type Hold struct {
 	Velocity float64 // median error of the velocity, m/s
 	Tracks   float64 // track IDs that held each entity, on average
 	Breaks   float64 // changes of the track that holds an entity, per hour held
-	First    float64 // median seconds from the first detection to a track
-	Never    int     // entities that no track ever held
+	// Flips are those changes back to a track that held the entity before: two
+	// tracks of one thing taking turns, not a track lost.
+	Flips float64
+	// Swaps are times per hour held that a track of an entity of the domain went
+	// on to another entity: the error that sends a track's history astray.
+	Swaps float64
+	First float64 // median seconds from the first detection to a track
+	Never int     // entities that no track ever held
 }
 
 // Cadence is what one rate of looking gave.
@@ -99,7 +105,13 @@ func (r *Recording) Held(pts []feedtracker.Point, truth map[string][]Sample, are
 	// Whom each point is of: most of its own detections, and of a point without
 	// any, the one before.
 	slices.SortStableFunc(pts, func(a, b feedtracker.Point) int { return cmp.Compare(a.T, b.T) })
-	now := map[string]string{}              // entity, by track
+	now := map[string]string{} // entity, by track
+	swaps := map[string]int{}  // by the entity that a track left for another
+	type holding struct {
+		entity, next string // that the track holds, and that it may be going on with
+		n            int    // looks in a row of next
+	}
+	held := map[string]holding{}            // by track
 	all := map[string]map[string]int{}      // detections of each entity, by track
 	of := map[string][]*feedtracker.Point{} // points, by entity, in order of their time
 	born := map[string]float64{}            // first point of an entity, by issue
@@ -116,6 +128,21 @@ func (r *Recording) Held(pts []feedtracker.Point, truth map[string][]Sample, are
 				if v > c[best] || v == c[best] && k > best {
 					best = k
 				}
+			}
+			// A swap is counted once the track has gone on with another entity
+			// for three looks in a row: one stray detection is no swap.
+			switch h := held[p.ID]; {
+			case best == "" || best == h.entity:
+				held[p.ID] = holding{entity: h.entity}
+			case h.entity == "":
+				held[p.ID] = holding{entity: best}
+			case best == h.next && h.n >= 2:
+				swaps[h.entity]++
+				held[p.ID] = holding{entity: best}
+			case best == h.next:
+				held[p.ID] = holding{h.entity, best, h.n + 1}
+			default:
+				held[p.ID] = holding{h.entity, best, 1}
 			}
 			now[p.ID] = best
 			if all[p.ID] == nil {
@@ -166,6 +193,7 @@ func (r *Recording) Held(pts []feedtracker.Point, truth map[string][]Sample, are
 		n, covered, near int
 		err, vel, first  []float64
 		tracks, breaks   int
+		flips, swaps     int
 		entities, never  int
 	}
 	near := [4]float64{wire.Ground: 100, wire.Maritime: 200, wire.Air: 500}
@@ -175,7 +203,7 @@ func (r *Recording) Held(pts []feedtracker.Point, truth map[string][]Sample, are
 		l := truth[e]
 		points := of[e]
 		var dom wire.Kind
-		moving, covered, nearN, breaks := 0, 0, 0, 0
+		moving, covered, nearN, breaks, flips := 0, 0, 0, 0, 0
 		var errs, vels []float64
 		ids := map[string]bool{}
 		was := ""
@@ -212,6 +240,9 @@ func (r *Recording) Held(pts []feedtracker.Point, truth map[string][]Sample, are
 			vels = append(vels, math.Hypot(v[0]-ve, v[1]-vn))
 			if was != "" && p.ID != was {
 				breaks++
+				if ids[p.ID] {
+					flips++
+				}
 			}
 			was = p.ID
 			ids[p.ID] = true
@@ -227,6 +258,8 @@ func (r *Recording) Held(pts []feedtracker.Point, truth map[string][]Sample, are
 		s.err = append(s.err, errs...)
 		s.vel = append(s.vel, vels...)
 		s.breaks += breaks
+		s.flips += flips
+		s.swaps += swaps[e]
 		if covered == 0 {
 			s.never++
 		} else {
@@ -251,7 +284,8 @@ func (r *Recording) Held(pts []feedtracker.Point, truth map[string][]Sample, are
 			h.Tracks = float64(s.tracks) / float64(held)
 		}
 		if s.covered > 0 {
-			h.Breaks = float64(s.breaks) / (float64(s.covered) * step / 3600)
+			hours := float64(s.covered) * step / 3600
+			h.Breaks, h.Flips, h.Swaps = float64(s.breaks)/hours, float64(s.flips)/hours, float64(s.swaps)/hours
 		}
 		if n := len(s.first); n > 0 {
 			slices.Sort(s.first)

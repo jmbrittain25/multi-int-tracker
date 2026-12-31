@@ -5,6 +5,8 @@ all feeds and the track files that the tracker writes, and writes what it makes 
 them to a folder of its own. The tracker does not have to change.
 
 - [REPORT.md](REPORT.md): the design, why it is so, what it achieves, and what it does not.
+- [../studies/ROBUSTNESS.md](../studies/ROBUSTNESS.md): how the feeds are checked against radar and
+  trusted, and how tracking holds up under false self reports, late feeds and radar revisit times.
 - This page: how to run it and what comes out.
 
 ## Run it

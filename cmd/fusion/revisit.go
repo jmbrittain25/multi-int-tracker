@@ -51,8 +51,8 @@ func revisit(ctx context.Context, fs *flag.FlagSet, args []string) error {
 	c := r.Held(pts, truth, area, every.Seconds(), hold.Seconds())
 	fmt.Printf("every %v: %d detections, %d points, %d tracks, %.1f false tracks an hour, %.3f of detections mixed in\n", *every, c.Detections, c.Points, c.Tracks, c.False, c.Mixed)
 	for _, d := range c.Domains {
-		fmt.Printf("  %-9s %4d entities %7.0f min  held %.3f  near %.3f  median %6.0f m  p90 %6.0f m  velocity %.2f m/s  tracks %.2f  breaks %.2f/h  first after %.0f s  never %d\n",
-			d.Domain, d.Entities, d.Minutes, d.Covered, d.Near, d.Median, d.P90, d.Velocity, d.Tracks, d.Breaks, d.First, d.Never)
+		fmt.Printf("  %-9s %4d entities %7.0f min  held %.3f  near %.3f  median %6.0f m  p90 %6.0f m  velocity %.2f m/s  tracks %.2f  breaks %.2f/h (%.2f back)  swaps %.2f/h  first after %.0f s  never %d\n",
+			d.Domain, d.Entities, d.Minutes, d.Covered, d.Near, d.Median, d.P90, d.Velocity, d.Tracks, d.Breaks, d.Flips, d.Swaps, d.First, d.Never)
 	}
 	if *out != "" {
 		b, err := json.MarshalIndent(c, "", " ")
