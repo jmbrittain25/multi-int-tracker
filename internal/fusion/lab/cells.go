@@ -9,14 +9,14 @@ import (
 
 	"github.com/jmbrittain25/multi-int-tracker/internal/feedtracker"
 	"github.com/jmbrittain25/multi-int-tracker/internal/fusion"
-	"github.com/jmbrittain25/multi-int-tracker/internal/fusion/shard"
+	"github.com/jmbrittain25/multi-int-tracker/internal/fusion/region"
 )
 
 // Cells splits a recording by region, as replicas of the fusion that share the
 // work do: each cell's engine gets what was measured in its cell and in a band
 // around it, and the tracker's points there.
 type Cells struct {
-	Grid  shard.Grid
+	Grid  region.Grid
 	Items [][]int // by cell, indices of the items it gets
 	Pts   [][]int // by cell, indices of the track points
 	// Owner of each item, by where it was measured.
@@ -58,7 +58,7 @@ func (r *Recording) Area() Box {
 }
 
 // Split gives each cell its share.
-func (r *Recording) Split(g shard.Grid, pts []feedtracker.Point) *Cells {
+func (r *Recording) Split(g region.Grid, pts []feedtracker.Point) *Cells {
 	c := &Cells{Grid: g, Items: make([][]int, g.Len()), Pts: make([][]int, g.Len()), Owner: make([]int, len(r.Items))}
 	for i := range r.Items {
 		lon, lat, box := where(&r.Items[i])

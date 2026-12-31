@@ -1,9 +1,6 @@
-// Package shard shares the work of the fusion among replicas by region. The
-// area is cut into a grid of cells; each cell is owned by one replica at a
-// time, through a lease in S3, and its engine reads what was measured in the
-// cell and in a band around it, so that joins across a border still work.
-// Cells move between replicas at a file boundary, through their checkpoint.
-package shard
+// Package region cuts the area of the fusion into a grid of cells, and shares
+// the cells among replicas.
+package region
 
 import (
 	"fmt"

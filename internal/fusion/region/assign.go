@@ -1,4 +1,4 @@
-package shard
+package region
 
 import (
 	"hash/fnv"

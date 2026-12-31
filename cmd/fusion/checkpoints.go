@@ -1,9 +1,10 @@
 package main
 
 import (
-	"bytes"
+	"bufio"
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"maps"
@@ -27,6 +28,7 @@ func checkpointStudy(ctx context.Context, fs *flag.FlagSet, args []string) error
 	every := fs.Int("every", 12, "rounds between two checkpoints")
 	out := fs.String("o", "", "file for the results as JSON")
 	draws := fs.Int("draws", 6, "sweeps of the sampler in a round, as in the service")
+	scratch := fs.String("scratch", "checkpoint.snap", "file to write checkpoints to and read them from")
 	fs.Parse(args)
 	r, err := lab.Load(*in, time.Duration(*hours*float64(time.Hour)))
 	if err != nil {
@@ -64,15 +66,36 @@ func checkpointStudy(ctx context.Context, fs *flag.FlagSet, args []string) error
 			break
 		}
 		last = rounds
+		// Written to a file and read back into a new engine, which goes on in
+		// place of the old one: the rest of the replay checks the checkpoint.
 		t0 := time.Now()
-		var buf bytes.Buffer
-		st, err := e.Snapshot(&buf)
+		f, err := os.Create(*scratch)
 		if err != nil {
 			return err
 		}
+		w := bufio.NewWriterSize(f, 1<<20)
+		st, err := e.Snapshot(w)
+		if err == nil {
+			err = w.Flush()
+		}
+		if err := errors.Join(err, f.Close()); err != nil {
+			return err
+		}
 		t1 := time.Now()
-		size := buf.Len()
-		if _, _, err := fusion.Restore(&buf, cfg, l, libs); err != nil {
+		info, err := os.Stat(*scratch)
+		if err != nil {
+			return err
+		}
+		size := int(info.Size())
+		e = nil
+		runtime.GC()
+		f, err = os.Open(*scratch)
+		if err != nil {
+			return err
+		}
+		e, _, err = fusion.Restore(bufio.NewReaderSize(f, 1<<20), cfg, l, libs)
+		f.Close()
+		if err != nil {
 			return err
 		}
 		t2 := time.Now()

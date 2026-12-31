@@ -13,7 +13,7 @@ import (
 	"github.com/jmbrittain25/multi-int-tracker/internal/feedtracker"
 	"github.com/jmbrittain25/multi-int-tracker/internal/fusion"
 	"github.com/jmbrittain25/multi-int-tracker/internal/fusion/lab"
-	"github.com/jmbrittain25/multi-int-tracker/internal/fusion/shard"
+	"github.com/jmbrittain25/multi-int-tracker/internal/fusion/region"
 )
 
 // cellStudy measures what sharing the work by region costs: identity against
@@ -60,7 +60,7 @@ func cellStudy(ctx context.Context, fs *flag.FlagSet, args []string) error {
 		if err != nil {
 			return err
 		}
-		g := shard.Grid{Box: area, NX: n, NY: n, Band: *band}
+		g := region.Grid{Box: area, NX: n, NY: n, Band: *band}
 		c := r.Split(g, pts)
 		var res []lab.CellResult
 		for k := range g.Len() {
@@ -93,7 +93,7 @@ func cellStudy(ctx context.Context, fs *flag.FlagSet, args []string) error {
 			for i := range k {
 				rs = append(rs, fmt.Sprintf("fusion-%d", i))
 			}
-			own := shard.Assign(names, rs)
+			own := region.Assign(names, rs)
 			busy := map[string]float64{}
 			for i, nm := range names {
 				busy[own[nm]] += res[i].Seconds
