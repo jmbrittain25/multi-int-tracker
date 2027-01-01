@@ -5,7 +5,14 @@
 
 The first line copies the run from S3. This script shares no code with the
 tracker. It takes the entity that gave most of a track's measurements as what
-the track follows.
+the track follows. A tracker that changes its mind withdraws measurements
+(`withdrawn`): the newest point that names a measurement says where it belongs,
+and a withdrawn one belongs to no track until another names it.
+
+  python3 docs/tracker/checks/tracker.py <folder> [plots] [--mind file.json]
+
+--mind also writes how often the tracker changed its mind, and the latency from
+a detection's availability to the first point that names it.
 """
 import collections
 import glob
@@ -51,7 +58,7 @@ class Run:
         self.states["t"] = self.states["t"].dt.tz_localize(None).astype("datetime64[ms]").astype("int64") / 1000
         self.entities = {e["id"]: e for e in json.load(open(f"{folder}/truth/entities.json"))}
         self.entities_kind = {e["class"]: e["kind"] for e in self.entities.values()}
-        rows, self.sources = [], []
+        rows, self.sources, self.withdrawn = [], [], []
         proj = []
         for line in open(f"{folder}/points.jsonl"):
             p = json.loads(line)
@@ -59,8 +66,13 @@ class Run:
             rows.append((p["track"], p["issued"] / 1000, p["t"] / 1000, p["type"], p["lon"], p["lat"], p["alt"], *p["vel"], p["status"], p.get("name", ""),
                          (p.get("addresses") or [""])[0], p.get("hits", 0), cl[0]["name"] if cl else "", cl[0]["probability"] if cl else 0, p["cov"]))
             self.sources.append(p.get("sources") or [])
+            self.withdrawn.append(p.get("withdrawn") or [])
             proj.append([(q["t"] / 1000, q["lon"], q["lat"], q["alt"], q["cov"]) for q in p.get("projected") or []])
         self.points = pd.DataFrame(rows, columns="track issued t kind lon lat alt vx vy vz status name address hits cls p cov".split())
+        # Tracks of the first hours of a run are judged against the files of those hours.
+        end = self.points.issued.max()
+        self.links = self.links[self.links.available <= end].reset_index(drop=True)
+        self.states = self.states[self.states.t <= end + 60].reset_index(drop=True)
         self.projected = proj
         self.attribute()
         self.truth_at()
@@ -72,12 +84,19 @@ class Run:
             of[i].append(e)
         self.of, votes, uses = of, collections.defaultdict(collections.Counter), []
         order = np.argsort(self.points.issued.values, kind="stable")
+        owner = {}  # the newest point that names a measurement, unless withdrawn
         for k in order:
             tr = self.points.track.values[k]
+            for s in self.withdrawn[k]:
+                if owner.get(s) == tr:
+                    del owner[s]
             for s in self.sources[k]:
-                for e in of.get(s, [""]):
-                    votes[tr][e] += 1
-                    uses.append((tr, s, e))
+                owner[s] = tr
+        self.owner = owner
+        for s, tr in owner.items():
+            for e in of.get(s, [""]):
+                votes[tr][e] += 1
+                uses.append((tr, s, e))
         self.votes = votes
         self.main = {t: v.most_common(1)[0][0] for t, v in votes.items()}
         self.purity = {t: v.most_common(1)[0][1] / sum(v.values()) for t, v in votes.items()}
@@ -205,6 +224,12 @@ class Run:
                 "tracks with a name or address, %": 100 * (last.address != "").mean(),
                 "of these with the right address, %": 100 * np.mean([self.entities[e]["address"] == a.split("/")[-1] for e, a in zip(last.entity, last.address) if a and e]) if (last.address != "").any() else np.nan,
             }
+            # Radar measurements in a track that mostly follows another entity, and
+            # how many tracks hold three or more of an entity's.
+            u = used[used.entity.isin(es)]
+            out[d]["detections in a track of another entity, %"] = 100 * (u.track.map(self.main).values != u.entity.values).mean()
+            frag = u.groupby(["entity", "track"]).size()
+            out[d]["tracks per entity (3+ of its detections)"] = (frag >= 3).groupby(level=0).sum().reindex(es, fill_value=0).mean()
             # Radar measurements that went to a track named after something else.
             r = used[used.track.isin(named_as.index)]
             r = r[r.entity.map(home) == d]
@@ -212,9 +237,69 @@ class Run:
         return pd.DataFrame(out)
 
 
+def mind(r):
+    """How often the tracker changed its mind, how far back, and its latency."""
+    p = r.points
+    when = dict(zip(r.links.id, r.links.collected))
+    avail = dict(zip(r.links.id, r.links.available))
+    mti = set(r.links.id[r.links.feed == "mti"])
+    named, first = 0, {}
+    ages, drops, again = [], 0, 0
+    right = collections.Counter()
+    order = np.argsort(p.issued.values, kind="stable")
+    hours = (p.issued.max() - p.issued.min()) / 3600
+    for k in order:
+        issued = p.issued.values[k]
+        for s in r.sources[k]:
+            if s in mti:
+                named += 1
+                first.setdefault(s, issued)
+        w = [s for s in r.withdrawn[k] if s in mti]
+        ages += [issued - when[s] for s in w if s in when]
+        if w and p.status.values[k] == "dropped":
+            drops += 1
+        for s in w:
+            # Was the change right? The truth of the measurement against the
+            # track it left and the one that holds it at the end.
+            e = r.of.get(s, [""])[0]
+            left, now = r.main.get(p.track.values[k], ""), r.main.get(r.owner.get(s, ""), "")
+            right["better" if now == e and left != e else "worse" if left == e and now != e else "same"] += 1
+    lat = np.array([first[s] - avail[s] for s in first if s in avail])
+    ages = np.array(ages) if ages else np.zeros(1)
+    q = lambda x, f: float(np.quantile(x, f)) if len(x) else float("nan")
+    return {
+        "detections named": named,
+        "withdrawn": int(sum(len([s for s in w if s in mti]) for w in r.withdrawn)),
+        "withdrawn per hour": int(sum(len(w) for w in r.withdrawn)) / max(hours, 1e-9),
+        "withdrawn, % of named": 100 * sum(len(w) for w in r.withdrawn) / max(named, 1),
+        "withdrawn age median, s": q(ages, 0.5),
+        "withdrawn age 95 %, s": q(ages, 0.95),
+        "withdrawn age max, s": float(ages.max()),
+        "withdrawals that put a detection with its entity": right["better"],
+        "withdrawals that took it away from its entity": right["worse"],
+        "withdrawals between wrong tracks": right["same"],
+        "confirmed tracks dropped by a change of mind": drops,
+        "latency median, s": q(lat, 0.5),
+        "latency 90 %, s": q(lat, 0.9),
+        "latency 99 %, s": q(lat, 0.99),
+        "detections never named, %": 100 * (1 - len(lat) / max(len(mti), 1)),
+    }
+
+
 if __name__ == "__main__":
-    r = Run(sys.argv[1])
+    args = [a for a in sys.argv[1:]]
+    m = None
+    if "--mind" in args:
+        i = args.index("--mind")
+        m = args[i + 1]
+        del args[i : i + 2]
+    r = Run(args[0])
     print(r.summary().round(2).to_string())
-    if len(sys.argv) > 2:
+    if m:
+        out = mind(r)
+        json.dump({"summary": r.summary().to_dict(), "mind": out}, open(m, "w"), indent=1, default=float)
+        for k, v in out.items():
+            print(f"{k:55s} {v:10.2f}")
+    if len(args) > 1:
         import tracker_plots
-        tracker_plots.draw(r, sys.argv[2])
+        tracker_plots.draw(r, args[1])

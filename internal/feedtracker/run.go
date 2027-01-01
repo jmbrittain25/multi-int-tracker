@@ -41,7 +41,7 @@ type progress struct {
 	Version int       `json:"version"`
 	Input   string    `json:"input"`
 	Feeds   []string  `json:"feeds"`
-	Mode    string    `json:"features,omitempty"` // empty if the tracker compares them itself
+	Mode    string    `json:"features,omitempty"` // empty if the tracker compares them itself; for another tracker, its name and settings
 	First   string    `json:"first"`              // key of the first file: another one means another run
 	Until   time.Time `json:"until"`
 	Files   int       `json:"files"`
@@ -66,8 +66,31 @@ func Run(ctx context.Context, s *objstore.Store, in, out string, feeds []string,
 			return fmt.Errorf("the tracker does not read a feed called %q; it reads %s", f, strings.Join(Feeds, ", "))
 		}
 	}
+	return RunWith(ctx, s, in, out, feeds, said, func() Engine {
+		tr := NewTracker()
+		tr.Use(mode, features)
+		return tr
+	})
+}
+
+// Engine is a tracker that Run can drive: it takes decoded files in order of
+// availability and gives the points that fell due. It must give the same points
+// for the same files, as a restart tracks everything again.
+type Engine interface {
+	Add(v any) []Point
+	Finish() []Point
+	Count() (confirmed, tentative, still int)
+	Clock() float64 // availability of the newest file, in seconds since 1970
+}
+
+// Clock is the availability of the newest file.
+func (tr *Tracker) Clock() float64 { return tr.now }
+
+// RunWith is Run for any tracker. said names the tracker and its settings in
+// tracker.json: output of another one is never continued.
+func RunWith(ctx context.Context, s *objstore.Store, in, out string, feeds []string, said string, newEngine func() Engine) error {
 	for {
-		r := &runner{store: s, in: in, out: out, feeds: feeds, mode: said, features: features}
+		r := &runner{store: s, in: in, out: out, feeds: feeds, mode: said, newEngine: newEngine}
 		err := r.run(ctx)
 		if !errors.Is(err, errStartOver) {
 			return err
@@ -77,19 +100,19 @@ func Run(ctx context.Context, s *objstore.Store, in, out string, feeds []string,
 }
 
 type runner struct {
-	store    *objstore.Store
-	in, out  string
-	feeds    []string
-	mode     string
-	features Features
-	was      progress // what an earlier tracker stored
-	now      progress
-	saved    []byte // tracker.json as last written
-	savedAt  time.Time
-	pub      *feed.Publisher
-	tr       *Tracker
-	waiting  []feed.File
-	skipped  int
+	store     *objstore.Store
+	in, out   string
+	feeds     []string
+	mode      string
+	newEngine func() Engine
+	was       progress // what an earlier tracker stored
+	now       progress
+	saved     []byte // tracker.json as last written
+	savedAt   time.Time
+	pub       *feed.Publisher
+	tr        Engine
+	waiting   []feed.File
+	skipped   int
 }
 
 func (r *runner) key() string { return r.out + "/tracker.json" }
@@ -102,12 +125,11 @@ func (r *runner) run(ctx context.Context) error {
 	if err == nil && json.Unmarshal(b, &r.was) == nil && r.was.Version == version && r.was.Input == r.in && slices.Equal(r.was.Feeds, r.feeds) && r.was.Mode == r.mode {
 		slog.Info("tracking again up to where the last tracker stopped", "until", r.was.Until, "files", r.was.Files)
 	} else if w := r.was; err == nil && w.Version == version && w.Input == r.in && w.Mode != r.mode {
-		return fmt.Errorf("%s holds the tracks of a tracker that uses features differently (%q): choose another prefix", r.out, w.Mode)
+		return fmt.Errorf("%s holds the tracks of a tracker that works differently (%q): choose another prefix", r.out, w.Mode)
 	} else if err := r.clear(ctx); err != nil {
 		return err
 	}
-	r.tr, r.pub = NewTracker(), feed.NewPublisher(r.store, r.out)
-	r.tr.Use(r.mode, r.features)
+	r.tr, r.pub = r.newEngine(), feed.NewPublisher(r.store, r.out)
 	r.now = progress{Version: version, Input: r.in, Feeds: r.feeds, Mode: r.mode, Until: r.was.Until}
 	w := feed.NewWatcher(r.store, r.in, r.feeds, time.Time{})
 	type look struct {
@@ -201,7 +223,7 @@ func (r *runner) run(ctx context.Context) error {
 
 func (r *runner) log(msg string) {
 	confirmed, tentative, still := r.tr.Count()
-	slog.Info(msg, "simulated", time.UnixMilli(int64(r.tr.now*1000)).UTC().Format(time.RFC3339), "files", r.now.Files, "skipped", r.skipped,
+	slog.Info(msg, "simulated", time.UnixMilli(int64(r.tr.Clock()*1000)).UTC().Format(time.RFC3339), "files", r.now.Files, "skipped", r.skipped,
 		"points", r.now.Points, "tracks", confirmed, "tentative", tentative, "still", still, "waiting", len(r.waiting))
 }
 
