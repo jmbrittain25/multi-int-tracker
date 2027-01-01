@@ -131,6 +131,11 @@ Chosen on `base`, first 2 h (23,740 radar files). M is `-mht-hypotheses`, N `-mh
 - **Misses off** is the best lead against the ground mixing: as clean as the GNN on the ground and cleaner at sea,
   with 14 % more time covered than the GNN. The price: more withdrawals, a worse share of right ones, and a 90 %
   latency of 82 s instead of 22 s. It came last and is not yet checked with the fusion, so the default keeps 1.
+  Afterwards it ran on `test` too (12 h, radar only; GNN, MHT default, misses off): ground detections in another
+  entity's track 10.8, 18.4, **10.2 %**; false or mixed 3.6, 9.2, 5.6 %; time covered 23.7, 30.5, 27.2 %; tracks per
+  entity 6.7, 5.5, **7.8**; ID changes per entity and hour 1.18, 1.20, 1.54; ground position error 95 % 776 m,
+  12.0 km, 675 m; sea false or mixed 3.5, 3.9, 1.9 %; latency 90 % 23, 43, **129 s**; withdrawn 2.6 % of named.
+  So it mixes about as little as the GNN and breaks tracks more often, with a long latency tail.
 
 ### Tests
 
@@ -145,8 +150,8 @@ Chosen on `base`, first 2 h (23,740 radar files). M is `-mht-hypotheses`, N `-mh
 
 ### Known limits
 
-- **Ground mixing.** The MHT mixes vehicles more than the GNN (above). `-mht-misses -1` is the lead, to check with the
-  fusion on `base` first.
+- **Ground mixing.** The MHT mixes vehicles more than the GNN (above). `-mht-misses -1` mixes as little as the GNN,
+  but breaks tracks more and names later (above). Which is better for the fusion is not yet measured.
 - The size of a look and Pd are guesses (above). The files should say what a look covered.
 - The latency tail is longer: 1 % of detections wait about 17 minutes or more for a first point. This is not yet
   broken down.
