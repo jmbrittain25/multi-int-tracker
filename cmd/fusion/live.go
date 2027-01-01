@@ -32,11 +32,17 @@ func liveRun(ctx context.Context, fs *flag.FlagSet, args []string) error {
 	trust := fs.Bool("trust-feeds", env("FUSION_TRUST", "on") != "off", "hold the feeds against radar and let the trust so learned weigh")
 	state := fs.String("trust-state", env("FUSION_TRUST_STATE", "fusion/trust-state.json"), "key where the learned trust is kept for the next run; empty keeps none")
 	fresh := fs.Bool("trust-fresh", env("FUSION_TRUST_FRESH", "") == "true", "start without the trust that earlier runs learned")
+	library := fs.String("library", env("FUSION_LIBRARY", "default"), "library of radar signatures: a file, or one that comes with the program (default, taught, simulator, generic)")
+	teach := fs.Bool("teach", env("FUSION_TEACH", "on") != "off", "gather looks at entities that say what they are, for the next library")
 	fs.Parse(args)
 	o := live.Options{In: strings.Trim(*in, "/"), Tracks: strings.Trim(*tracks, "/"), Out: strings.Trim(*out, "/"),
 		Feeds: feedtracker.Feeds, Config: fusion.DefaultConfig(), Model: fusion.Trained(), Libs: fusion.Physics()}
 	o.Config.Draws = 6
-	o.Config.Trust, o.TrustState, o.TrustFresh = *trust, strings.Trim(*state, "/"), *fresh
+	o.Config.Trust, o.TrustState, o.TrustFresh, o.Teach = *trust, strings.Trim(*state, "/"), *fresh, *teach
+	var err error
+	if o.Libs, err = loadLibrary(*library); err != nil {
+		return err
+	}
 	memory, err := time.ParseDuration(*forget)
 	if err != nil || memory <= 0 {
 		return fmt.Errorf("forget: %q is no time such as 12h", *forget)

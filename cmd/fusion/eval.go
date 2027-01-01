@@ -51,8 +51,12 @@ func eval(ctx context.Context, fs *flag.FlagSet, args []string) error {
 	walk := fs.Int("walk", 30, "sweeps to estimate how sure matches are")
 	name := fs.String("name", "", "label of the result")
 	study := fs.String("study", "", "write here a library that has learned from entities that report their class")
+	studyFrom := fs.String("study-from", "", "with -study or -teach, the library to teach, if not the one in use")
+	teach := fs.String("teach", "", "write here a library taught while the fusion ran, as the service does")
+	teachLooks := fs.String("teach-looks", "", "write here the looks that were taught while the fusion ran, for fusion library -teach")
 	examples := fs.String("examples", "", "write here what happened to some entities that the tracker lost often")
 	hook := fs.Bool("hook", false, "let the tracker ask for scores")
+	hot := fs.String("hot", "", "for the trade study, put features on the hot path in one of these ways: "+strings.Join(lab.HotWays, ", "))
 	tracker := fs.String("tracker", feedtracker.NoFeatures, "what the tracker compares besides place and speed: "+strings.Join(feedtracker.Modes, ", "))
 	weight := fs.Float64("tracker-weight", 0, "weight of features in the state of the tracker, if not the learned one")
 	most := fs.Float64("tracker-most", 0, "most that those features can speak for a match, if not the usual")
@@ -66,7 +70,7 @@ func eval(ctx context.Context, fs *flag.FlagSet, args []string) error {
 	brief := fs.Bool("brief", false, "leave out how sure matches are and what was known when, which takes long on long recordings")
 	lagged := fs.Bool("past", false, "with -brief, still measure what was known when")
 	alone := fs.Bool("alone", false, "score the tracker only, without the fusion")
-	library := fs.String("library", "", "library to use, instead of the one that comes with the program")
+	library := fs.String("library", "default", "library to use: a file, or one that comes with the program (default, taught, simulator, generic)")
 	fs.BoolVar(&cfg.Trust, "trust-feeds", true, "hold the feeds against radar and let the trust so learned weigh")
 	before := fs.String("trust-before", "", "start from the trust that was learned before, in this file")
 	keep := fs.String("trust-save", "", "write here the trust that was learned")
@@ -97,15 +101,9 @@ func eval(ctx context.Context, fs *flag.FlagSet, args []string) error {
 		}
 		fs.Parse(args) // flags go over the file
 	}
-	libs := fusion.Physics()
-	if *library != "" {
-		b, err := os.ReadFile(*library)
-		if err != nil {
-			return err
-		}
-		if libs, err = fusion.DecodeLibraries(b); err != nil {
-			return err
-		}
+	libs, err := loadLibrary(*library)
+	if err != nil {
+		return err
 	}
 	cfg.Forget = *forget * 3600
 	if *before != "" && cfg.Trust {
@@ -131,11 +129,39 @@ func eval(ctx context.Context, fs *flag.FlagSet, args []string) error {
 		work[0], work[1], work[2] = work[0]+pieces, work[1]+nodes, work[2]+streams
 	}
 	e := fusion.NewEngine(cfg, l, libs)
+	from := libs
+	if *studyFrom != "" {
+		if from, err = loadLibrary(*studyFrom); err != nil {
+			return err
+		}
+	}
+	if *teach != "" || *teachLooks != "" {
+		e.Teach(fusion.NewStudy(from))
+	}
 	var pts []feedtracker.Point
 	var past *lab.Hindsight
-	if *hook {
+	var cost *lab.Cost
+	hour := 0
+	each := func(now float64) {
+		if past != nil {
+			past.Look(now, e)
+		}
+		if h := int(now-float64(r.Start.Unix())) / 3600; h > hour {
+			hour = h
+			fmt.Fprintf(os.Stderr, "%s: hour %d after %.0f s, a round looks at %d pieces, %d nodes, %d addresses\n", *name, h, time.Since(began).Seconds(),
+				work[0]/max(1, rounds[0]), work[1]/max(1, rounds[0]), work[2]/max(1, rounds[0]))
+			rounds, work = [3]int{}, [3]int{}
+		}
+	}
+	switch {
+	case *hot != "":
+		if !slices.Contains(lab.HotWays, *hot) {
+			return fmt.Errorf("no way %q to put features on the hot path; there are %s", *hot, strings.Join(lab.HotWays, ", "))
+		}
+		pts, cost = r.Run(ctx, e, lab.Hot{Way: *hot, Learned: l, Libs: libs, Tracking: lab.Tracking{Eager: *eager, Close: cfg.Cut.Close}}, each)
+	case *hook:
 		pts = r.Together(ctx, e)
-	} else {
+	default:
 		state := fusion.NewTrackFeatures(l, libs)
 		if *weight > 0 {
 			state.Weight = *weight
@@ -151,33 +177,28 @@ func eval(ctx context.Context, fs *flag.FlagSet, args []string) error {
 			fmt.Printf("%-24s %v  (%.0f s)\n", *name, lab.ScoreIdentity(r.Pairs(lab.Sources(pts))), time.Since(began).Seconds())
 			return ctx.Err()
 		}
-		hour := 0
 		if !*brief || *lagged {
 			past = r.Hindsight(pts)
 		}
-		r.Fuse(ctx, e, pts, func(now float64) {
-			if past != nil {
-				past.Look(now, e)
-			}
-			if h := int(now-float64(r.Start.Unix())) / 3600; h > hour {
-				hour = h
-				fmt.Fprintf(os.Stderr, "%s: hour %d after %.0f s, a round looks at %d pieces, %d nodes, %d addresses\n", *name, h, time.Since(began).Seconds(),
-					work[0]/max(1, rounds[0]), work[1]/max(1, rounds[0]), work[2]/max(1, rounds[0]))
-				rounds, work = [3]int{}, [3]int{}
-			}
-		})
+		r.Fuse(ctx, e, pts, each)
 	}
 	if ctx.Err() != nil {
 		return ctx.Err() // half a replay is no result
 	}
 	if *study != "" {
-		better, looks := r.Study(e)
+		better, looks := r.Study(e, from)
 		fmt.Printf("%.0f looks at entities that say what they are\n", looks)
 		b, err := better.Encode()
 		if err != nil {
 			return err
 		}
 		if err := os.WriteFile(*study, b, 0o644); err != nil {
+			return err
+		}
+	}
+	if s := e.Study(); s != nil {
+		fmt.Printf("%.0f looks taught while the fusion ran\n", s.Seen)
+		if err := writeStudy(s, *teach, *teachLooks); err != nil {
 			return err
 		}
 	}
@@ -208,8 +229,18 @@ func eval(ctx context.Context, fs *flag.FlagSet, args []string) error {
 		rep.Lag = past.Results()
 	}
 	show(rep)
+	res := result{Report: rep, Hot: cost, Changes: [2]lab.Changes{r.CountChanges(lab.Sources(pts)), r.CountChanges(lab.Entities(e))}}
+	res.Library = libs.Info
+	for i, k := range []string{"tracker", "fused"} {
+		c := res.Changes[i]
+		fmt.Printf("  %-22s %.2f swaps and %.2f breaks for each 1000 detections; %d entities swapped, %d broken\n", "changes, "+k, c.Per1000[0], c.Per1000[1], c.EntitiesSwap, c.EntitiesBroken)
+	}
+	if cost != nil {
+		fmt.Printf("  hot path %-13s %.1f µs for each detection, %.2f comparisons; handoff %v bytes; hints %.0f bytes a round for %.0f tracks; request %d bytes, answer %d\n",
+			cost.Way, cost.PerDetection, cost.Pairs, cost.Handoff, cost.HintBytes[0], cost.HintTracks, cost.Request, cost.Response)
+	}
 	if *out != "" {
-		b, err := json.MarshalIndent(rep, "", " ")
+		b, err := json.MarshalIndent(res, "", " ")
 		if err != nil {
 			return err
 		}
@@ -301,4 +332,13 @@ func gate(fs *flag.FlagSet, args []string) error {
 		return err
 	}
 	return os.WriteFile(*out, b, 0o644)
+}
+
+// result is what eval writes.
+type result struct {
+	*lab.Report
+	Library fusion.LibraryInfo
+	Hot     *lab.Cost `json:",omitempty"`
+	// Changes of identity along each entity: of the tracker, then of the fusion.
+	Changes [2]lab.Changes
 }

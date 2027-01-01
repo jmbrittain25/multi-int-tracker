@@ -69,6 +69,7 @@ type Engine struct {
 	rnd     *rand.Rand
 	hook    *hook    // nil unless the tracker asks for scores
 	check   *Checker // nil unless feeds are trusted no further than they agree
+	teach   *Study   // nil unless entities that say what they are teach the library
 }
 
 // Advise makes ready for Score.
@@ -82,6 +83,7 @@ const again = 3600
 
 func NewEngine(cfg Config, l *Learned, libs Libraries) *Engine {
 	g := NewGraph(l, cfg.Uses)
+	g.Library = libs.ID()
 	if cfg.Forget > 0 {
 		g.Forget = cfg.Forget
 	}
@@ -234,6 +236,9 @@ func (e *Engine) Round() {
 	var fresh []*Node
 	for _, p := range pieces {
 		if p.done {
+			if e.teach != nil {
+				e.teachPiece(p)
+			}
 			p.release()
 		}
 		n := e.nodes[p]

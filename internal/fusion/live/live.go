@@ -7,6 +7,12 @@
 //	<out>/flags/...     for each detection, how likely it is a false alarm
 //	<out>/memory/       the newest version of each entity
 //	<out>/fusion.json   how far it is
+//	<out>/library.json  what the library of radar signatures in use says of itself
+//
+// With Teach also:
+//
+//	<out>/library-looks.gob  the looks at entities that said what they are,
+//	                         which fusion library -teach makes the next library of
 //
 // With trust in the feeds (Config.Trust) also:
 //
@@ -67,7 +73,16 @@ type Options struct {
 	// none. TrustFresh starts without what is kept there.
 	TrustState string
 	TrustFresh bool
+	// Teach gathers looks at entities that say what they are, for the next
+	// version of the library. The library in use does not change in a run.
+	Teach bool
 }
+
+// Looks is where a run keeps what it was taught, under its prefix.
+const Looks = "library-looks.gob"
+
+// teachEvery is how often, in real time, what was taught is kept.
+const teachEvery = 10 * time.Minute
 
 // Progress is fusion.json. Like the tracker, the fusion starts from the first
 // file after a restart and comes to the same results; what is stored already is
@@ -98,7 +113,7 @@ func Run(ctx context.Context, s *objstore.Store, o Options) error {
 	if o.Out == o.In || o.Out == o.Tracks {
 		return fmt.Errorf("the fusion needs an output prefix of its own, not %s", o.Out)
 	}
-	b, err := json.Marshal([]any{o.Model, o.Feeds, o.Config.Every, o.Config.Cut, o.Config.Draws, o.Config.Uses, o.Config.Seed, o.Config.Forget})
+	b, err := json.Marshal([]any{o.Model, o.Feeds, o.Config.Every, o.Config.Cut, o.Config.Draws, o.Config.Uses, o.Config.Seed, o.Config.Forget, o.Libs.ID()})
 	if err != nil {
 		return err
 	}
@@ -161,6 +176,8 @@ type runner struct {
 	now     Progress
 	saved   []byte
 	savedAt time.Time
+	taught  time.Time // when the looks were kept last
+	seen    float64   // how many looks had been taught then
 	pub     *feed.Publisher
 	engine  *fusion.Engine
 	flags   []fusion.Verdict
@@ -209,6 +226,15 @@ func (r *runner) run(ctx context.Context) error {
 	cfg.Count = true
 	cfg.Told = r.tell
 	r.engine = fusion.NewEngine(cfg, r.Model, r.Libs)
+	if r.Teach {
+		r.engine.Teach(fusion.NewStudy(r.Libs))
+		r.taught = time.Now()
+	}
+	if info, err := json.MarshalIndent(r.Libs.Info, "", " "); err == nil {
+		if err := r.store.Put(ctx, r.Out+"/library.json", info); err != nil {
+			return err
+		}
+	}
 	in := &source{w: feed.NewWatcher(r.store, r.In, r.Feeds, time.Time{}), news: time.Now()}
 	tracks := &source{w: feed.NewWatcher(r.store, r.Tracks, []string{feed.Tracks}, time.Time{}), news: time.Now()}
 	finished, logged := true, time.Now()
@@ -321,6 +347,15 @@ func (r *runner) empty(ctx context.Context) error {
 func (r *runner) save(ctx context.Context) error {
 	if err := errors.Join(r.pub.Flush(), r.memory.Wait()); err != nil {
 		return err
+	}
+	if s := r.engine.Study(); s != nil && s.Seen != r.seen && (time.Since(r.taught) > teachEvery || r.ctx.Err() != nil || r.now.Idle) {
+		if b, err := s.Encode(); err != nil {
+			slog.Warn("keeping what the library was taught", "err", err)
+		} else if err := r.store.Put(ctx, r.Out+"/"+Looks, b); err != nil {
+			slog.Warn("keeping what the library was taught", "err", err)
+		} else {
+			r.taught, r.seen = time.Now(), s.Seen
+		}
 	}
 	if r.learned && r.TrustState != "" {
 		b, err := json.Marshal(r.engine.Checks().State())
