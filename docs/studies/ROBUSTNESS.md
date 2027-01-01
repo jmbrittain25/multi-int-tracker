@@ -233,7 +233,7 @@ The radar-imaging classifier was judged 7 times before and 3 or 4 times after; b
   before; where it is found, both addresses stay doubted at 0.9 or more for the rest of the run.
   The identity trust of the feed falls from 0.98 to 0.92 in the first hour of changes and comes
   back to 0.95 as more honest senders are counted, not because the liars are believed again.
-- **Nothing else moved beyond noise.** Fused F1 changed by −0.001 to +0.003, the findings of
+- **Nothing else moved beyond noise.** Fused F1 changed by −0.001 to +0.002, the findings of
   false positions, false types and changed addresses are the same, and there are no new false
   alarms on clean data. Without trust nothing changes, since the checks are then off.
 
