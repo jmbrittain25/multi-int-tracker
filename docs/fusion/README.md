@@ -113,8 +113,9 @@ changes its mind (`-mind swap=1,doubt=1,fragment=1,restart=1`, 8,800 changes in 
 tracker's IDs change 2.70 times per entity-hour and their F1 falls to 0.223; the public IDs
 change 1.99 times and keep F1 0.631. Behind the MHT (`-tracker-kind mht`) public IDs change 1.54 times per
 entity-hour, more than the MHT's own tracks (1.29), but hold more of each entity (F1 0.680
-against 0.558): most of their changes are the fusion's own joins and splits, so a longer hold is
-the next thing to try there.
+against 0.558): most of their changes are the fusion's own joins and splits, and `-id-hold 3
+-id-hold-new 2` brings them down to 1.41 (F1 0.701), at the cost of publishing a merge or split
+10 minutes after the sampler first sees it.
 
 **A tracker that changes its mind** writes `withdrawn` in a point: detections that the track
 named before and gives up. The fusion takes the newest point that names a detection as the one
