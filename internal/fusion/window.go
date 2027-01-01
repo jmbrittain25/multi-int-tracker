@@ -190,3 +190,7 @@ func (g *Graph) Levels() map[string]int {
 	}
 	return o
 }
+
+// HorizonOf is how long an entity may go unseen and still be joined, for the
+// ID registry: an open ID whose entity is unseen longer is dormant.
+func (e *Engine) HorizonOf(x *Entity) float64 { return e.Graph.HorizonOf(x) }

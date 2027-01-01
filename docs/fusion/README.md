@@ -21,8 +21,8 @@ With containers, `docker compose --profile fusion up -d` starts both programs be
 already. In [in-cluster-viz](https://github.com/jmbrittain25/in-cluster-viz), `docker compose -f compose.hifi.yaml --profile fusion up -d` starts the
 simulator and the map too, and with `TRACKS=fusion` the map shows the fused tracks.
 The `S3_*` and `AWS_*` variables say where the bucket is, as for every other program here.
-`-forget 12h` (or `FUSION_FORGET`) says how long an entity without a sign is remembered; one that
-reports itself is always known again by its address.
+How entities are joined is set in a file of settings (`-settings`, `FUSION_SETTINGS`): see
+[Settings](#settings). `-forget 12h` (or `FUSION_FORGET`) still sets the horizon for everything.
 
 **With your own tracker**, leave out the second command and give its output prefix as
 `-tracks`. The fusion needs one file per track point, as `feed.TrackPoint` describes, and
@@ -62,6 +62,86 @@ An entity record (`fusion.Record`) holds:
 **To see what was believed at a moment**, take for each entity the newest version in `entities/`
 that was issued by then, and leave out those with status `merged`. Each version holds the whole
 path as it was seen at that time, so two versions show how the estimate changed.
+
+## Settings
+
+Settings say how the fusion joins what it sees into entities. Without a file, one horizon of 12 hours
+and a match threshold of 0.5 apply to everything, as before, and the fusion learns what it can.
+
+| Setting | Says | Default |
+|---|---|---|
+| `horizon` | how long an entity may go unseen and still be joined by place and motion, as `30m`, `12h` or `2d` | `12h` |
+| `match_threshold` | the least probability for a join, by the learned model. 0.5 joins what is likelier than not; higher joins less and mixes up less, lower joins more and breaks less | 0.5 |
+| `confidence` | how sure the fusion must be that an entity is of a level to use that level's settings | 0.8 |
+| `by_address` | keep a small summary of a dormant entity that reports itself, so that it comes back under its own ID when its address is heard again, however long after | true |
+
+**Levels.** `global`, then `domains` (`ground`, `maritime`, `air`), then `types` (groups of classes),
+then `classes` (the IDs of `internal/class`). The types are `cars`, `heavy_vehicles`,
+`military_vehicles`, `large_ships`, `small_boats`, `warships`, `airliners`, `small_aircraft` and
+`military_aircraft`; `type_classes` can group the classes otherwise. An entity takes the settings of
+the most specific level that has settings of its own and that it belongs to with at least that level's
+`confidence`: first its likeliest class, then the type of the classes, then the domain it was seen in,
+then global. What that level leaves open comes from the level above it (class, its type, the domain of
+the class, global). So a new track starts with the settings of its domain, and takes those of its type
+or class once enough looks, reports or images make the class sure. The settings are given anew in every
+round (`Graph.Resettle`). Why a probability and not a vote: a wrong class would bring a wrong horizon,
+and 0.8 makes that rare; below it the broader level is the safer guess.
+
+**Example**: [settings.example.json](settings.example.json). A field that is left out comes from the
+level above; an unknown field is an error.
+
+```json
+{
+  "global":   {"horizon": "12h", "match_threshold": 0.5},
+  "domains":  {"air": {"horizon": "2h"}, "maritime": {"horizon": "2d"}},
+  "types":    {"small_boats": {"match_threshold": 0.7, "confidence": 0.9}},
+  "classes":  {"fast_boat": {"horizon": "6h", "match_threshold": 0.8}},
+  "window":   {"late": "6h", "every": "1h"},
+  "learn":    {"horizon_quantile": 0.99, "precision": 0.5, "half_life": "7d"}
+}
+```
+
+**Each entity record says what applied to it**: `settings` in `feed.EntityRecord` holds the level,
+horizon, threshold, and whether they were learned (`Effective.Entity()`).
+
+### Learned over time
+
+What a person leaves open is learned from the fusion's own evidence, without the truth. A value that is
+set in the file, at a level or above it, is never changed by learning. Entities that report themselves
+are the teacher: radar pieces that lie under the reports of one address are of that entity, whatever the
+matching made of them.
+
+- **Horizon**: the gaps between such pieces in a row are how long radar did not see the entity. The
+  horizon of a level is the quantile `horizon_quantile` (0.99) of these gaps, between 30 minutes and
+  7 days. It is learned only after 12 hours of data, and each gap weighs more the less time there was
+  to see one so long.
+- **Threshold**: for such a piece, the model gives each piece that it could go on from a probability,
+  as it would without the reports. The one under the same address is right, those of other entities are
+  wrong. The threshold is the stated probability at which joins are right `precision` (0.5) of the time,
+  made to rise with the stated probability first. Raise `precision` if a mix-up costs you more than a
+  break.
+- Each sample counts for global, its domain, and the type and class that its entity is surely of. A
+  level with few samples leans on the one above it (`prior_samples`, 30), and has settings of its own
+  only from `least_samples` (20). Evidence halves in weight every `half_life` (7 days), so what is
+  learned follows what the fusion sees. It is brought up to date every hour of data.
+- **The bias**: things that report are not like things that don't. Ships and airliners report, most
+  cars don't. Classes that never report take what their type, domain or global learned.
+
+`fusion run` keeps what it learned at `FUSION_SETTINGS_STATE` (`-settings-state`, by default
+`fusion/settings-learned.json` in the bucket; empty keeps nothing) and starts from it next time;
+`FUSION_SETTINGS_FRESH=true` (`-settings-fresh`) starts without it. What applied when a run began is kept
+with its results as `settings-before.json`, so that a restart comes to the same results.
+`"learn": {"off": true}` uses only what is set and the defaults.
+
+### The sliding window
+
+An entity unseen for longer than its horizon can no longer be joined by place and motion. Once data that
+comes late (`window.late`, 6 hours) can no longer reach it either, it leaves the working set with its
+nodes, pieces, hits and profiles, and the ID registry writes it once more as `dormant`. Of an entity that
+reports itself a summary of a few kilobytes stays (what signals said of it, its emitters), so that it
+comes back under its own ID when its address is heard again. The window moves every `window.every` (an
+hour of data). `"window": {"off": true}` keeps everything, as before. With a horizon of 12 hours and 6 hours for late data, it takes nothing out before the
+18th hour; a shorter horizon keeps the working set small from early on.
 
 ## Trust in the feeds
 
@@ -114,7 +194,12 @@ fusion eval ... -hook                                # the tracker asks for scor
 fusion eval ... -tracker state                       # another way for the tracker to use features
 fusion eval ... -tracker-oracle 2                    # the truth picks among close choices: a ceiling
 fusion eval ... -tracker-tile 2                      # a tracker for each 2 by 2 degrees, no handoffs
-fusion eval ... -forget 4 -brief                     # another memory time, in hours
+fusion eval ... -forget 4 -brief                     # another horizon for all, in hours
+fusion eval ... -threshold 0.7                       # another match threshold for all
+fusion eval ... -settings my.json -trace hours.jsonl # settings from a file; working set, time and memory each hour
+fusion eval ... -settings-save learned.json          # keep what was learned of the settings
+fusion eval ... -settings-before learned.json        # start from it; -settings-freeze keeps it as it was
+fusion eval ... -learn-settings=false -window=false  # only what is set, and keep everything
 fusion eval ... -study better.zst                    # teach the RCS and HRR library
 fusion gate -i other.zst                             # score the flags
 sim looks | fusion library -o internal/fusion/physics.gob.zst    # the library, from the signatures of multi-int-sim
@@ -136,5 +221,6 @@ A run for `record` comes from multi-int-sim: `sim hifi -run runs/day -seed 103 -
 | `memory.go` | entity records |
 | `gate.go`, `hook.go` | flags before the tracker, scores for it |
 | `learn.go`, `model.go` | the learned numbers |
+| `settings.go`, `tuning.go`, `window.go` | settings by level, learning them from own evidence, the sliding window |
 | `engine.go`, `live/` | rounds; the service on S3 |
 | `lab/` | recordings and measurements against the truth |
