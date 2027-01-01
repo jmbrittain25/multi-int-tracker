@@ -178,13 +178,15 @@ func (o *observation) gate() float64 {
 
 // background is the log density of things that no track knows yet. It falls in
 // the first hour, as most of what moves gets a track.
-func (tr *Tracker) background(o *observation) float64 {
+func (tr *Tracker) background(o *observation) float64 { return background(o, tr.first, tr.now) }
+
+func background(o *observation, first, now float64) float64 {
 	k := o.kind
 	if k == wire.Unknown {
 		k = wire.Maritime
 	}
 	l := math.Log(lives[k].density)
-	l += math.Log(lives[k].unknown + (1-lives[k].unknown)*math.Exp((tr.first-tr.now)/1200))
+	l += math.Log(lives[k].unknown + (1-lives[k].unknown)*math.Exp((first-now)/1200))
 	s := domains[k].start
 	for _, r := range o.rows[3:o.n] {
 		h := math.Sqrt(r.h[3]*r.h[3] + r.h[4]*r.h[4] + r.h[5]*r.h[5])

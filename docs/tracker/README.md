@@ -1,9 +1,173 @@
-# The basic tracker
+# The trackers
 
-`tracker feeds` (`internal/feedtracker`) watches the input prefix and writes one file per track point.
-It is meant to be simple and sound, not the best tracker possible.
+`tracker feeds` runs the multiple hypothesis tracker (MHT, `internal/mht`) by default. It stands in for the production
+tracker: radar (MTI) only, kinematic, low latency, and it puts out **only its best hypothesis**. So it changes its mind
+and breaks tracks into pieces with different IDs, as the production tracker does. `tracker feeds -tracker gnn` runs the
+old tracker (global nearest neighbour, below). It decides at once and also reads the other feeds.
 
-## How it works
+```sh
+tracker feeds -in runs/demo/in -out runs/demo/out                  # the MHT
+tracker feeds -tracker gnn -in runs/demo/in -out runs/demo/gnn     # the old tracker, all feeds
+tracker replay -i recording.zst -hours 12 -o points.jsonl          # either, in memory, from a recording of fusion record
+fusion eval -i recording.zst -hours 12 -tracker-kind mht           # the fusion behind the MHT (the default is still gnn)
+python3 docs/tracker/checks/tracker.py <folder> --mind mind.json   # points.jsonl and truth/ in <folder>
+```
+
+`TRACKER_KIND=gnn` in the environment (or in compose) chooses the old tracker. The MHT's settings are flags that start
+with `-mht-`. `tracker.json` names them, so a restart with other settings starts over.
+
+## The MHT
+
+| Step | What is done |
+|---|---|
+| Scans | A scan is one radar look: the detections of one dwell (`dwell`) in one search mode. A look is used 6 s after it was measured (`-mht-wait`) and 2 s after its newest detection came, so looks are taken in order of measurement. A detection that comes after its look was used is a scan of its own, with a step back in time. |
+| Motion | The filter of the old tracker, lent by `internal/feedtracker/motion.go`: IMM with a calm and an agile Ornstein-Uhlenbeck model, the domain from the search mode and the coastline, and the extent of the target along the line of sight. Gate: chi-square 99.9 %. |
+| Trees | Each detection that starts a track is the root of a tree. The tree's ID is the track's ID. A leaf is one history of detections. |
+| Scores | Log likelihood ratio of each history against false alarms (Reid 1979, Blackman 2004). A detection adds the log of its likelihood times Pd over the density of false alarms. A new thing starts at the density of untracked things (that of the old tracker) over that of false alarms. A look that should have seen the track and did not adds log(1 - Pd), times `-mht-misses` (default 1). |
+| Global hypotheses | Trees that may share a detection form a cluster. A cluster keeps its best 8 global hypotheses (`-mht-hypotheses`): at most one leaf of each tree, and no detection twice. For a new look, each hypothesis gives its children in order by Murty's k-best assignment (Cox and Hingorani 1996). The best 8 of all children are kept, if each is at least 1/10,000 as likely as the best (`-mht-ratio`). Every detection that no track takes starts a tree. |
+| Decisions | What the best hypothesis says of a look is final after 3 more looks of the cluster (`-mht-depth`) or 900 s (`-mht-depth-s`), whichever comes first. Hypotheses that say otherwise go (N-scan pruning). A cluster splits when its trees no longer compete for a detection that is not final. A cluster of more than 60 trees decides at once (`-mht-max-trees`). |
+| Confirmation | 3 detections, and a score of 6 against false alarms and against new things, as the old tracker asks. |
+| End | As the old tracker: no detection for 20 min (air), 30 min (ground) or 3 h (sea), or too uncertain. A tentative track that ends was false and leaves the hypotheses. A confirmed one keeps its score. |
+| Output | At every look, the confirmed tracks of the best hypothesis of each cluster, as `feed.TrackPoint` files. The keys, names and `tracker.json` restart are as before. At most one point every 15 s of a track, and at once on a change (below). Projections as before. No classes: the MHT is kinematic. |
+| Changes of mind | When the best hypothesis changes, a track that lost detections it had named lists them in `withdrawn`. That point is written at once, before the point of the track that takes them. A confirmed track that leaves the best hypothesis gets a `dropped` point that withdraws all it named that is not final. If the tree comes back later, it has a new ID: the tree's ID with a letter (`T0000256b`). IDs are never reused. |
+| Features | Off. `Config.Scorer` (as the old tracker's) or `Config.Features` add to the score of a detection. Feature states then live in every leaf and must implement `Clone` (`mht.Branching`), as every branch needs its own. `-features state` asks for them, but the fusion's track states cannot be copied yet, so it is refused. |
+
+### Guesses in the scores
+
+The files do not say what a look covered, so the probability of detection (Pd) is a guess, measured on `base` with
+its truth. Of moving vehicles within 5 km of another detection of the same look, 65 % were seen, 53 % within 10 km.
+Ships: 72 and 63 %. The MHT takes Pd = 0.75 (ground), 0.8 (sea), 0.9 (air), times exp(-d / 15 km), where d is the
+distance to the look's nearest detection, times the chance that the speed towards the radar is above what the mode
+detects (0.8, 0.5 and 15 m/s). False alarms: 0.030, 0.006 and 0.74 per look of the ground, sea and air search on
+`base`, spread over a circle of 15 km (air: also over 4 km of height) and over the speeds that the mode detects. The
+size of a look is the weakest part.
+
+### Checks
+
+`test` (seed 7), first 12 h, 187,437 radar files, both trackers on radar alone without features, from the same
+recording. The settings were chosen on `base`. `docs/tracker/checks/tracker.py` counts with the newest point that names
+a detection: a withdrawn detection belongs to no track until another names it.
+
+| What | Better | Ground GNN | MHT | Sea GNN | MHT | Air GNN | MHT |
+|---|---|---|---|---|---|---|---|
+| Entities with 5 or more detections | | 1,027 | 1,027 | 416 | 416 | 333 | 333 |
+| of these with a track | high | 90.3 % | 92.1 % | 88.7 % | 87.3 % | 82.3 % | 84.7 % |
+| Time covered between first and last detection | high | 23.7 % | **30.5 %** | 76.6 % | 78.0 % | 23.1 % | 23.6 % |
+| Tracks | | 6,103 | 4,340 | 541 | 563 | 1,291 | 1,241 |
+| Tracks per entity (3 or more of its detections) | low | 6.70 | **5.45** | 1.62 | 1.54 | 4.34 | 4.20 |
+| Track length, median | | 13 min | 22 min | 257 min | 250 min | 13 min | 14 min |
+| False or mixed tracks | low | 3.6 % | **9.2 %** | 3.5 % | 3.9 % | 0.85 % | 1.2 % |
+| Track purity, mean | high | 93.6 % | **84.3 %** | 89.8 % | 89.7 % | 96.3 % | 95.7 % |
+| Detections in a track of another entity | low | 10.8 % | **18.4 %** | 7.6 % | 6.6 % | 5.7 % | 7.4 % |
+| ID changes for each entity and hour | low | 1.18 | 1.20 | 0.12 | 0.11 | 0.69 | 0.76 |
+| Position error, median | | 104 m | 118 m | 28 m | 28 m | 152 m | 159 m |
+| Position error, 95 % | | 776 m | **12.0 km** | 5.9 km | 4.0 km | 642 m | 779 m |
+| Position: squared error over covariance below 5.99 | 95 % | 86 % | 79 % | 89 % | 90 % | 85 % | 84 % |
+
+- **The MHT keeps vehicles longer** (time covered +7 points, 19 % fewer tracks per entity) **and mixes them more**:
+  nearly one ground detection in five ends in a track of another entity, against one in nine. It joins vehicles that
+  pass each other on a road and calls it one track. Sea and air are about even.
+- Radar detections named at all: 88.2 % (GNN 80.6 %).
+
+| Changes of mind, MHT, test 12 h | |
+|---|---|
+| Detections named | 168,456 |
+| Withdrawn | 3,693 (2.2 % of named, 308 an hour) |
+| Age of a withdrawn detection | median 105 s, 95 % 787 s, at most 905 s |
+| Withdrawals that put a detection with its entity | 1,018 |
+| that took it away from its entity | 629 |
+| between two wrong tracks | 2,046 |
+| Confirmed tracks dropped by a change of mind | 387 |
+| IDs that are a later life of a tree (letter) | 205 of 6,034 (3.4 %) |
+
+Time from a detection's arrival to the first point that names it:
+
+| | Median | 90 % | 99 % |
+|---|---|---|---|
+| GNN | 3.5 s | 23 s | 420 s |
+| MHT | 4.0 s | 43 s | 1,015 s |
+
+The MHT waits 6 s for a look to be complete, and a new track is named only when it is confirmed, in the best
+hypothesis.
+
+| Cost, one core, test 12 h, machine shared (load about 37) | GNN | MHT |
+|---|---|---|
+| CPU for each radar file (two runs) | 122 to 124 µs | 220 to 226 µs |
+| Heap of the tracker, sampled after a collection every 20,000 files | 60 MB after 1 h, 131 MB after 12 h, growing (it keeps 6 h of each track) | 45 to 49 MB, flat |
+| Global hypotheses of a cluster at a look | | 1.6 on average; 73 % have one |
+
+![GNN against MHT](plots/mht-compare.png)
+The MHT keeps vehicles longer and mixes them more. Sea and air are about even.
+
+![Latency](plots/mht-latency.png)
+The MHT names more detections, a little later.
+
+![Withdrawals](plots/mht-withdrawn.png)
+Most changes of mind come within 5 minutes. The bump at 15 minutes is the time limit of a decision (`-mht-depth-s`).
+
+### Settings
+
+Chosen on `base`, first 2 h (23,740 radar files). M is `-mht-hypotheses`, N `-mht-depth`.
+
+| Setting | Ground: another entity's | Ground false or mixed | Sea | Air | Ground time covered | Ground tracks per entity | Withdrawn | of which better / worse | CPU a file |
+|---|---|---|---|---|---|---|---|---|---|
+| GNN | 3.7 % | 0.3 % | 3.7 % | 3.3 % | 47.8 % | 2.44 | | | |
+| M=1, N=3 | 4.8 % | 0.5 % | 4.1 % | 4.1 % | 52.6 % | 2.31 | 47 | 0 / 45 | 89 µs |
+| M=8, N=1 | 7.2 % | 0.8 % | 3.9 % | 5.0 % | 57.4 % | 2.00 | 101 | 23 / 32 | 104 µs |
+| **M=8, N=3** | 8.1 % | 3.9 % | 3.9 % | 4.6 % | 60.3 % | 1.74 | 261 | 113 / 50 | 131 µs |
+| M=8, N=6 | 9.2 % | 8.9 % | 3.9 % | 4.1 % | 60.8 % | 1.73 | 493 | 239 / 64 | 157 µs |
+| M=16, N=3 | 7.9 % | 3.2 % | 3.9 % | 5.0 % | 60.0 % | 1.75 | 271 | 121 / 52 | 148 µs |
+| M=8, N=3, misses 0.5 | 5.6 % | 3.5 % | 3.7 % | 3.1 % | 57.9 % | 2.16 | 314 | 122 / 67 | 152 µs |
+| M=8, N=3, misses off | 3.7 % | 3.1 % | 3.1 % | 3.2 % | 54.4 % | 2.64 | 390 | 97 / 81 | 145 µs |
+
+"Another entity's" is the share of detections in a track of another entity. Sea and air are that share too.
+
+![Settings](plots/mht-sweep.png)
+
+- The fusion behind the MHT (`fusion eval`, `base`, first 4 h) found entities with an identity F1 of 0.867 for N=3,
+  0.871 for N=1 and 0.873 for N=6, against 0.854 behind the GNN. That is too close to choose by. N=3 is the middle:
+  it changes its mind within about 3 looks, less often than N=6, and keeps tracks longer than N=1.
+- A single hypothesis (M=1) mixes least but is the GNN with a wait: it never withdraws a right decision.
+- **Misses off** is the best lead against the ground mixing: as clean as the GNN on the ground and cleaner at sea,
+  with 14 % more time covered than the GNN. The price: more withdrawals, a worse share of right ones, and a 90 %
+  latency of 82 s instead of 22 s. It came last and is not yet checked with the fusion, so the default keeps 1.
+  Afterwards it ran on `test` too (12 h, radar only; GNN, MHT default, misses off): ground detections in another
+  entity's track 10.8, 18.4, **10.2 %**; false or mixed 3.6, 9.2, 5.6 %; time covered 23.7, 30.5, 27.2 %; tracks per
+  entity 6.7, 5.5, **7.8**; ID changes per entity and hour 1.18, 1.20, 1.54; ground position error 95 % 776 m,
+  12.0 km, 675 m; sea false or mixed 3.5, 3.9, 1.9 %; latency 90 % 23, 43, **129 s**; withdrawn 2.6 % of named.
+  So it mixes about as little as the GNN and breaks tracks more often, with a long latency tail.
+
+### Tests
+
+| Test | What it shows |
+|---|---|
+| `TestChangesMind` | Two vehicles meet and part. The GNN follows the wrong one for 20 detections. The MHT names them wrongly at first, withdraws all 20, and ends with none wrong. |
+| `TestApart` | Things far apart: one right track each, nothing withdrawn. |
+| `TestCrossing` | 40 pairs of ships or vehicles that cross at 20° or 45°; it only checks the rules of `withdrawn` and logs the rest. Ships: the MHT puts 10 and 0 detections in the wrong track, the GNN 10 and 2. Vehicles: the MHT names all detections but puts 17 and 13 in the wrong track; the GNN names only 64 % and puts 4 and 2 in the wrong track. The ground mixing of `test` shows here too. |
+| `TestSameFilesSamePoints` | The same files give the same points, also shuffled within a moment, with 5 % of files late (2,224 points, 111 late files, 4 withdrawals). |
+| `TestRestartOnS3` | Stopped halfway and started again on S3, the points equal those of a run without a stop. Other settings start over. |
+| `TestFeatureHooks` | Features and a scorer join the score. They can undo the wrong choice of the crossing. A state without `Clone` is refused. |
+
+### Known limits
+
+- **Ground mixing.** The MHT mixes vehicles more than the GNN (above). `-mht-misses -1` mixes as little as the GNN,
+  but breaks tracks more and names later (above). Which is better for the fusion is not yet measured.
+- The size of a look and Pd are guesses (above). The files should say what a look covered.
+- The latency tail is longer: 1 % of detections wait about 17 minutes or more for a first point. This is not yet
+  broken down.
+- The 95 % position error on the ground is 12 km: a few wrong joins across far places, as the squared error over
+  covariance shows.
+- No classes and no names: the MHT is kinematic. The fusion adds them.
+- `-features state` is refused until the fusion's track states can be copied (`mht.Branching`).
+- A restart reads the whole run again, as the old tracker does.
+
+## The old tracker: global nearest neighbour
+
+`tracker feeds -tracker gnn` (`internal/feedtracker`) watches the input prefix and writes one file per track point.
+It is meant to be simple and sound, not the best tracker possible. It was the default until the MHT came. Its
+checks below are of all feeds; the table above is of radar alone.
+
+### How it works
 
 | Step | What is done |
 |---|---|
@@ -21,7 +185,7 @@ It is meant to be simple and sound, not the best tracker possible.
 | Output | At confirmation, on a change of class, domain or name, when dropped, and otherwise at most every 15 s of simulated time. Tentative tracks are not written. Projections to 30 min (air 15). `sources` lists every file used since the last point and no rejected one. |
 | Restart | `out/tracker.json` says how far the output is complete. A restart tracks everything again and writes only what is newer. If that file is missing or the input is another run, `out/tracks` is removed and tracking starts over. |
 
-## Checks
+### Checks
 
 `docs/tracker/checks/tracker.py` compares track files with the truth and shares no code with the tracker. A track belongs
 to the entity that gave most of its measurements.
@@ -56,7 +220,7 @@ before the last fix, but every choice was made on the 72 h run. Before is the tr
 - The changes trade a few more tracks at sea for fewer wrong names: a ship that sets out starts a new track, which its
   next report joins to its name.
 
-### Why the map's scores of the 72 h run looked bad
+#### Why the map's scores of the 72 h run looked bad
 
 They were 394 m typical error, 21 % of objects untracked, 40 % of tracks without an object, and a velocity uncertainty
 that held 46 % of the time instead of 95 %. Hours 0-12 and 48-60 score alike, with the old tracker and the new: **nothing
@@ -106,7 +270,7 @@ minutes ago. A match is the nearest object, not surely the right one: 66 % are o
 
 The S3 comparison, the restart and `-feeds mti` were measured on an earlier 4 h run.
 
-## Plots
+### Plots
 
 ![Map](plots/map.png)
 Seed 5. Tracks lie on the roads, lanes and airways. Straight orange lines across bends are gaps; those across the sea are wrong joins or aircraft taken for vehicles.
@@ -120,7 +284,7 @@ One ship over 12 h: the name comes after 40 minutes and settles the class at onc
 ![Completeness](plots/completeness.png)
 Nearly all moving ships have a track. Of the vehicles, a quarter seen three times in an hour have none at a given moment. Small ground classes are mixed up.
 
-## Known limits
+### Known limits
 
 - **Ground traffic is the weak spot.** Convoys and close cars on one road swap tracks at a revisit of minutes. More process noise did not help; road maps or multiple hypotheses would.
 - About one in thirty named ships carries another's name, mostly after both lay in one port. Ships that never report still swap there.
