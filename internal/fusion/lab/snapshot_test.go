@@ -85,6 +85,7 @@ func TestRestartGivesSameOutput(t *testing.T) {
 			t.Fatalf("round %d (stops after %v) wrote otherwise:\n%s", i+1, stops, firstDifference(once.rounds[i].files, twice.rounds[i].files))
 		}
 	}
+	a.IDs.Took, b.IDs.Took = 0, 0 // how long the registry took: a measurement, not state
 	if d := snap.Diff(a, b, builtIn(l, libs)); d != "" {
 		t.Fatalf("the engines end in other states: %s", d)
 	}
