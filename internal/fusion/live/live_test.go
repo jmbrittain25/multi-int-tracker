@@ -69,6 +69,12 @@ func TestRunOnS3(t *testing.T) {
 		}
 		return o
 	}
+	// trusted is what the runs share of their settings on trust.
+	trusted := func(o Options) Options {
+		o.Config.Trust, o.TrustState, o.TrustFresh = true, root+"/trust-state.json", true
+		return o
+	}
+	with := func(o Options) Options { return o }
 	fuse := func(to string, until func(Progress) bool) {
 		c, cancel := context.WithTimeout(ctx, 90*time.Second)
 		defer cancel()
@@ -83,7 +89,7 @@ func TestRunOnS3(t *testing.T) {
 		}()
 		o := Options{In: root + "/in", Tracks: root + "/out", Out: root + to, Feeds: feedtracker.Feeds, Config: fusion.DefaultConfig(),
 			Model: fusion.Trained(), Libs: fusion.Physics()}
-		if err := Run(c, store, o); !errors.Is(err, context.Canceled) {
+		if err := Run(c, store, with(o)); !errors.Is(err, context.Canceled) {
 			t.Fatal("it ended with", err)
 		}
 	}
@@ -112,6 +118,41 @@ func TestRunOnS3(t *testing.T) {
 	if records < 100 || flags < 10 {
 		t.Errorf("only %d records and %d files of flags", records, flags)
 	}
+	// With trust in the feeds, too, a restart comes to the same, and what was
+	// learned is kept for the next run.
+	with = trusted
+	fuse("/c", all)
+	fuse("/d", func(p Progress) bool { return p.Files >= total/2 })
+	fuse("/d", all)
+	c, d := read("/c"), read("/d")
+	findings := 0
+	for k, v := range c {
+		if strings.HasPrefix(k, "/consistency/") {
+			findings++
+		}
+		if k != "/fusion.json" && d[k] != v {
+			t.Errorf("with trust, %s differs after a restart", k)
+		}
+	}
+	if len(c) != len(d) {
+		t.Errorf("with trust, %d files in one go, %d after a restart", len(c), len(d))
+	}
+	var tf feed.TrustFile
+	if err := json.Unmarshal([]byte(c["/trust.json"]), &tf); err != nil || len(tf.Feeds) < 4 {
+		t.Errorf("trust.json: %v, %+v", err, tf.Feeds)
+	}
+	t.Logf("%d findings", findings)
+	with = func(o Options) Options {
+		o = trusted(o)
+		o.TrustFresh = false
+		return o
+	}
+	fuse("/e", all)
+	if b := read("/e")["/trust-before.json"]; !strings.Contains(b, "self_reports/") {
+		t.Error("the next run does not start from what was learned:", b[:min(len(b), 100)])
+	}
+	with = func(o Options) Options { return o }
+
 	// Other settings must not remove or mix what was believed before.
 	other := fusion.Trained()
 	other.Join = 0

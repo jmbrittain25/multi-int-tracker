@@ -17,21 +17,28 @@ var stated = map[string][]string{
 	"Law enforcement": {"patrol_boat"}, "Military operations": {"frigate", "patrol_boat"}, "Pleasure craft": {"fast_boat"},
 	"Large (A3)": {"airliner", "transport"}, "Heavy (A5)": {"widebody"}, "Small (A2)": {"turboprop", "business_jet", "seaplane"},
 	"Light (A1)": {"light_aircraft"}, "High performance (A6)": {"fighter"}, "Rotorcraft (A7)": {"helicopter"}, "Unmanned (B6)": {"drone"},
+	// What road fleets call their vehicles.
+	"Light goods vehicle": {"pickup"}, "Truck": {"box_truck", "tractor_trailer"},
 }
 
 // ReportEvidence is what a self report says about class and size. Few lie, but
 // some do: the word of an entity never rules anything out.
-func ReportEvidence(r *feed.Report) Evidence {
+func ReportEvidence(r *feed.Report) Evidence { return reportEvidence(r, 0) }
+
+// reportEvidence is the same for a source whose kind and size are doubted with
+// probability doubt: its word then means less.
+func reportEvidence(r *feed.Report, doubt float64) Evidence {
 	e := NewEvidence()
+	flat, outliers := 0.1+0.85*doubt, 0.1+0.8*doubt
 	dom := wire.ParseKind(r.Domain)
 	if ids, ok := stated[r.Type]; ok {
 		var g []feed.Guess
 		for _, id := range ids {
 			g = append(g, feed.Guess{Name: id, Prob: 1 / float64(len(ids))})
 		}
-		e.Add(GuessEvidence(g, 0.1), 1)
+		e.Add(GuessEvidence(g, flat), 1)
 	} else if id := classNamed(r.Type); id != "" {
-		e.Add(GuessEvidence([]feed.Guess{{Name: id, Prob: 1}}, 0.1), 1)
+		e.Add(GuessEvidence([]feed.Guess{{Name: id, Prob: 1}}, flat), 1)
 	}
 	if dom != wire.Unknown {
 		for i, c := range Cells {
@@ -42,7 +49,7 @@ func ReportEvidence(r *feed.Report) Evidence {
 		}
 	}
 	if r.Length > 0 {
-		e.Add(SizeEvidence(r.Length, 0.05*r.Length+1, 0.1), 1)
+		e.Add(SizeEvidence(r.Length, 0.05*r.Length+1, outliers), 1)
 	}
 	return e
 }
@@ -87,14 +94,18 @@ type Sighting struct {
 const parkedSpeed = 4 // m/s, one sigma of what a thing in an image may do
 
 // NewSighting reads a classification and what it says about class and size.
-func NewSighting(c *feed.Classified) (*Sighting, Evidence) {
+func NewSighting(c *feed.Classified) (*Sighting, Evidence) { return newSighting(c, 0.1) }
+
+// newSighting reads it with flat the share of the time that the classifier's
+// word means nothing.
+func newSighting(c *feed.Classified, flat float64) (*Sighting, Evidence) {
 	v := c.Position.ENU()
 	s := &Sighting{ID: c.ID, Image: c.Image, Domain: wire.ParseKind(c.Domain), Length: c.Length, Width: c.Width, Heading: c.Heading}
 	s.Position = Kin{T: seconds(c.Collected), Lon: c.Position.Lon, Lat: c.Position.Lat}
 	p := &s.Position.P
 	p[0][0], p[0][1], p[1][0], p[1][1] = v[0]+9, v[1], v[1], v[3]+9
 	p[2][2], p[3][3] = parkedSpeed*parkedSpeed, parkedSpeed*parkedSpeed
-	e := GuessEvidence(c.Classes, 0.1)
+	e := GuessEvidence(c.Classes, flat)
 	e.Add(SizeEvidence(c.Length, 0.12*c.Length+1.5, 0.1), 1)
 	return s, e
 }

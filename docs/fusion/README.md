@@ -5,6 +5,8 @@ all feeds and the track files that the tracker writes, and writes what it makes 
 them to a folder of its own. The tracker does not have to change.
 
 - [REPORT.md](REPORT.md): the design, why it is so, what it achieves, and what it does not.
+- [../studies/ROBUSTNESS.md](../studies/ROBUSTNESS.md): how the feeds are checked against radar and
+  trusted, and how tracking holds up under false self reports, late feeds and radar revisit times.
 - This page: how to run it and what comes out.
 
 ## Run it
@@ -60,6 +62,29 @@ An entity record (`fusion.Record`) holds:
 **To see what was believed at a moment**, take for each entity the newest version in `entities/`
 that was issued by then, and leave out those with status `merged`. Each version holds the whole
 path as it was seen at that time, so two versions show how the estimate changed.
+
+## Trust in the feeds
+
+The fusion holds what the other feeds claim against radar, and learns how far to trust each feed
+and each source in it: an address of the self reports, or one sensor. It finds false places,
+copied and changed addresses, false kinds, constant sensor offsets and classifiers that are surer
+than they are right. How it judges, and what it finds in simulation:
+[../studies/ROBUSTNESS.md](../studies/ROBUSTNESS.md#how-the-checks-work).
+
+It is on by default. `FUSION_TRUST=off` (or `-trust-feeds=false`) turns it off. What was learned
+is kept for the next run at the key `FUSION_TRUST_STATE` (`-trust-state`, by default
+`fusion/trust-state.json` in the bucket; empty keeps nothing), and `FUSION_TRUST_FRESH=true`
+(`-trust-fresh`) starts without it. It writes, beside the folders above:
+
+| Where | Holds |
+|---|---|
+| `consistency/` | one file for each finding and each later version of it (`feed.Finding`): its kind, the source, how likely it is, the files that show it, and why in words |
+| `trust.json` | how far each feed and source is trusted now, the estimated sensor offsets, and how trust changed (`feed.TrustFile`) |
+| `trust-before.json` | what was trusted when the run began, so that a restart comes to the same results |
+| `warnings` | on fused track points and entity records whose own claims are doubted, the kinds of finding |
+
+The map of [in-cluster-viz](https://github.com/jmbrittain25/in-cluster-viz) shows all of these in
+its Trust window.
 
 ## Class and size in the state of a tracker
 

@@ -33,6 +33,7 @@ type Record struct {
 	Emitters []Print    `json:"emitters,omitempty"`
 	Images   []string   `json:"images,omitempty"`
 	Reports  int        `json:"reports"`
+	Warnings []string   `json:"warnings,omitempty"` // what is wrong with what it says of itself
 	Loose    []string   `json:"detections_without_track,omitempty"`
 	Sides    []Side     `json:"radar_looks,omitempty"` // by side, over all passes
 	Path     []PathItem `json:"path"`                  // smoothed with all that is known by now
@@ -70,6 +71,13 @@ func (g *Graph) Changed() (changed []*Entity, gone []Gone) {
 	for _, e := range g.sorted() {
 		t := told{version: g.told[e].version}
 		t.sum, t.build = e.fingerprint()
+		if g.warn != nil && e.Stream != nil {
+			for _, w := range g.warn(e.Stream.ID) { // a new doubt is news of its own
+				for i := range len(w) {
+					t.sum = (t.sum ^ uint64(w[i])) * 1099511628211
+				}
+			}
+		}
 		if was, ok := g.told[e]; ok && was.sum == t.sum {
 			continue
 		}
@@ -192,6 +200,9 @@ func (g *Graph) Record(e *Entity, trail *Piece) *Record {
 		}
 		r.AddressP = round(s.chance(), 2)
 		r.Emitters = append(r.Emitters, s.Prints...)
+		if g.warn != nil {
+			r.Warnings = g.warn(s.ID)
+		}
 	}
 	for _, h := range e.Loose() {
 		r.Loose = append(r.Loose, h.ID)
@@ -243,6 +254,9 @@ func (g *Graph) Point(e *Entity, trail *Piece, status string) feed.TrackPoint {
 		p.Names = []string{s.ID}
 		if s.last != nil {
 			p.Name = s.last.Name
+		}
+		if g.warn != nil {
+			p.Warnings = g.warn(s.ID)
 		}
 	}
 	alt, sd := 0.0, 10.0

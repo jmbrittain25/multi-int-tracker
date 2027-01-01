@@ -24,10 +24,11 @@ func NewCutter(c Cut, gate *GateModel) *Cutter {
 }
 
 // Detect remembers a detection until a track claims it.
-func (c *Cutter) Detect(d *feed.Detection) {
+func (c *Cutter) Detect(d *feed.Detection) *Hit {
 	h := NewHit(d)
 	h.bogus = c.gate.Prob(GateFeatures(d, h.Water))
 	c.hits[d.ID] = h
+	return h
 }
 
 // Unclaimed takes out the detections that arrived before t and that no track

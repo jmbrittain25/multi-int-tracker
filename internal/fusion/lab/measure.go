@@ -27,6 +27,7 @@ type Report struct {
 	Lag           map[string][][2]Known // by group and lag: see Hindsight
 	Returns       []Return
 	Remembered    float64 // entities that have to be kept at hand
+	Checks        *Checks `json:",omitempty"` // of the consistency checks, if they were on
 	Seconds       float64
 }
 
@@ -199,6 +200,7 @@ func Measure(r *Recording, pts []feedtracker.Point, e *fusion.Engine) *Report {
 		}
 	}
 	r.places(rep, pts, e, owner, groups)
+	rep.Checks = r.Checked(e)
 	rep.Returns = r.Returns(e)
 	rep.Remembered = Remembered(e, float64(r.Start.Unix()), float64(r.End.Unix()))
 	return rep

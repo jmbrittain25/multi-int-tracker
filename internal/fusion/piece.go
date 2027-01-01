@@ -13,6 +13,7 @@ import (
 // Hit is one detection, cut down to what the fusion needs of it.
 type Hit struct {
 	ID      string
+	Sensor  string
 	Obs     Obs
 	Mode    wire.Kind // what the radar searched for
 	Dwell   string
@@ -34,7 +35,7 @@ func seconds(t time.Time) float64 { return float64(t.UnixMilli()) / 1000 }
 // NewHit reads a detection.
 func NewHit(d *feed.Detection) *Hit {
 	c := d.Position.ENU()
-	h := &Hit{ID: d.ID, Mode: wire.ParseKind(d.Mode), Dwell: d.Dwell, Alt: d.Position.Alt, AltSD: math.Sqrt(c[5]), RCS: d.RCS, raw: d, arrived: seconds(d.Available)}
+	h := &Hit{ID: d.ID, Sensor: d.Sensor, Mode: wire.ParseKind(d.Mode), Dwell: d.Dwell, Alt: d.Position.Alt, AltSD: math.Sqrt(c[5]), RCS: d.RCS, raw: d, arrived: seconds(d.Available)}
 	sb, cb := math.Sincos(d.LookBearing * geo.Deg)
 	sg, cg := math.Sincos(d.Grazing * geo.Deg)
 	h.Obs = Obs{T: seconds(d.Collected), Lon: d.Position.Lon, Lat: d.Position.Lat, R: [3]float64{c[0] + 4, c[1], c[3] + 4},

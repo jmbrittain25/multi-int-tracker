@@ -71,6 +71,8 @@ func main() {
 		err = learn(ctx, fs, os.Args[2:])
 	case "gate":
 		err = gate(fs, os.Args[2:])
+	case "revisit":
+		err = revisit(ctx, fs, os.Args[2:])
 	case "eval":
 		err = eval(ctx, fs, os.Args[2:])
 	default:
@@ -84,6 +86,6 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: fusion run|record|library|learn|eval|gate [flags]")
+	fmt.Fprintln(os.Stderr, "usage: fusion run|record|library|learn|eval|gate|revisit [flags]")
 	os.Exit(2)
 }

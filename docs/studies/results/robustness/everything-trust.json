@@ -1,0 +1,1476 @@
+{
+ "Name": "everything",
+ "Hours": 4,
+ "Tracker": {
+  "Detections": 66482,
+  "Given": 54464,
+  "F1": 0.5751130436220251,
+  "Precision": 0.6384040815577456,
+  "Recall": 0.5232393730633855,
+  "Purity": 0.9249228848413631,
+  "Whole": 0.5324298306308475,
+  "Entities": 1640,
+  "Identities": 3600,
+  "PerEntity": 2.7270861833105333,
+  "Mixed": 0.16805555555555557
+ },
+ "Fused": {
+  "Detections": 66482,
+  "Given": 56293,
+  "F1": 0.7002386362710843,
+  "Precision": 0.763565960319011,
+  "Recall": 0.6466111127824072,
+  "Purity": 0.9007158971808218,
+  "Whole": 0.6587046117746157,
+  "Entities": 1640,
+  "Identities": 2272,
+  "PerEntity": 1.9459644322845417,
+  "Mixed": 0.24691901408450703
+ },
+ "TrackerGroups": {
+  "air, reports": {
+   "Detections": 7981,
+   "Given": 6500,
+   "F1": 0.44568745252399694,
+   "Precision": 0.49646153846153845,
+   "Recall": 0.40433529632878085,
+   "Purity": 0.9741538461538461,
+   "Whole": 0.4045858914922942,
+   "Entities": 229,
+   "Identities": 720,
+   "PerEntity": 3.4549763033175354,
+   "Mixed": 0.07916666666666666
+  },
+  "air, silent": {
+   "Detections": 1088,
+   "Given": 592,
+   "F1": 0.5464285714285714,
+   "Precision": 0.7753378378378378,
+   "Recall": 0.421875,
+   "Purity": 0.9932432432432432,
+   "Whole": 0.4227941176470588,
+   "Entities": 102,
+   "Identities": 68,
+   "PerEntity": 0.9696969696969697,
+   "Mixed": 0.029411764705882353
+  },
+  "cross-domain, reports": {
+   "Detections": 155,
+   "Given": 137,
+   "F1": 0.547945205479452,
+   "Precision": 0.583941605839416,
+   "Recall": 0.5161290322580645,
+   "Purity": 1,
+   "Whole": 0.5161290322580645,
+   "Entities": 5,
+   "Identities": 16,
+   "PerEntity": 3.2,
+   "Mixed": 0
+  },
+  "cross-domain, silent": {
+   "Detections": 805,
+   "Given": 669,
+   "F1": 0.3568521031207598,
+   "Precision": 0.3931240657698057,
+   "Recall": 0.3267080745341615,
+   "Purity": 0.9656203288490284,
+   "Whole": 0.3267080745341615,
+   "Entities": 17,
+   "Identities": 67,
+   "PerEntity": 4.117647058823529,
+   "Mixed": 0.07462686567164178
+  },
+  "ground, reports": {
+   "Detections": 14182,
+   "Given": 11132,
+   "F1": 0.35569250217271076,
+   "Precision": 0.4044196909809558,
+   "Recall": 0.3174446481455366,
+   "Purity": 0.9665828242903342,
+   "Whole": 0.3174446481455366,
+   "Entities": 252,
+   "Identities": 1081,
+   "PerEntity": 4.475806451612903,
+   "Mixed": 0.07400555041628122
+  },
+  "ground, silent": {
+   "Detections": 19482,
+   "Given": 12687,
+   "F1": 0.33280487425782584,
+   "Precision": 0.4219279577520296,
+   "Recall": 0.27476645108305103,
+   "Purity": 0.8643493339639,
+   "Whole": 0.2790781233959552,
+   "Entities": 703,
+   "Identities": 1396,
+   "PerEntity": 2.617161716171617,
+   "Mixed": 0.17335243553008595
+  },
+  "maritime, reports": {
+   "Detections": 18596,
+   "Given": 18575,
+   "F1": 0.9355680503618412,
+   "Precision": 0.9360969044414535,
+   "Recall": 0.9350397935039794,
+   "Purity": 0.9687752355316286,
+   "Whole": 0.947999569799957,
+   "Entities": 261,
+   "Identities": 286,
+   "PerEntity": 1.3130081300813008,
+   "Mixed": 0.14335664335664336
+  },
+  "maritime, silent": {
+   "Detections": 4193,
+   "Given": 4172,
+   "F1": 0.9075911536162582,
+   "Precision": 0.909875359539789,
+   "Recall": 0.9053183877891724,
+   "Purity": 0.9990412272291467,
+   "Whole": 0.9055568805151443,
+   "Entities": 71,
+   "Identities": 93,
+   "PerEntity": 1.4126984126984128,
+   "Mixed": 0.010752688172043012
+  }
+ },
+ "FusedGroups": {
+  "air, reports": {
+   "Detections": 7981,
+   "Given": 7037,
+   "F1": 0.6861100013317353,
+   "Precision": 0.7321301691061531,
+   "Recall": 0.6455331412103746,
+   "Purity": 0.9283785704135284,
+   "Whole": 0.6516727227164516,
+   "Entities": 229,
+   "Identities": 370,
+   "PerEntity": 1.957345971563981,
+   "Mixed": 0.13783783783783785
+  },
+  "air, silent": {
+   "Detections": 1088,
+   "Given": 613,
+   "F1": 0.5843621399176955,
+   "Precision": 0.8107667210440457,
+   "Recall": 0.4568014705882353,
+   "Purity": 0.9951060358890701,
+   "Whole": 0.4568014705882353,
+   "Entities": 102,
+   "Identities": 57,
+   "PerEntity": 0.8181818181818182,
+   "Mixed": 0.03508771929824561
+  },
+  "cross-domain, reports": {
+   "Detections": 155,
+   "Given": 140,
+   "F1": 0.6237288135593221,
+   "Precision": 0.6571428571428571,
+   "Recall": 0.5935483870967742,
+   "Purity": 1,
+   "Whole": 0.5935483870967742,
+   "Entities": 5,
+   "Identities": 14,
+   "PerEntity": 2.8,
+   "Mixed": 0
+  },
+  "cross-domain, silent": {
+   "Detections": 805,
+   "Given": 690,
+   "F1": 0.5538461538461539,
+   "Precision": 0.6,
+   "Recall": 0.5142857142857142,
+   "Purity": 0.9550724637681159,
+   "Whole": 0.5229813664596273,
+   "Entities": 17,
+   "Identities": 45,
+   "PerEntity": 2.764705882352941,
+   "Mixed": 0.08888888888888889
+  },
+  "ground, reports": {
+   "Detections": 14182,
+   "Given": 11948,
+   "F1": 0.6195177956371987,
+   "Precision": 0.6774355540676263,
+   "Recall": 0.5707234522634326,
+   "Purity": 0.9429193170405089,
+   "Whole": 0.5750246791707798,
+   "Entities": 252,
+   "Identities": 612,
+   "PerEntity": 2.721774193548387,
+   "Mixed": 0.13725490196078433
+  },
+  "ground, silent": {
+   "Detections": 19482,
+   "Given": 13113,
+   "F1": 0.42724344224574323,
+   "Precision": 0.5309997712194006,
+   "Recall": 0.3574068370803819,
+   "Purity": 0.8137725920841913,
+   "Whole": 0.37301098449851144,
+   "Entities": 703,
+   "Identities": 988,
+   "PerEntity": 2.1056105610561056,
+   "Mixed": 0.24898785425101214
+  },
+  "maritime, reports": {
+   "Detections": 18596,
+   "Given": 18579,
+   "F1": 0.9650571620712844,
+   "Precision": 0.9654986813068518,
+   "Recall": 0.9646160464616046,
+   "Purity": 0.9769632380644814,
+   "Whole": 0.9714992471499247,
+   "Entities": 261,
+   "Identities": 267,
+   "PerEntity": 1.1951219512195121,
+   "Mixed": 0.1198501872659176
+  },
+  "maritime, silent": {
+   "Detections": 4193,
+   "Given": 4173,
+   "F1": 0.9784843413817834,
+   "Precision": 0.9808291397076444,
+   "Recall": 0.9761507274028142,
+   "Purity": 0.9988018212317278,
+   "Whole": 0.9761507274028142,
+   "Entities": 71,
+   "Identities": 76,
+   "PerEntity": 1.1428571428571428,
+   "Mixed": 0.013157894736842105
+  }
+ },
+ "Pieces": {
+  "Detections": 66482,
+  "Given": 54439,
+  "F1": 0.5233074499491429,
+  "Precision": 0.5811552943337313,
+  "Recall": 0.4759333353388887,
+  "Purity": 0.9439739892356582,
+  "Whole": 0.47943804338016305,
+  "Entities": 1640,
+  "Identities": 4351,
+  "PerEntity": 3.150478796169631,
+  "Mixed": 0.12916570903240635
+ },
+ "Signals": {
+  "All": 3977,
+  "Given": 977,
+  "Right": 725
+ },
+ "Loose": {
+  "All": 80628,
+  "Given": 1854,
+  "Right": 1506
+ },
+ "Class": {
+  "N": 54443,
+  "Top": 0.9308267362195324,
+  "Log": -0.30319312159943973,
+  "Size": 0.057616465062417875
+ },
+ "TrackClass": {
+  "N": 54489,
+  "Top": 0.7079043476665015,
+  "Log": -1.0934915727913082,
+  "Size": 0
+ },
+ "Calibration": null,
+ "Known": {
+  "air, reports": [
+   {
+    "Minutes": 37430,
+    "Covered": 0.6251669783596046,
+    "Near": 0.29441624365482233,
+    "Median": 2773.067444604596,
+    "P90": 109764.48567280309
+   },
+   {
+    "Minutes": 37430,
+    "Covered": 0.9467005076142132,
+    "Near": 0.7070531659096981,
+    "Median": 260.72807495871115,
+    "P90": 19785.730699240154
+   }
+  ],
+  "air, silent": [
+   {
+    "Minutes": 7855,
+    "Covered": 0.2813494589433482,
+    "Near": 0.14894971355824316,
+    "Median": 1506.3565938811719,
+    "P90": 51185.87118334395
+   },
+   {
+    "Minutes": 7855,
+    "Covered": 0.4328453214513049,
+    "Near": 0.22724379376193507,
+    "Median": 1528.2262769227727,
+    "P90": 130996.627084482
+   }
+  ],
+  "all": [
+   {
+    "Minutes": 257780,
+    "Covered": 0.6357940879820001,
+    "Near": 0.3507448211653348,
+    "Median": 420.90932790639727,
+    "P90": 19142.674631756
+   },
+   {
+    "Minutes": 257780,
+    "Covered": 0.8208743890138878,
+    "Near": 0.5714562805493056,
+    "Median": 137.08606791514862,
+    "P90": 12467.856008162738
+   }
+  ],
+  "cross-domain, reports": [
+   {
+    "Minutes": 645,
+    "Covered": 0.9302325581395349,
+    "Near": 0.3798449612403101,
+    "Median": 1154.744435099109,
+    "P90": 14064.120561828377
+   },
+   {
+    "Minutes": 645,
+    "Covered": 1,
+    "Near": 0.7751937984496124,
+    "Median": 98.22027268401582,
+    "P90": 3031.302087327813
+   }
+  ],
+  "cross-domain, silent": [
+   {
+    "Minutes": 2970,
+    "Covered": 0.734006734006734,
+    "Near": 0.26262626262626265,
+    "Median": 871.1841975907331,
+    "P90": 10446.232836209592
+   },
+   {
+    "Minutes": 2970,
+    "Covered": 0.9040404040404041,
+    "Near": 0.5673400673400674,
+    "Median": 249.78954911937137,
+    "P90": 5954.28182317111
+   }
+  ],
+  "ground, reports": [
+   {
+    "Minutes": 46535,
+    "Covered": 0.7110776834640593,
+    "Near": 0.24164607284839368,
+    "Median": 1216.6740446659423,
+    "P90": 16760.940683221826
+   },
+   {
+    "Minutes": 46535,
+    "Covered": 0.9693778876114753,
+    "Near": 0.6727194584721178,
+    "Median": 172.73611742683266,
+    "P90": 4239.353935637115
+   }
+  ],
+  "ground, silent": [
+   {
+    "Minutes": 104875,
+    "Covered": 0.45087008343265794,
+    "Near": 0.14736591179976163,
+    "Median": 1560.0060683203224,
+    "P90": 21716.722846594643
+   },
+   {
+    "Minutes": 104875,
+    "Covered": 0.6384743742550656,
+    "Near": 0.28171632896305127,
+    "Median": 972.5496491532671,
+    "P90": 27782.77377166214
+   }
+  ],
+  "maritime, reports": [
+   {
+    "Minutes": 45550,
+    "Covered": 0.9652030735455543,
+    "Near": 0.8939626783754117,
+    "Median": 73.93241347947621,
+    "P90": 313.95707322559423
+   },
+   {
+    "Minutes": 45550,
+    "Covered": 1,
+    "Near": 0.9870472008781559,
+    "Median": 37.369701847257026,
+    "P90": 90.31253751683525
+   }
+  ],
+  "maritime, silent": [
+   {
+    "Minutes": 11920,
+    "Covered": 0.9366610738255033,
+    "Near": 0.8204697986577181,
+    "Median": 87.43881535429341,
+    "P90": 717.8390809693415
+   },
+   {
+    "Minutes": 11920,
+    "Covered": 0.9916107382550335,
+    "Near": 0.9282718120805369,
+    "Median": 53.82363226270517,
+    "P90": 231.31636926488594
+   }
+  ]
+ },
+ "Lag": null,
+ "Returns": [
+  {
+   "From": 0,
+   "To": 0.5,
+   "True": 2864,
+   "Kept": 2185,
+   "Joined": 2404,
+   "Right": 2193
+  },
+  {
+   "From": 0.5,
+   "To": 1,
+   "True": 301,
+   "Kept": 72,
+   "Joined": 118,
+   "Right": 75
+  },
+  {
+   "From": 1,
+   "To": 2,
+   "True": 313,
+   "Kept": 56,
+   "Joined": 79,
+   "Right": 52
+  },
+  {
+   "From": 2,
+   "To": 4,
+   "True": 70,
+   "Kept": 3,
+   "Joined": 5,
+   "Right": 2
+  },
+  {
+   "From": 4,
+   "To": 8,
+   "True": 0,
+   "Kept": 0,
+   "Joined": 0,
+   "Right": 0
+  },
+  {
+   "From": 8,
+   "To": 12,
+   "True": 0,
+   "Kept": 0,
+   "Joined": 0,
+   "Right": 0
+  },
+  {
+   "From": 12,
+   "To": 18,
+   "True": 0,
+   "Kept": 0,
+   "Joined": 0,
+   "Right": 0
+  },
+  {
+   "From": 18,
+   "To": 24,
+   "True": 0,
+   "Kept": 0,
+   "Joined": 0,
+   "Right": 0
+  },
+  {
+   "From": 24,
+   "To": 36,
+   "True": 0,
+   "Kept": 0,
+   "Joined": 0,
+   "Right": 0
+  },
+  {
+   "From": 36,
+   "To": 48,
+   "True": 0,
+   "Kept": 0,
+   "Joined": 0,
+   "Right": 0
+  },
+  {
+   "From": 48,
+   "To": 3.4028234663852886e+38,
+   "True": 0,
+   "Kept": 0,
+   "Joined": 0,
+   "Right": 0
+  }
+ ],
+ "Remembered": 1824.5,
+ "Checks": {
+  "Kinds": {
+   "copied_id": {
+    "Liars": 40,
+    "Found": 36,
+    "Findings": 38,
+    "Right": 38,
+    "Delay": 1.2714594444301393
+   },
+   "false_position": {
+    "Liars": 76,
+    "Found": 39,
+    "Findings": 40,
+    "Right": 39,
+    "Delay": 1.7658016666438845
+   },
+   "false_type": {
+    "Liars": 112,
+    "Found": 58,
+    "Findings": 70,
+    "Right": 64,
+    "Delay": 0.5347974999745687
+   },
+   "id_change": {
+    "Liars": 42,
+    "Found": 11,
+    "Findings": 16,
+    "Right": 15,
+    "Delay": 0.5489197222391764
+   }
+  },
+  "Trust": {
+   "classification class": 0.817,
+   "mti position": 0.99,
+   "self_reports class": 0.874,
+   "self_reports identity": 0.957,
+   "self_reports position": 0.877,
+   "signals class": 0.954
+  },
+  "Offsets": [
+   {
+    "Feed": "mti",
+    "Sensor": "MTI-09",
+    "TrueEast": 20.7,
+    "TrueNorth": -58.4,
+    "East": 17.8,
+    "North": -42.6,
+    "Sigma": 17.2,
+    "N": 531,
+    "Applied": false
+   },
+   {
+    "Feed": "mti",
+    "Sensor": "MTI-10",
+    "TrueEast": -14.1,
+    "TrueNorth": 17.5,
+    "East": -13.4,
+    "North": 14.6,
+    "Sigma": 16.4,
+    "N": 744,
+    "Applied": false
+   },
+   {
+    "Feed": "mti",
+    "Sensor": "MTI-11",
+    "TrueEast": -47.6,
+    "TrueNorth": 22.3,
+    "East": -31.4,
+    "North": 27.6,
+    "Sigma": 15.6,
+    "N": 679,
+    "Applied": false
+   },
+   {
+    "Feed": "mti",
+    "Sensor": "MTI-12",
+    "TrueEast": -5.6,
+    "TrueNorth": 5.9,
+    "East": -8.4,
+    "North": 1.9,
+    "Sigma": 14.5,
+    "N": 1065,
+    "Applied": false
+   },
+   {
+    "Feed": "mti",
+    "Sensor": "MTI-13",
+    "TrueEast": 21.5,
+    "TrueNorth": -82.8,
+    "East": 7.7,
+    "North": -75.6,
+    "Sigma": 16.9,
+    "N": 1149,
+    "Applied": true
+   },
+   {
+    "Feed": "mti",
+    "Sensor": "MTI-14",
+    "TrueEast": 71.2,
+    "TrueNorth": 1.9,
+    "East": 90.4,
+    "North": 7.5,
+    "Sigma": 15.5,
+    "N": 1067,
+    "Applied": true
+   },
+   {
+    "Feed": "mti",
+    "Sensor": "MTI-15",
+    "TrueEast": -42.1,
+    "TrueNorth": 63.4,
+    "East": -29.5,
+    "North": 68.3,
+    "Sigma": 14.1,
+    "N": 1003,
+    "Applied": true
+   },
+   {
+    "Feed": "mti",
+    "Sensor": "MTI-16",
+    "TrueEast": 37.6,
+    "TrueNorth": -81.6,
+    "East": 41.1,
+    "North": -43.7,
+    "Sigma": 16.6,
+    "N": 926,
+    "Applied": true
+   },
+   {
+    "Feed": "mti",
+    "Sensor": "MTI-17",
+    "TrueEast": -5.6,
+    "TrueNorth": -2.3,
+    "East": -11.4,
+    "North": 4.5,
+    "Sigma": 14.8,
+    "N": 1120,
+    "Applied": false
+   },
+   {
+    "Feed": "mti",
+    "Sensor": "MTI-18",
+    "TrueEast": -9.4,
+    "TrueNorth": 63.7,
+    "East": -3.2,
+    "North": 72.3,
+    "Sigma": 13.7,
+    "N": 1169,
+    "Applied": true
+   },
+   {
+    "Feed": "mti",
+    "Sensor": "MTI-19",
+    "TrueEast": 46.1,
+    "TrueNorth": -18.9,
+    "East": 49.5,
+    "North": -11.1,
+    "Sigma": 15.3,
+    "N": 977,
+    "Applied": true
+   },
+   {
+    "Feed": "mti",
+    "Sensor": "MTI-20",
+    "TrueEast": -24.7,
+    "TrueNorth": 14.7,
+    "East": -14.1,
+    "North": 15.1,
+    "Sigma": 16.2,
+    "N": 1027,
+    "Applied": false
+   },
+   {
+    "Feed": "mti",
+    "Sensor": "MTI-21",
+    "TrueEast": -8.1,
+    "TrueNorth": 15.3,
+    "East": 0.4,
+    "North": 9.8,
+    "Sigma": 14.8,
+    "N": 1112,
+    "Applied": false
+   },
+   {
+    "Feed": "mti",
+    "Sensor": "MTI-22",
+    "TrueEast": -40.9,
+    "TrueNorth": -33,
+    "East": -28.9,
+    "North": -32.6,
+    "Sigma": 14.3,
+    "N": 1132,
+    "Applied": true
+   },
+   {
+    "Feed": "mti",
+    "Sensor": "MTI-23",
+    "TrueEast": -48.7,
+    "TrueNorth": -3.9,
+    "East": -30.2,
+    "North": 12.2,
+    "Sigma": 18.6,
+    "N": 812,
+    "Applied": false
+   },
+   {
+    "Feed": "mti",
+    "Sensor": "MTI-24",
+    "TrueEast": -21.2,
+    "TrueNorth": 15.5,
+    "East": -32.2,
+    "North": 0.7,
+    "Sigma": 16.5,
+    "N": 1034,
+    "Applied": false
+   },
+   {
+    "Feed": "mti",
+    "Sensor": "MTI-25",
+    "TrueEast": 3.5,
+    "TrueNorth": -43.3,
+    "East": 10.2,
+    "North": -43.4,
+    "Sigma": 15.8,
+    "N": 636,
+    "Applied": false
+   },
+   {
+    "Feed": "mti",
+    "Sensor": "MTI-26",
+    "TrueEast": -27.9,
+    "TrueNorth": 24.3,
+    "East": -23.2,
+    "North": 26.5,
+    "Sigma": 17.9,
+    "N": 665,
+    "Applied": false
+   },
+   {
+    "Feed": "mti",
+    "Sensor": "MTI-27",
+    "TrueEast": 19,
+    "TrueNorth": -51.7,
+    "East": 0.8,
+    "North": -33.6,
+    "Sigma": 20.2,
+    "N": 581,
+    "Applied": false
+   },
+   {
+    "Feed": "mti",
+    "Sensor": "MTI-28",
+    "TrueEast": -13.5,
+    "TrueNorth": 0.3,
+    "East": -2.3,
+    "North": -10.6,
+    "Sigma": 18.7,
+    "N": 581,
+    "Applied": false
+   },
+   {
+    "Feed": "self_reports",
+    "Sensor": "ADS-B-A-01",
+    "TrueEast": 0,
+    "TrueNorth": 0,
+    "East": 32.9,
+    "North": 28.2,
+    "Sigma": 55.2,
+    "N": 24,
+    "Applied": false
+   },
+   {
+    "Feed": "self_reports",
+    "Sensor": "ADS-B-A-03",
+    "TrueEast": 0,
+    "TrueNorth": 0,
+    "East": 3.9,
+    "North": -18.5,
+    "Sigma": 23.2,
+    "N": 92,
+    "Applied": false
+   },
+   {
+    "Feed": "self_reports",
+    "Sensor": "ADS-B-A-05",
+    "TrueEast": 0,
+    "TrueNorth": 0,
+    "East": -6.2,
+    "North": 40.7,
+    "Sigma": 19.3,
+    "N": 128,
+    "Applied": false
+   },
+   {
+    "Feed": "self_reports",
+    "Sensor": "ADS-B-A-06",
+    "TrueEast": 0,
+    "TrueNorth": 0,
+    "East": 17,
+    "North": 19,
+    "Sigma": 47,
+    "N": 28,
+    "Applied": false
+   },
+   {
+    "Feed": "self_reports",
+    "Sensor": "ADS-B-A-11",
+    "TrueEast": 0,
+    "TrueNorth": 0,
+    "East": 14.4,
+    "North": -7.3,
+    "Sigma": 29.2,
+    "N": 89,
+    "Applied": false
+   },
+   {
+    "Feed": "self_reports",
+    "Sensor": "ADS-B-A-15",
+    "TrueEast": 0,
+    "TrueNorth": 0,
+    "East": 59,
+    "North": 11.5,
+    "Sigma": 73.2,
+    "N": 22,
+    "Applied": false
+   },
+   {
+    "Feed": "self_reports",
+    "Sensor": "ADS-B-A-19",
+    "TrueEast": 0,
+    "TrueNorth": 0,
+    "East": 33.9,
+    "North": 60.2,
+    "Sigma": 32.8,
+    "N": 66,
+    "Applied": false
+   },
+   {
+    "Feed": "self_reports",
+    "Sensor": "ADS-B-A-20",
+    "TrueEast": 0,
+    "TrueNorth": 0,
+    "East": 29,
+    "North": 84.9,
+    "Sigma": 48.3,
+    "N": 38,
+    "Applied": false
+   },
+   {
+    "Feed": "self_reports",
+    "Sensor": "ADS-B-A-21",
+    "TrueEast": 0,
+    "TrueNorth": 0,
+    "East": -0.2,
+    "North": -36.2,
+    "Sigma": 41.1,
+    "N": 47,
+    "Applied": false
+   },
+   {
+    "Feed": "self_reports",
+    "Sensor": "ADS-B-A-22",
+    "TrueEast": 0,
+    "TrueNorth": 0,
+    "East": -0.6,
+    "North": 6.3,
+    "Sigma": 42.1,
+    "N": 27,
+    "Applied": false
+   },
+   {
+    "Feed": "self_reports",
+    "Sensor": "AIS-P-03",
+    "TrueEast": 0,
+    "TrueNorth": 0,
+    "East": 13.7,
+    "North": -12,
+    "Sigma": 8.6,
+    "N": 36,
+    "Applied": false
+   },
+   {
+    "Feed": "self_reports",
+    "Sensor": "AIS-P-04",
+    "TrueEast": 0,
+    "TrueNorth": 0,
+    "East": 6.6,
+    "North": 0.2,
+    "Sigma": 4.7,
+    "N": 111,
+    "Applied": false
+   },
+   {
+    "Feed": "self_reports",
+    "Sensor": "AIS-P-05",
+    "TrueEast": 0,
+    "TrueNorth": 0,
+    "East": 4.8,
+    "North": 4.9,
+    "Sigma": 4.4,
+    "N": 133,
+    "Applied": false
+   },
+   {
+    "Feed": "self_reports",
+    "Sensor": "AIS-P-06",
+    "TrueEast": 0,
+    "TrueNorth": 0,
+    "East": 3.9,
+    "North": 6.7,
+    "Sigma": 6.9,
+    "N": 56,
+    "Applied": false
+   },
+   {
+    "Feed": "self_reports",
+    "Sensor": "AIS-P-07",
+    "TrueEast": 0,
+    "TrueNorth": 0,
+    "East": 10.5,
+    "North": -3.5,
+    "Sigma": 9.5,
+    "N": 35,
+    "Applied": false
+   },
+   {
+    "Feed": "self_reports",
+    "Sensor": "AIS-P-09",
+    "TrueEast": 0,
+    "TrueNorth": 0,
+    "East": 6.8,
+    "North": 17.2,
+    "Sigma": 10.4,
+    "N": 35,
+    "Applied": false
+   },
+   {
+    "Feed": "self_reports",
+    "Sensor": "AIS-P-11",
+    "TrueEast": 0,
+    "TrueNorth": 0,
+    "East": 3.3,
+    "North": -5.7,
+    "Sigma": 7.2,
+    "N": 48,
+    "Applied": false
+   },
+   {
+    "Feed": "self_reports",
+    "Sensor": "AIS-P-12",
+    "TrueEast": 0,
+    "TrueNorth": 0,
+    "East": 3.5,
+    "North": 10,
+    "Sigma": 7.6,
+    "N": 44,
+    "Applied": false
+   },
+   {
+    "Feed": "self_reports",
+    "Sensor": "AIS-P-13",
+    "TrueEast": 0,
+    "TrueNorth": 0,
+    "East": 4.9,
+    "North": 0.3,
+    "Sigma": 9.7,
+    "N": 31,
+    "Applied": false
+   },
+   {
+    "Feed": "self_reports",
+    "Sensor": "AIS-P-16",
+    "TrueEast": 0,
+    "TrueNorth": 0,
+    "East": 7.3,
+    "North": 5.1,
+    "Sigma": 5.6,
+    "N": 80,
+    "Applied": false
+   },
+   {
+    "Feed": "self_reports",
+    "Sensor": "AIS-P-17",
+    "TrueEast": 0,
+    "TrueNorth": 0,
+    "East": 4.3,
+    "North": 1.8,
+    "Sigma": 9.1,
+    "N": 34,
+    "Applied": false
+   },
+   {
+    "Feed": "self_reports",
+    "Sensor": "AIS-P-19",
+    "TrueEast": 0,
+    "TrueNorth": 0,
+    "East": 3.4,
+    "North": 3.8,
+    "Sigma": 4.4,
+    "N": 126,
+    "Applied": false
+   },
+   {
+    "Feed": "self_reports",
+    "Sensor": "AIS-P-20",
+    "TrueEast": 0,
+    "TrueNorth": 0,
+    "East": 11.5,
+    "North": -0.8,
+    "Sigma": 4.6,
+    "N": 123,
+    "Applied": false
+   },
+   {
+    "Feed": "self_reports",
+    "Sensor": "AIS-P-24",
+    "TrueEast": 0,
+    "TrueNorth": 0,
+    "East": -2.4,
+    "North": -4,
+    "Sigma": 11.1,
+    "N": 31,
+    "Applied": false
+   },
+   {
+    "Feed": "self_reports",
+    "Sensor": "AIS-P-25",
+    "TrueEast": 0,
+    "TrueNorth": 0,
+    "East": 1.5,
+    "North": 24.6,
+    "Sigma": 10.4,
+    "N": 21,
+    "Applied": false
+   },
+   {
+    "Feed": "self_reports",
+    "Sensor": "AIS-P-27",
+    "TrueEast": 0,
+    "TrueNorth": 0,
+    "East": -0.5,
+    "North": 0.2,
+    "Sigma": 6.1,
+    "N": 77,
+    "Applied": false
+   },
+   {
+    "Feed": "self_reports",
+    "Sensor": "AIS-P-29",
+    "TrueEast": 0,
+    "TrueNorth": 0,
+    "East": 4.4,
+    "North": -0.5,
+    "Sigma": 3.9,
+    "N": 148,
+    "Applied": false
+   },
+   {
+    "Feed": "self_reports",
+    "Sensor": "AIS-P-30",
+    "TrueEast": 0,
+    "TrueNorth": 0,
+    "East": 4.1,
+    "North": 11.3,
+    "Sigma": 6.3,
+    "N": 56,
+    "Applied": false
+   },
+   {
+    "Feed": "self_reports",
+    "Sensor": "AIS-P-31",
+    "TrueEast": 0,
+    "TrueNorth": 0,
+    "East": 6.4,
+    "North": -3.4,
+    "Sigma": 9.7,
+    "N": 33,
+    "Applied": false
+   },
+   {
+    "Feed": "self_reports",
+    "Sensor": "FLEET-A",
+    "TrueEast": 0,
+    "TrueNorth": 0,
+    "East": 12.3,
+    "North": 0.4,
+    "Sigma": 6.2,
+    "N": 203,
+    "Applied": false
+   },
+   {
+    "Feed": "self_reports",
+    "Sensor": "FLEET-B",
+    "TrueEast": 0,
+    "TrueNorth": 0,
+    "East": 11.7,
+    "North": -1.1,
+    "Sigma": 7.8,
+    "N": 151,
+    "Applied": false
+   },
+   {
+    "Feed": "self_reports",
+    "Sensor": "FLEET-C",
+    "TrueEast": 0,
+    "TrueNorth": 0,
+    "East": 1.6,
+    "North": 12,
+    "Sigma": 7.8,
+    "N": 160,
+    "Applied": false
+   },
+   {
+    "Feed": "self_reports",
+    "Sensor": "FLEET-D",
+    "TrueEast": 0,
+    "TrueNorth": 0,
+    "East": 3,
+    "North": 4.6,
+    "Sigma": 9.7,
+    "N": 106,
+    "Applied": false
+   },
+   {
+    "Feed": "self_reports",
+    "Sensor": "FLEET-E",
+    "TrueEast": 0,
+    "TrueNorth": 0,
+    "East": -5.1,
+    "North": 11.7,
+    "Sigma": 6.6,
+    "N": 214,
+    "Applied": false
+   },
+   {
+    "Feed": "self_reports",
+    "Sensor": "FLEET-F",
+    "TrueEast": 0,
+    "TrueNorth": 0,
+    "East": 4.3,
+    "North": 20.7,
+    "Sigma": 8.8,
+    "N": 128,
+    "Applied": false
+   },
+   {
+    "Feed": "self_reports",
+    "Sensor": "RELAY-05",
+    "TrueEast": 0,
+    "TrueNorth": 0,
+    "East": 8.5,
+    "North": -55,
+    "Sigma": 10.6,
+    "N": 59,
+    "Applied": false
+   },
+   {
+    "Feed": "self_reports",
+    "Sensor": "RELAY-06",
+    "TrueEast": 0,
+    "TrueNorth": 0,
+    "East": -1.5,
+    "North": 18.8,
+    "Sigma": 4.2,
+    "N": 161,
+    "Applied": false
+   },
+   {
+    "Feed": "signals",
+    "Sensor": "SIGLOC-A-02",
+    "TrueEast": 900,
+    "TrueNorth": -600,
+    "East": 956.2,
+    "North": -560.8,
+    "Sigma": 19.3,
+    "N": 468,
+    "Applied": true
+   },
+   {
+    "Feed": "signals",
+    "Sensor": "SIGQUAD-A-02",
+    "TrueEast": 900,
+    "TrueNorth": -600,
+    "East": 900.7,
+    "North": -585.4,
+    "Sigma": 17.2,
+    "N": 269,
+    "Applied": true
+   },
+   {
+    "Feed": "imagery",
+    "Sensor": "EO-A-01",
+    "TrueEast": -7.9,
+    "TrueNorth": -9,
+    "East": 0,
+    "North": 0,
+    "Sigma": 0,
+    "N": 0,
+    "Applied": false
+   },
+   {
+    "Feed": "imagery",
+    "Sensor": "EO-A-02",
+    "TrueEast": 84.2,
+    "TrueNorth": 20.9,
+    "East": 0,
+    "North": 0,
+    "Sigma": 0,
+    "N": 0,
+    "Applied": false
+   },
+   {
+    "Feed": "imagery",
+    "Sensor": "SAR-B-01",
+    "TrueEast": 4.1,
+    "TrueNorth": -42.3,
+    "East": 0,
+    "North": 0,
+    "Sigma": 0,
+    "N": 0,
+    "Applied": false
+   },
+   {
+    "Feed": "imagery",
+    "Sensor": "SAR-B-02",
+    "TrueEast": 45.9,
+    "TrueNorth": 22.8,
+    "East": 0,
+    "North": 0,
+    "Sigma": 0,
+    "N": 0,
+    "Applied": false
+   },
+   {
+    "Feed": "signals",
+    "Sensor": "SIGDET-03",
+    "TrueEast": 900,
+    "TrueNorth": -600,
+    "East": 0,
+    "North": 0,
+    "Sigma": 0,
+    "N": 0,
+    "Applied": false
+   },
+   {
+    "Feed": "signals",
+    "Sensor": "SIGDET-05",
+    "TrueEast": 900,
+    "TrueNorth": -600,
+    "East": 0,
+    "North": 0,
+    "Sigma": 0,
+    "N": 0,
+    "Applied": false
+   },
+   {
+    "Feed": "signals",
+    "Sensor": "SIGDET-06",
+    "TrueEast": 900,
+    "TrueNorth": -600,
+    "East": 0,
+    "North": 0,
+    "Sigma": 0,
+    "N": 0,
+    "Applied": false
+   },
+   {
+    "Feed": "signals",
+    "Sensor": "SIGDET-07",
+    "TrueEast": 900,
+    "TrueNorth": -600,
+    "East": 0,
+    "North": 0,
+    "Sigma": 0,
+    "N": 0,
+    "Applied": false
+   },
+   {
+    "Feed": "signals",
+    "Sensor": "SIGDET-08",
+    "TrueEast": 900,
+    "TrueNorth": -600,
+    "East": 0,
+    "North": 0,
+    "Sigma": 0,
+    "N": 0,
+    "Applied": false
+   },
+   {
+    "Feed": "signals",
+    "Sensor": "SIGDF-03",
+    "TrueEast": 900,
+    "TrueNorth": -600,
+    "East": 0,
+    "North": 0,
+    "Sigma": 0,
+    "N": 0,
+    "Applied": false
+   },
+   {
+    "Feed": "signals",
+    "Sensor": "SIGDF-04",
+    "TrueEast": 900,
+    "TrueNorth": -600,
+    "East": 0,
+    "North": 0,
+    "Sigma": 0,
+    "N": 0,
+    "Applied": false
+   },
+   {
+    "Feed": "signals",
+    "Sensor": "SIGDF-05",
+    "TrueEast": 900,
+    "TrueNorth": -600,
+    "East": 0,
+    "North": 0,
+    "Sigma": 0,
+    "N": 0,
+    "Applied": false
+   },
+   {
+    "Feed": "signals",
+    "Sensor": "SIGDF-06",
+    "TrueEast": 900,
+    "TrueNorth": -600,
+    "East": 0,
+    "North": 0,
+    "Sigma": 0,
+    "N": 0,
+    "Applied": false
+   },
+   {
+    "Feed": "signals",
+    "Sensor": "SIGLOC-A-03",
+    "TrueEast": 900,
+    "TrueNorth": -600,
+    "East": 0,
+    "North": 0,
+    "Sigma": 0,
+    "N": 0,
+    "Applied": false
+   },
+   {
+    "Feed": "signals",
+    "Sensor": "SIGLOC-B-02",
+    "TrueEast": 900,
+    "TrueNorth": -600,
+    "East": 0,
+    "North": 0,
+    "Sigma": 0,
+    "N": 0,
+    "Applied": false
+   },
+   {
+    "Feed": "signals",
+    "Sensor": "SIGLOC-B-03",
+    "TrueEast": 900,
+    "TrueNorth": -600,
+    "East": 0,
+    "North": 0,
+    "Sigma": 0,
+    "N": 0,
+    "Applied": false
+   },
+   {
+    "Feed": "signals",
+    "Sensor": "SIGLOC-C-02",
+    "TrueEast": 900,
+    "TrueNorth": -600,
+    "East": 0,
+    "North": 0,
+    "Sigma": 0,
+    "N": 0,
+    "Applied": false
+   },
+   {
+    "Feed": "signals",
+    "Sensor": "SIGLOC-C-03",
+    "TrueEast": 900,
+    "TrueNorth": -600,
+    "East": 0,
+    "North": 0,
+    "Sigma": 0,
+    "N": 0,
+    "Applied": false
+   },
+   {
+    "Feed": "signals",
+    "Sensor": "SIGQUAD-B-02",
+    "TrueEast": 900,
+    "TrueNorth": -600,
+    "East": 0,
+    "North": 0,
+    "Sigma": 0,
+    "N": 0,
+    "Applied": false
+   },
+   {
+    "Feed": "signals",
+    "Sensor": "SIGQUAD-C-02",
+    "TrueEast": 900,
+    "TrueNorth": -600,
+    "East": 0,
+    "North": 0,
+    "Sigma": 0,
+    "N": 0,
+    "Applied": false
+   },
+   {
+    "Feed": "signals",
+    "Sensor": "SIGQUAD-D-02",
+    "TrueEast": 900,
+    "TrueNorth": -600,
+    "East": 0,
+    "North": 0,
+    "Sigma": 0,
+    "N": 0,
+    "Applied": false
+   }
+  ],
+  "Classifiers": {
+   "classification/ATR-OPTICAL": {
+    "Said": 0.976705880726085,
+    "Estimated": 0.7789473684210527,
+    "Truly": 0.7572815533980582,
+    "N": 17
+   },
+   "classification/ATR-SAR": {
+    "Said": 0.9487500041723251,
+    "Estimated": 0.4666666666666666,
+    "Truly": 0.7678571428571429,
+    "N": 4
+   },
+   "signals/SIGLOC-A-02": {
+    "Said": 0.8775466641783715,
+    "Estimated": 0.8680636093397803,
+    "Truly": 0,
+    "N": 300
+   },
+   "signals/SIGQUAD-A-02": {
+    "Said": 0.9018076925323559,
+    "Estimated": 0.8236641221374046,
+    "Truly": 0,
+    "N": 260
+   },
+   "signals/SIGQUAD-B-02": {
+    "Said": 0.8550000190734863,
+    "Estimated": 0.6,
+    "Truly": 0,
+    "N": 1
+   }
+  },
+  "Streams": {
+   "All": 517,
+   "Given": 517,
+   "Right": 470
+  }
+ },
+ "Seconds": 452.320348732
+}

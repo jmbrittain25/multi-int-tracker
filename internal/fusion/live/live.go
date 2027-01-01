@@ -7,6 +7,13 @@
 //	<out>/flags/...     for each detection, how likely it is a false alarm
 //	<out>/memory/       the newest version of each entity
 //	<out>/fusion.json   how far it is
+//
+// With trust in the feeds (Config.Trust) also:
+//
+//	<out>/consistency/...     what the checks concluded, such as a source that
+//	                          says it is where radar sees nothing
+//	<out>/trust.json          how far each feed and source is trusted now
+//	<out>/trust-before.json   what was trusted when this run began
 package live
 
 import (
@@ -31,13 +38,14 @@ import (
 
 // Folders under the output prefix.
 const (
-	Entities = "entities"
-	Flags    = "flags"
-	Memory   = "memory"
+	Entities    = "entities"
+	Flags       = "flags"
+	Memory      = "memory"
+	Consistency = "consistency"
 )
 
 const (
-	version   = 1 // of the results: raise it when the same input gives others
+	version   = 2 // of the results: raise it when the same input gives others
 	pollEvery = 500 * time.Millisecond
 	settle    = 3 * time.Second  // real time after which a file has no late neighbours
 	patience  = 20 * time.Second // real time to wait for a tracker that is behind
@@ -54,6 +62,11 @@ type Options struct {
 	Config fusion.Config
 	Model  *fusion.Learned
 	Libs   fusion.Libraries
+	// TrustState is a key outside of this run's results where the trust that
+	// was learned is kept, so that the next run starts from it; empty keeps
+	// none. TrustFresh starts without what is kept there.
+	TrustState string
+	TrustFresh bool
 }
 
 // Progress is fusion.json. Like the tracker, the fusion starts from the first
@@ -89,9 +102,8 @@ func Run(ctx context.Context, s *objstore.Store, o Options) error {
 	if err != nil {
 		return err
 	}
-	model := fmt.Sprintf("%x", sha256.Sum256(b))[:12]
 	for {
-		r := &runner{Options: o, store: s, model: model}
+		r := &runner{Options: o, store: s, settings: b}
 		err := r.run(ctx)
 		if !errors.Is(err, errOver) {
 			return err
@@ -140,6 +152,9 @@ func (s *source) poll(ctx context.Context) (more bool) {
 
 type runner struct {
 	Options
+	settings []byte // that the results follow from, but for the trust of before
+	// A round has changed what is trusted and it is not yet kept.
+	learned bool
 	model   string
 	store   *objstore.Store
 	was     Progress
@@ -163,21 +178,34 @@ func (r *runner) run(ctx context.Context) error {
 	if err != nil && !objstore.IsMissing(err) {
 		return err
 	}
-	if err == nil {
+	resumed := err == nil
+	if resumed {
 		if err := json.Unmarshal(b, &r.was); err != nil {
 			return fmt.Errorf("%s: %w", r.key(), err)
 		}
-		if w := r.was; w.Version != version || w.Input != r.In || w.Tracks != r.Tracks || w.Model != r.model {
-			return fmt.Errorf("%s has results of another version, input or model: %w", r.Out, ErrOther)
-		}
 	} else if err := r.empty(ctx); err != nil {
 		return err
+	}
+	cfg := r.Config
+	settings := r.settings
+	if cfg.Trust {
+		prior, err := r.prior(ctx, resumed)
+		if err != nil {
+			return err
+		}
+		if cfg.Before, err = readState(prior); err != nil {
+			return err
+		}
+		settings = slices.Concat(settings, []byte("trust"), prior)
+	}
+	r.model = fmt.Sprintf("%x", sha256.Sum256(settings))[:12]
+	if w := r.was; resumed && (w.Version != version || w.Input != r.In || w.Tracks != r.Tracks || w.Model != r.model) {
+		return fmt.Errorf("%s has results of another version, input or model: %w", r.Out, ErrOther)
 	}
 	r.now = Progress{Version: version, Input: r.In, Tracks: r.Tracks, Model: r.model, Until: r.was.Until}
 	r.pub = feed.NewPublisher(r.store, r.Out)
 	r.memory = new(errgroup.Group)
 	r.memory.SetLimit(16)
-	cfg := r.Config
 	cfg.Count = true
 	cfg.Told = r.tell
 	r.engine = fusion.NewEngine(cfg, r.Model, r.Libs)
@@ -242,9 +270,43 @@ func (r *runner) log(msg string) {
 		"entities", r.now.Entities, "records", r.now.Records, "flagged", r.now.Flagged)
 }
 
+// prior is what was trusted when the run began. It is kept with the results, so
+// that a restart comes to the same: what is kept for later runs has moved on by
+// then.
+func (r *runner) prior(ctx context.Context, resumed bool) ([]byte, error) {
+	key := r.Out + "/trust-before.json"
+	if resumed {
+		b, err := r.store.Get(ctx, key)
+		if err != nil {
+			return nil, fmt.Errorf("what was trusted when this run began: %w", err)
+		}
+		return b, nil
+	}
+	b := []byte("{}")
+	if r.TrustState != "" && !r.TrustFresh {
+		kept, err := r.store.Get(ctx, r.TrustState)
+		switch {
+		case err == nil:
+			b = kept
+		case !objstore.IsMissing(err):
+			return nil, err
+		}
+	}
+	return b, r.store.Put(ctx, key, b)
+}
+
+// readState reads what was trusted; "{}" is nothing.
+func readState(b []byte) (*fusion.TrustState, error) {
+	s := new(fusion.TrustState)
+	if err := json.Unmarshal(b, s); err != nil {
+		return nil, fmt.Errorf("the trust of before: %w", err)
+	}
+	return s, nil
+}
+
 // empty makes sure that there are no results of which nothing says whose they are.
 func (r *runner) empty(ctx context.Context) error {
-	for _, f := range []string{feed.Tracks, Entities, Flags} {
+	for _, f := range []string{feed.Tracks, Entities, Flags, Consistency} {
 		days, err := r.store.Folders(ctx, r.Out+"/"+f+"/")
 		if err != nil {
 			return err
@@ -259,6 +321,17 @@ func (r *runner) empty(ctx context.Context) error {
 func (r *runner) save(ctx context.Context) error {
 	if err := errors.Join(r.pub.Flush(), r.memory.Wait()); err != nil {
 		return err
+	}
+	if r.learned && r.TrustState != "" {
+		b, err := json.Marshal(r.engine.Checks().State())
+		if err != nil {
+			return err
+		}
+		if err := r.store.Put(ctx, r.TrustState, b); err != nil {
+			slog.Warn("keeping the trust", "err", err)
+		} else {
+			r.learned = false
+		}
 	}
 	if r.saved != nil {
 		b, err := r.store.Get(ctx, r.key())
@@ -496,6 +569,26 @@ func (r *runner) tell() {
 		r.remember(at, rec)
 	}
 	r.now.Entities = len(g.Entities)
+	if r.Config.Trust {
+		for _, f := range r.engine.Findings() {
+			fail(r.put(Consistency, fmt.Sprintf("%s-v%02d", f.ID, f.Version), at, f))
+		}
+		r.trust(at, g.Now)
+	}
+}
+
+// trust stores how far each feed and source is trusted after a round.
+func (r *runner) trust(at time.Time, now float64) {
+	if at.Before(r.was.Until) {
+		return
+	}
+	r.learned = true
+	b, err := json.Marshal(r.engine.Checks().TrustFile(now))
+	if err != nil {
+		r.err = err
+		return
+	}
+	r.memory.Go(func() error { return r.store.Put(r.ctx, r.Out+"/trust.json", b) })
 }
 
 // remember stores the newest version where it is found by the entity's name.

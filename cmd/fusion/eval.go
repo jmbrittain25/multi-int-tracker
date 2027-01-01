@@ -3,14 +3,17 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"maps"
+	"math"
 	"os"
 	"slices"
 	"strings"
 	"time"
 
+	"github.com/jmbrittain25/multi-int-tracker/internal/feed"
 	"github.com/jmbrittain25/multi-int-tracker/internal/feedtracker"
 	"github.com/jmbrittain25/multi-int-tracker/internal/fusion"
 	"github.com/jmbrittain25/multi-int-tracker/internal/fusion/lab"
@@ -61,8 +64,12 @@ func eval(ctx context.Context, fs *flag.FlagSet, args []string) error {
 	box := fs.String("box", "", "use only what is measured in this area: west,south,east,north")
 	forget := fs.Float64("forget", cfg.Forget/3600, "hours without a sign after which an entity is forgotten")
 	brief := fs.Bool("brief", false, "leave out how sure matches are and what was known when, which takes long on long recordings")
+	lagged := fs.Bool("past", false, "with -brief, still measure what was known when")
 	alone := fs.Bool("alone", false, "score the tracker only, without the fusion")
 	library := fs.String("library", "", "library to use, instead of the one that comes with the program")
+	fs.BoolVar(&cfg.Trust, "trust-feeds", true, "hold the feeds against radar and let the trust so learned weigh")
+	before := fs.String("trust-before", "", "start from the trust that was learned before, in this file")
+	keep := fs.String("trust-save", "", "write here the trust that was learned")
 	l := fusion.Trained()
 	fs.Float64Var(&l.Strays, "strays", l.Strays, "how many more things there are that no entity explains")
 	model := fs.String("learned", "", "learned numbers to use, instead of those that come with the program")
@@ -101,6 +108,11 @@ func eval(ctx context.Context, fs *flag.FlagSet, args []string) error {
 		}
 	}
 	cfg.Forget = *forget * 3600
+	if *before != "" && cfg.Trust {
+		if cfg.Before, err = readTrust(*before); err != nil {
+			return err
+		}
+	}
 	var area *lab.Box
 	if *box != "" {
 		area = new(lab.Box)
@@ -140,7 +152,7 @@ func eval(ctx context.Context, fs *flag.FlagSet, args []string) error {
 			return ctx.Err()
 		}
 		hour := 0
-		if !*brief {
+		if !*brief || *lagged {
 			past = r.Hindsight(pts)
 		}
 		r.Fuse(ctx, e, pts, func(now float64) {
@@ -178,6 +190,15 @@ func eval(ctx context.Context, fs *flag.FlagSet, args []string) error {
 			err = os.WriteFile(*examples, b, 0o644)
 		}
 		if err != nil {
+			return err
+		}
+	}
+	if c := e.Checks(); c != nil && *keep != "" {
+		b, err := json.Marshal(c.State())
+		if err != nil {
+			return err
+		}
+		if err := os.WriteFile(*keep, b, 0o644); err != nil {
 			return err
 		}
 	}
@@ -222,6 +243,43 @@ func show(r *lab.Report) {
 	}
 	fmt.Printf("  remembered %.0f entities\n", r.Remembered)
 	fmt.Printf("  signals %+v  loose detections %+v\n  chances %v\n", r.Signals, r.Loose, r.Calibration)
+	if c := r.Checks; c != nil {
+		for _, k := range slices.Sorted(maps.Keys(c.Kinds)) {
+			s := c.Kinds[k]
+			fmt.Printf("  %-15s %4d told it, %4d found (median %.1f h after); %4d findings, %4d right\n", k, s.Liars, s.Found, s.Delay, s.Findings, s.Right)
+		}
+		for _, k := range slices.Sorted(maps.Keys(c.Trust)) {
+			fmt.Printf("  trust %-28s %.3f\n", k, c.Trust[k])
+		}
+		for _, k := range slices.Sorted(maps.Keys(c.Classifiers)) {
+			x := c.Classifiers[k]
+			truly := "-" // the truth is only held against what names one class
+			if strings.HasPrefix(k, feed.Classification+"/") {
+				truly = fmt.Sprintf("%.2f", x.Truly)
+			}
+			fmt.Printf("  classifier %-28s says %.2f, estimated right %.2f, truly %s (%d judged)\n", k, x.Said, x.Estimated, truly, x.N)
+		}
+		for _, x := range c.Offsets {
+			if x.Applied || x.N > 0 && math.Hypot(x.TrueEast, x.TrueNorth) > 100 {
+				fmt.Printf("  offset %-8s %-16s true %6.0f %6.0f  estimated %6.0f %6.0f ± %.0f (%d) applied %v\n", x.Feed, x.Sensor, x.TrueEast, x.TrueNorth, x.East, x.North, x.Sigma, x.N, x.Applied)
+			}
+		}
+		fmt.Printf("  reports joined to radar of their own sender %d of %d\n", c.Streams.Right, c.Streams.All)
+	}
+}
+
+// readTrust reads trust that was learned before. A file that is not there is no
+// trust to start from.
+func readTrust(path string) (*fusion.TrustState, error) {
+	b, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	s := &fusion.TrustState{}
+	return s, json.Unmarshal(b, s)
 }
 
 // gate scores the flagging of false alarms on a recording.
