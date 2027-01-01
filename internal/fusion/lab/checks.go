@@ -20,6 +20,9 @@ type Checks struct {
 	// Classifiers says of each, by feed and sensor, how sure it said it was and
 	// how often it was right: as the checks estimated it, and by the truth.
 	Classifiers map[string]ClassifierScore
+	// History is the trust of each feed and claim as it was learned, every ten
+	// minutes.
+	History []feed.TrustAt `json:",omitempty"`
 	// Streams counts the entities that hold reports and radar detections, and
 	// those where both are of the same thing: the harm that false reports do to
 	// the fused picture.
@@ -72,9 +75,11 @@ func (r *Recording) Checked(e *fusion.Engine) *Checks {
 		return nil
 	}
 	o := &Checks{Kinds: map[string]*LieScore{}, Trust: map[string]float64{}, Classifiers: map[string]ClassifierScore{}}
-	for _, x := range c.TrustFile(float64(r.End.Unix())).Feeds {
+	tf := c.TrustFile(float64(r.End.Unix()))
+	for _, x := range tf.Feeds {
 		o.Trust[x.Feed+" "+x.Claim] = x.Trust
 	}
+	o.History = tf.History
 	// Who told what in how many reports, and from when.
 	type told struct {
 		n     int

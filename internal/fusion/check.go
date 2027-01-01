@@ -46,6 +46,7 @@ type Checker struct {
 	suspects   map[string]bool        // threads that may have changed their ID
 	hulls      map[string][]string    // who states a size, as far as it matters
 	offsets    map[string]*offsetData // by feed/sensor
+	shifts     map[string]*shiftStats // of images, by classifier
 
 	radarOffsets map[string]*feed.Offset
 
@@ -64,7 +65,7 @@ func NewChecker(before *TrustState) *Checker {
 		seenKinds: map[string]float64{},
 		findings:  map[string]*finding{}, threads: map[string][]*thread{}, byKey: map[string]*thread{}, alias: map[string]string{}, into: map[string][]string{},
 		best:   map[*Piece]holder{},
-		stamps: map[spot][]*stamp{}, suspects: map[string]bool{}, hulls: map[string][]string{}, offsets: map[string]*offsetData{}, radarOffsets: map[string]*feed.Offset{}}
+		stamps: map[spot][]*stamp{}, suspects: map[string]bool{}, hulls: map[string][]string{}, offsets: map[string]*offsetData{}, radarOffsets: map[string]*feed.Offset{}, shifts: map[string]*shiftStats{}}
 	c.keep = keepForJudging
 	c.load(before)
 	return c
@@ -115,6 +116,9 @@ type thread struct {
 	supported    int                // reports that radar bore out
 	unsupported  []*stamp           // the latest reports, in a row, that radar did not
 	changed      bool               // the support for its class changed
+	restated     bool               // it said it was another kind before
+	held         string             // the track of the piece that bore out its latest report that radar bore out
+	heldAt       float64            // and when that report was
 	switches     int                // between it and another of its address
 	mergedInto   string
 	matches      map[*Piece]int // reports that each piece bore out
@@ -160,6 +164,11 @@ func (th *thread) fits(s *stamp) (bool, float64) {
 
 func (th *thread) insert(s *stamp) {
 	i := sort.Search(len(th.stamps), func(i int) bool { return th.stamps[i].t > s.t })
+	for _, j := range [2]int{i - 1, i} {
+		if j >= 0 && j < len(th.stamps) && th.stamps[j].report.Type != s.report.Type {
+			th.restated = true
+		}
+	}
 	th.stamps = slices.Insert(th.stamps, i, s)
 	if len(th.stamps) == 1 || s.t < th.first {
 		th.first = s.t
@@ -514,6 +523,12 @@ func (c *Checker) judgeReport(x *claim) {
 		if h, ok := c.best[match]; !ok || h.th == th || th.matches[match] > h.n {
 			c.best[match] = holder{th, th.matches[match]}
 		}
+		// Radar that holds the thing from one report to the next ties them to
+		// one thing: only that wears down the mark of a change of address.
+		if b := &src.b[onIdentity]; b.Mark > 0 && th.held == match.Track && s.t > th.heldAt {
+			b.Mark *= math.Exp2(-min(s.t-th.heldAt, 3600) / markHalfLife)
+		}
+		th.held, th.heldAt = match.Track, max(th.heldAt, s.t)
 	}
 	if !th.offKnown && len(th.unsupported) >= 3 {
 		if n, e, north := c.elsewhere(th); n >= 3 && 3*n >= len(th.unsupported) {
@@ -627,6 +642,7 @@ func (c *Checker) judgeIDs(now float64) {
 		after := c.tracks(b, start)
 		var best *thread
 		score, next := math.Inf(1), math.Inf(1)
+		tied := false // radar held the best across the change
 		for _, k := range keys {
 			a := c.byKey[k]
 			if a == b || a.address == b.address || a.mergedInto != "" || !strings.HasPrefix(a.address, system+":") {
@@ -674,6 +690,7 @@ func (c *Checker) judgeIDs(now float64) {
 			}
 			if x < score {
 				best, score, next = a, x, score
+				tied = shared && d < 3*sigma+1000
 			} else if x < next {
 				next = x
 			}
@@ -685,7 +702,7 @@ func (c *Checker) judgeIDs(now float64) {
 			continue
 		}
 		delete(c.suspects, key)
-		c.merge(b, best, start)
+		c.merge(b, best, start, tied)
 	}
 }
 
@@ -724,8 +741,9 @@ func otherSize(a, b *feed.Report) bool {
 	return a.Length > 0 && b.Length > 0 && math.Abs(a.Length-b.Length) > 0.25*max(a.Length, b.Length)
 }
 
-// merge holds that thread b is thread a under a new address.
-func (c *Checker) merge(b, a *thread, start *stamp) {
+// merge holds that thread b is thread a under a new address; tied says that
+// radar held the thing across the change.
+func (c *Checker) merge(b, a *thread, start *stamp, tied bool) {
 	from, to := c.stream(b.key), c.stream(a.key)
 	if from == to {
 		return
@@ -736,6 +754,14 @@ func (c *Checker) merge(b, a *thread, start *stamp) {
 	c.merges = append(c.merges, [2]string{from, to})
 	src := c.source(feed.SelfReports, b.key)
 	c.learn(src, onIdentity, 3)
+	// A change of address is a fact about the thing, not a passing error: both
+	// addresses keep a mark of it, which the steady reports that follow do not
+	// wear down. Radar that held the thing before goes on from there.
+	src.b[onIdentity].mark(changeMark)
+	c.source(feed.SelfReports, a.key).b[onIdentity].mark(changeMark)
+	if a.heldAt > b.heldAt {
+		b.held, b.heldAt = a.held, a.heldAt
+	}
 	old := a.address
 	kind := feed.IDChange
 	if b.address != b.key { // it takes an address that another still sends
@@ -744,6 +770,9 @@ func (c *Checker) merge(b, a *thread, start *stamp) {
 	f := c.conclude(kind, src, 0.9, func(f *feed.Finding) {
 		f.Other = old
 		f.Detail = fmt.Sprintf("goes on where %s stopped: the same thing under another address", old)
+		if tied {
+			f.Detail += "; radar held it across the change"
+		}
 		if kind == feed.CopiedID {
 			f.Detail = fmt.Sprintf("what reported as %s now sends the address of another", old)
 		}
@@ -909,43 +938,6 @@ func likeliest(b Beliefs) string {
 	return "a " + strings.ToLower(Classes[best].Title)
 }
 
-// reported finds what a report of a sound source says at a place and time, if
-// only one sender was about: where there are several, which of them was in the
-// picture is a guess.
-func (c *Checker) reported(t, lon, lat, sigma float64) *feed.Report {
-	k := spotOf(t, pieceAge, lon, lat)
-	var best *feed.Report
-	nearest := 60 + 2*sigma
-	about := map[string]bool{}
-	for dt := int32(-3); dt <= 3; dt++ {
-		for dx := int32(-1); dx <= 1; dx++ {
-			for dy := int32(-1); dy <= 1; dy++ {
-				for _, s := range c.stamps[spot{k.t + dt, k.x + dx, k.y + dy}] {
-					d := math.Abs(s.t - t)
-					if d > 600 || s.speed > 3 && d > 120 {
-						continue
-					}
-					x, y := geo.Step(s.lon, s.lat, s.ve*(t-s.t), s.vn*(t-s.t))
-					if geo.Distance(x, y, lon, lat) < 150+3*sigma {
-						about[s.thread.address] = true
-					}
-					if r := geo.Distance(x, y, lon, lat); r < nearest {
-						src := c.sources[feed.SelfReports+"/"+s.thread.key]
-						if src != nil && (src.b[onPosition].unsound() > 0.3 || src.b[onClass].unsound() > 0.3) {
-							continue
-						}
-						best, nearest = s.report, r
-					}
-				}
-			}
-		}
-	}
-	if len(about) > 1 {
-		return nil
-	}
-	return best
-}
-
 // calibration counts how often a classifier that is sure is right.
 type calibration struct {
 	N    float64   `json:"judged"`
@@ -1088,73 +1080,6 @@ func (c *Checker) judged(feedName, sensor, said string, p, right float64, by, id
 	case q.N >= 20:
 		c.withdraw(feed.Overconfident, s, 0.3)
 	}
-}
-
-// judgeImages holds what the classifier says against reports of sound sources at
-// the same place and time, or against radar that is sure.
-func (c *Checker) judgeImages(now float64) {
-	var keep []*feed.Classified
-	for _, x := range c.images {
-		t := seconds(x.Collected)
-		if t > now-judgeAfter {
-			keep = append(keep, x)
-			continue
-		}
-		if len(x.Classes) == 0 {
-			continue
-		}
-		cov := x.Position.ENU()
-		sigma := math.Sqrt((cov[0] + cov[3]) / 2)
-		lon, lat := x.Position.Lon, x.Position.Lat
-		if de, dn, ok := c.shiftOf(feed.Classification, x.Sensor); ok {
-			lon, lat = geo.Step(lon, lat, -de, -dn)
-		}
-		var res []residual
-		states := c.states(t, lon, lat, 2000, wire.Unknown)
-		for _, s := range states {
-			e, n := geo.Offset(s.x.Lon, s.x.Lat, x.Position.Lon, x.Position.Lat)
-			v := (s.x.P[0][0]+s.x.P[1][1])/2 + sigma*sigma + 20*20
-			if math.Hypot(e, n) < 1000 && s.x.Speed() < 8 {
-				res = append(res, residual{e, n, v})
-			}
-		}
-		var ref []string
-		by := "report"
-		if r := c.reported(t, lon, lat, sigma); r != nil {
-			if ids, ok := stated[r.Type]; ok {
-				ref = ids
-			} else if id := classNamed(r.Type); id != "" {
-				ref = []string{id}
-			}
-			e, n := geo.Offset(r.Position.Lon, r.Position.Lat, x.Position.Lon, x.Position.Lat)
-			rv := r.Position.ENU()
-			res = append(res, residual{e, n, sigma*sigma + (rv[0]+rv[3])/2 + 10*10})
-		}
-		c.residuals(feed.Classification, x.Sensor, res)
-		if ref == nil {
-			by = "radar"
-			for _, s := range states {
-				if s.p.Looks == nil || geo.Distance(lon, lat, s.x.Lon, s.x.Lat) > 100+3*sigma {
-					continue
-				}
-				b := s.p.Ev.Beliefs(logPrior)
-				for i, p := range b.Class {
-					if p > 0.8 && Classes[i].ID != Other {
-						ref = []string{Classes[i].ID}
-					}
-				}
-			}
-		}
-		if ref == nil {
-			continue
-		}
-		right := 0.0
-		if slices.Contains(ref, x.Classes[0].Name) {
-			right = 1
-		}
-		c.judged(feed.Classification, x.Sensor, x.Classes[0].Name, x.Classes[0].Prob, right, by, x.ID, t)
-	}
-	c.images = keep
 }
 
 // judgeSignals holds what an interception says of the emitter against what radar
