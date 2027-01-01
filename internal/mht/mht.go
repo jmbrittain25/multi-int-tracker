@@ -47,6 +47,10 @@ type Config struct {
 	Hits    int
 	// MaxTrees per cluster: a cluster that grows beyond decides at once.
 	MaxTrees int
+	// Misses weighs what a look that should have seen a track and did not says
+	// against it: 1 in full, below 0 not at all (the default, chosen with the
+	// fusion: held in full, misses make tracks take passing vehicles).
+	Misses float64
 	// PointEvery is how many seconds of one track pass between two points
 	// without news; less than 0 means a point for every look.
 	PointEvery float64
@@ -67,7 +71,7 @@ type Branching interface {
 
 // Default is the configuration chosen on the base run (see docs/tracker).
 func Default() Config {
-	return Config{Hypotheses: 8, Depth: 3, DepthSeconds: 900, Ratio: 1e-4, Wait: 6, Confirm: 6, Hits: 3, MaxTrees: 60, PointEvery: 15}
+	return Config{Hypotheses: 8, Depth: 3, DepthSeconds: 900, Ratio: 1e-4, Wait: 6, Confirm: 6, Hits: 3, MaxTrees: 60, Misses: -1, PointEvery: 15}
 }
 
 func (c Config) withDefaults() Config {
@@ -96,6 +100,9 @@ func (c Config) withDefaults() Config {
 	if c.MaxTrees <= 0 {
 		c.MaxTrees = d.MaxTrees
 	}
+	if c.Misses == 0 {
+		c.Misses = d.Misses
+	}
 	if c.PointEvery == 0 {
 		c.PointEvery = d.PointEvery
 	}
@@ -105,7 +112,7 @@ func (c Config) withDefaults() Config {
 // String names the settings that change the output, for tracker.json.
 func (c Config) String() string {
 	c = c.withDefaults()
-	s := fmt.Sprintf("mht hypotheses=%d depth=%d depth_s=%g ratio=%g wait=%g confirm=%g hits=%d max_trees=%d", c.Hypotheses, c.Depth, c.DepthSeconds, c.Ratio, c.Wait, c.Confirm, c.Hits, c.MaxTrees)
+	s := fmt.Sprintf("mht hypotheses=%d depth=%d depth_s=%g ratio=%g wait=%g confirm=%g hits=%d max_trees=%d misses=%g", c.Hypotheses, c.Depth, c.DepthSeconds, c.Ratio, c.Wait, c.Confirm, c.Hits, c.MaxTrees, c.Misses)
 	if c.Features != nil {
 		s += " features"
 	}
@@ -386,4 +393,5 @@ func (c *Config) Flags(fs *flag.FlagSet, prefix string) {
 	fs.Float64Var(&c.Wait, prefix+"wait", d.Wait, "MHT: seconds after measurement that a look waits for late files")
 	fs.Float64Var(&c.Confirm, prefix+"confirm", d.Confirm, "MHT: score (log likelihood ratio) to confirm a track")
 	fs.IntVar(&c.MaxTrees, prefix+"max-trees", d.MaxTrees, "MHT: trees in a cluster beyond which it decides at once")
+	fs.Float64Var(&c.Misses, prefix+"misses", d.Misses, "MHT: weight of looks that missed a track they should have seen, up to 1; below 0 for none (docs/tracker)")
 }

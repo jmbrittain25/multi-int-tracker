@@ -193,6 +193,9 @@ func replay(ctx context.Context, fs *flag.FlagSet) error {
 	files, points := 0, 0
 	var heap uint64
 	var ms runtime.MemStats
+	runtime.GC()
+	runtime.ReadMemStats(&ms)
+	loaded := ms.HeapAlloc // the recording
 	write := func(ps []feedtracker.Point) error {
 		for i := range ps {
 			b, err := json.Marshal(&ps[i].TrackPoint)
@@ -221,10 +224,11 @@ func replay(ctx context.Context, fs *flag.FlagSet) error {
 		if err := write(tr.Add(it.Value())); err != nil {
 			return err
 		}
-		if files%50000 == 0 {
+		if files%20000 == 0 {
+			runtime.GC()
 			runtime.ReadMemStats(&ms)
 			heap = max(heap, ms.HeapAlloc)
-			slog.Info("replaying", "files", files, "points", points, "simulated", time.UnixMilli(int64(tr.Clock()*1000)).UTC().Format(time.RFC3339))
+			slog.Info("replaying", "files", files, "points", points, "simulated", time.UnixMilli(int64(tr.Clock()*1000)).UTC().Format(time.RFC3339), "heap_mb", (ms.HeapAlloc-min(ms.HeapAlloc, loaded))/1e6)
 		}
 	}
 	if err := write(tr.Finish()); err != nil {
@@ -232,10 +236,11 @@ func replay(ctx context.Context, fs *flag.FlagSet) error {
 	}
 	syscall.Getrusage(syscall.RUSAGE_SELF, &used)
 	cpu := time.Duration(used.Utime.Nano()+used.Stime.Nano()) - cpu0
+	runtime.GC()
 	runtime.ReadMemStats(&ms)
 	heap = max(heap, ms.HeapAlloc)
-	fmt.Printf("%s: %d files, %d points, %.1f s wall, %.1f s CPU, %.1f µs CPU a file, heap at most %.0f MB (sampled)\n",
-		said, files, points, time.Since(began).Seconds(), cpu.Seconds(), float64(cpu.Microseconds())/float64(max(files, 1)), float64(heap)/1e6)
+	fmt.Printf("%s: %d files, %d points, %.1f s wall, %.1f s CPU, %.1f µs CPU a file, tracker's heap at most %.0f MB (sampled after collection every 20,000 files, less the recording)\n",
+		said, files, points, time.Since(began).Seconds(), cpu.Seconds(), float64(cpu.Microseconds())/float64(max(files, 1)), float64(heap-min(heap, loaded))/1e6)
 	if *stats != "" {
 		var v any = map[string]any{"tracker": said}
 		if m, ok := tr.(*mht.Tracker); ok {

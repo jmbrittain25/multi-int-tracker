@@ -17,7 +17,7 @@ To see all three at work, start the map: its README has one command for everythi
 
 | Program | Reads | Writes | More |
 |---|---|---|---|
-| `tracker feeds` | the files of the high-fidelity simulator, in S3 | one file per track point | [how it works, how good it is](docs/tracker/README.md) |
+| `tracker feeds` | the radar files of the high-fidelity simulator, in S3 (`-tracker gnn`: all files) | one file per track point, from the best hypothesis of an MHT | [how it works, how good it is](docs/tracker/README.md) |
 | `fusion run` | the same files, and the tracks of a tracker beside it | fused tracks, and a versioned memory of entities | [run it](docs/fusion/README.md), [design and results](docs/fusion/REPORT.md), [bad and late data, radar revisit](docs/studies/ROBUSTNESS.md) |
 | `tracker live` | plain measurements from Kafka | tracks to Kafka | a simple filter for 5,000 measurements a second |
 | `tracker recording` | the measurements of a recording in S3 | its tracks, beside them | the same filter |
@@ -64,7 +64,8 @@ GitHub compare them, and use the branch of multi-int-sim with the same name if t
 
 | Folder | Holds |
 |---|---|
-| `internal/feedtracker` | the tracker for feeds |
+| `internal/mht` | the multiple hypothesis tracker for radar, the default of `tracker feeds` |
+| `internal/feedtracker` | the old tracker for feeds (`-tracker gnn`), and the runner and filter the MHT shares |
 | `internal/fusion` | the fusion; `live` is its service, `shard` shares it among replicas, `lab` measures it against the truth |
 | `deploy/k8s` | the fusion on Kubernetes, scaled by KEDA |
 | `internal/tracker` | the simple filter for plain measurements |
