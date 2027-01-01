@@ -1,4 +1,5 @@
-# The basic tracker on the files of a simulator that runs already, or did.
+# The tracker on the files of a simulator that runs already, or did: the MHT on
+# radar alone, or TRACKER_KIND=gnn for the old tracker on all feeds.
 #   docker compose up -d --build                      runs/<RUN>/in to runs/<RUN>/out
 #   docker compose --profile fusion up -d --build     also the fusion, to runs/<RUN>/fusion
 # It joins the network of the S3 server: that of `docker compose up` in multi-int-sim,
@@ -16,6 +17,7 @@ x-app: &app
     AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-vizlocal-secret}
     FEED_IN_PREFIX: runs/${RUN:-demo}/in
     FEED_OUT_PREFIX: runs/${RUN:-demo}/out
+    TRACKER_KIND: ${TRACKER_KIND:-mht}
   read_only: true
   cap_drop: [ALL]
   restart: unless-stopped
@@ -27,9 +29,11 @@ services:
     command: ["tracker", "feeds"]
     mem_limit: 1500m
 
-  # kinematic stands in for an existing low-latency tracker: it sees MTI only, and
-  # no features unless TRACKER_FEATURES is own (it compares sizes) or state (see
-  # docs/fusion/REPORT.md). Another choice needs another RUN.
+  # kinematic stands in for the existing low-latency tracker: the MHT on MTI only,
+  # best hypothesis only, no features. TRACKER_KIND=gnn runs the old tracker
+  # instead, which also compares sizes if TRACKER_FEATURES is own, or estimates
+  # class and size with state (see docs/fusion/REPORT.md). Another choice needs
+  # another RUN.
   kinematic:
     <<: *app
     profiles: [fusion]
