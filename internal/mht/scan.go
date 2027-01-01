@@ -193,7 +193,7 @@ func (tr *Tracker) consider(s *scan, l *node, reach float64) *work {
 		}
 		w.opts = append(w.opts, option{row, gain, f})
 	}
-	if p := seen(s, &e, l.kind, dist); p > 0 {
+	if p := seen(s, &e, l.kind, dist) * max(tr.cfg.Misses, 0); p > 0 {
 		w.miss = math.Log1p(-min(p, 0.99))
 	}
 	return w
