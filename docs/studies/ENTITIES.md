@@ -274,7 +274,8 @@ simulator → MHT → fusion → viewer, each watching the files of the one befo
 This run checks that the pieces fit together. It is not a measurement: its learned settings and trust were partly
 learned from an earlier pass over the same run.
 
-**Scored as a whole.** The merged build, replayed in memory on `test` (`fusion eval`, learning settings as it goes):
+**Scored as a whole.** The merged build, replayed in memory on `test` (`fusion eval`, learning settings as it goes;
+outputs in [results/entities](results/entities)):
 
 | `test`, merged build | Fused identity F1 | Purity | Public ID changes per entity-hour (tracker) | F1 over time, public / tracker |
 |---|---|---|---|---|
