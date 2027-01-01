@@ -1,0 +1,27 @@
+# Where the fusion reads and writes, and how it shares the work. Every replica
+# reads the same. FUSION_CELLS cuts the area into cells that replicas own one
+# at a time; the most replicas that can do work is the number of cells.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: fusion
+  namespace: fusion
+data:
+  S3_ENDPOINT: "s3.fusion.svc:7070"
+  S3_BUCKET: "viz"
+  S3_TLS: "false"
+  FEED_IN_PREFIX: "runs/demo/in"
+  FUSION_TRACKS_PREFIX: "runs/demo/kinematic"
+  FUSION_OUT_PREFIX: "runs/demo/fusion"
+  FEED_OUT_PREFIX: "runs/demo/kinematic"
+  FUSION_CELLS: "3x3"
+  FUSION_AREA: "21,29,38,42"
+  FUSION_BAND: "0.5"
+  FUSION_CHECKPOINT_EVERY: "12"
+  FUSION_CHECKPOINT_KEEP: "3"
+  FUSION_METRICS_ADDR: ":9090"
+  FUSION_TRUST_STATE: "fusion/trust-state.json"
+  # The settings of joining (horizon, threshold, per domain and class), as
+  # FUSION_SETTINGS names them, mounted from here.
+  settings.json: |
+    {}

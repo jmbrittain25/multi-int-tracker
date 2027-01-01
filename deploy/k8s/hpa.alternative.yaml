@@ -1,0 +1,26 @@
+# Without KEDA: a plain HorizontalPodAutoscaler. On CPU it needs nothing else,
+# but CPU is a poor sign of backlog: a replica that waits on S3 looks idle. To
+# scale on the backlog instead, scrape /metrics with Prometheus and serve
+# fusion_whole_backlog_seconds_sum through prometheus-adapter as an external
+# metric, then use the second metric below instead of the first.
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: fusion
+  namespace: fusion
+spec:
+  scaleTargetRef: {apiVersion: apps/v1, kind: Deployment, name: fusion}
+  minReplicas: 1
+  maxReplicas: 9
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: {type: Utilization, averageUtilization: 70}
+    # - type: External
+    #   external:
+    #     metric: {name: fusion_whole_backlog_seconds_sum}
+    #     target: {type: AverageValue, averageValue: "1800"}
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 300
