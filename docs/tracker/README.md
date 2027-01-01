@@ -92,8 +92,8 @@ hypothesis.
 
 | Cost, one core, test 12 h, machine shared (load about 37) | GNN | MHT |
 |---|---|---|
-| CPU for each radar file | 124 µs | 226 µs |
-| Heap of the tracker, sampled after a collection | | 45 to 49 MB, flat over 12 h |
+| CPU for each radar file (two runs) | 122 to 124 µs | 220 to 226 µs |
+| Heap of the tracker, sampled after a collection every 20,000 files | 60 MB after 1 h, 131 MB after 12 h, growing (it keeps 6 h of each track) | 45 to 49 MB, flat |
 | Global hypotheses of a cluster at a look | | 1.6 on average; 73 % have one |
 
 ![GNN against MHT](plots/mht-compare.png)
