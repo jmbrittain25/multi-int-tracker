@@ -244,3 +244,63 @@ func TestOldIsDropped(t *testing.T) {
 		t.Errorf("kept: %d pieces, %d looks, %d stamps, %d held, %d of the thread", len(c.radar.pieces), len(c.radar.looked), len(c.stamps), len(c.best), len(th.stamps))
 	}
 }
+
+// changed has a ship report under one address for an hour and then under
+// another, with radar on it for as long as radar lasts, and the new address go
+// on reporting until the end.
+func changed(radar, end float64) *Checker {
+	c := NewChecker(nil)
+	v := vessel{33.0, 33.5, 6, 90}
+	watched(c, "v", v, radar, "bulk_carrier")
+	for s := 0.0; s < hour; s += 360 {
+		c.Report(says("100", v, s, nil))
+	}
+	for s := hour + 120; s <= 2*hour; s += 360 {
+		c.Report(says("999", v, s, nil))
+	}
+	c.Run(secondsAt(2*hour + judgeAfter + 1))
+	for s := 2*hour + 240; s <= end; s += 360 {
+		c.Report(says("999", v, s, nil))
+		c.Run(secondsAt(s + judgeAfter + 1))
+	}
+	return c
+}
+
+// The reports that follow a change of address do not earn back the trust in
+// the identity of either address.
+func TestChangedAddressLeavesALastingMark(t *testing.T) {
+	c := changed(2*hour, 8*hour)
+	if _, ok := found(c, feed.IDChange)["AIS:999"]; !ok {
+		t.Fatalf("change of address not found: %v", c.Findings())
+	}
+	for _, a := range []string{"AIS:100", "AIS:999"} {
+		if p := c.unsound(feed.SelfReports, a, onIdentity); p < 0.85 {
+			t.Errorf("%s: identity is doubted only %.2f after 6 hours of steady reports", a, p)
+		}
+	}
+	// One thing under two addresses counts once in the feed.
+	p, n := c.share(feed.SelfReports, onIdentity)
+	if n != 1 || p < (priorUnsound*priorWeight+0.85)/(priorWeight+1) {
+		t.Errorf("share of unsound identities %.3f of %.0f", p, n)
+	}
+	b, err := json.Marshal(c.State())
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := new(TrustState)
+	if err := json.Unmarshal(b, before); err != nil {
+		t.Fatal(err)
+	}
+	if p := NewChecker(before).unsound(feed.SelfReports, "AIS:999", onIdentity); p < 0.85 {
+		t.Errorf("the mark is lost from one run to the next: %.2f", p)
+	}
+}
+
+// Radar that holds the thing from report to report wears the mark down, slowly.
+func TestRadarWearsTheMarkDown(t *testing.T) {
+	alone := changed(2*hour, 8*hour).unsound(feed.SelfReports, "AIS:999", onIdentity)
+	held := changed(8*hour, 8*hour).unsound(feed.SelfReports, "AIS:999", onIdentity)
+	if held >= alone-0.05 || held < 0.6 {
+		t.Errorf("identity doubted %.3f with radar on it, %.3f without", held, alone)
+	}
+}

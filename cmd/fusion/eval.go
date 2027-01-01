@@ -318,7 +318,7 @@ func show(r *lab.Report) {
 			if strings.HasPrefix(k, feed.Classification+"/") {
 				truly = fmt.Sprintf("%.2f", x.Truly)
 			}
-			fmt.Printf("  classifier %-28s says %.2f, estimated right %.2f, truly %s (%d judged)\n", k, x.Said, x.Estimated, truly, x.N)
+			fmt.Printf("  classifier %-28s says %.2f, estimated right %.2f, truly %s (%d judged, by %v; %d blamed, %d credited wrongly)\n", k, x.Said, x.Estimated, truly, x.N, x.Judged, x.Blamed, x.Credited)
 		}
 		for _, x := range c.Offsets {
 			if x.Applied || x.N > 0 && math.Hypot(x.TrueEast, x.TrueNorth) > 100 {
