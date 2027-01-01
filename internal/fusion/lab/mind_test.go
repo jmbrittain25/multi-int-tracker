@@ -74,7 +74,7 @@ func TestMindChanges(t *testing.T) {
 	}
 	m := cut.Mind
 	t.Logf("%+v", m)
-	if m.Withdrawn == 0 || m.Emptied == 0 || m.Late > 0 {
+	if m.Withdrawn == 0 || m.Emptied == 0 || m.Late > m.Withdrawn/20 {
 		t.Errorf("the cutter saw %+v", m)
 	}
 

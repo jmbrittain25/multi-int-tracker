@@ -44,7 +44,7 @@ type claimed struct {
 type Minds struct {
 	Taken     int // detections that another track named before
 	Withdrawn int // detections that their track gave up
-	Late      int // the same, for detections no longer held
+	Late      int // the same, for detections not held: older than Cut.Hold, or false alarms left out
 	Emptied   int // pieces that lost all their detections
 }
 

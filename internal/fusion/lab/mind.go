@@ -102,6 +102,7 @@ func (m Mind) Unsure(pts []feedtracker.Point) ([]feedtracker.Point, MindCount) {
 		last   *feedtracker.Point
 		recent []said // under vis
 		quiet  int64  // until then nothing is written of it
+		seen   int64  // issue of its last point, written or not
 		gone   bool
 	}
 	tracks := map[string]*track{}
@@ -189,13 +190,12 @@ func (m Mind) Unsure(pts []feedtracker.Point) ([]feedtracker.Point, MindCount) {
 			tracks[p.ID] = t
 			order = append(order, p.ID)
 		}
-		if t.last != nil {
-			c.TrackHours += float64(p.Issued-t.last.Issued) / 3600e3
+		dt := 0.0 // hours since the track's last point
+		if t.seen != 0 {
+			dt = float64(p.Issued-t.seen) / 3600e3
+			c.TrackHours += dt
 		}
-		dt := 0.0
-		if t.last != nil {
-			dt = float64(p.Issued-t.last.Issued) / 3600e3
-		}
+		t.seen = p.Issued
 		if p.Issued < t.quiet {
 			if p.Status == "dropped" {
 				t.gone = true
