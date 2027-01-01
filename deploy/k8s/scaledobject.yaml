@@ -1,0 +1,35 @@
+# Scaling on the backlog, with KEDA (https://keda.sh, release YAML from GitHub).
+# Every replica answers /backlog with the sum, over all cells, of how far each
+# is behind the newest input, in simulated seconds (behind_s_sum), from the
+# heartbeats of all replicas; any pod behind the Service will do. KEDA asks for
+# ceil(behind_s_sum / targetValue) replicas, between min and max. More
+# replicas than cells do nothing, so max is the number of cells.
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: fusion
+  namespace: fusion
+spec:
+  scaleTargetRef:
+    name: fusion
+  minReplicaCount: 1
+  maxReplicaCount: 9
+  pollingInterval: 15
+  cooldownPeriod: 300
+  advanced:
+    horizontalPodAutoscalerConfig:
+      behavior:
+        scaleUp:
+          stabilizationWindowSeconds: 30
+          policies: [{type: Pods, value: 2, periodSeconds: 60}]
+        scaleDown:
+          # A cell that moves costs a checkpoint and a restore: do not flap.
+          stabilizationWindowSeconds: 300
+          policies: [{type: Pods, value: 1, periodSeconds: 120}]
+  triggers:
+    - type: metrics-api
+      metricType: AverageValue
+      metadata:
+        url: "http://fusion.fusion.svc:9090/backlog"
+        valueLocation: "behind_s_sum"
+        targetValue: "1800"

@@ -4,17 +4,29 @@ import (
 	"context"
 	"flag"
 	"fmt"
+	"log/slog"
 	"os"
+	"strconv"
 	"strings"
+	"time"
 
+	"github.com/jmbrittain25/multi-int-tracker/internal/feed"
 	"github.com/jmbrittain25/multi-int-tracker/internal/feedtracker"
 	"github.com/jmbrittain25/multi-int-tracker/internal/fusion"
 	"github.com/jmbrittain25/multi-int-tracker/internal/fusion/live"
+	"github.com/jmbrittain25/multi-int-tracker/internal/fusion/shard"
 	"github.com/jmbrittain25/multi-int-tracker/internal/objstore"
 )
 
 func env(k, d string) string {
 	if v := os.Getenv(k); v != "" {
+		return v
+	}
+	return d
+}
+
+func envInt(k string, d int) int {
+	if v, err := strconv.Atoi(os.Getenv(k)); err == nil {
 		return v
 	}
 	return d
@@ -34,11 +46,20 @@ func liveRun(ctx context.Context, fs *flag.FlagSet, args []string) error {
 	trust := fs.Bool("trust-feeds", env("FUSION_TRUST", "on") != "off", "hold the feeds against radar and let the trust so learned weigh")
 	state := fs.String("trust-state", env("FUSION_TRUST_STATE", "fusion/trust-state.json"), "key where the learned trust is kept for the next run; empty keeps none")
 	fresh := fs.Bool("trust-fresh", env("FUSION_TRUST_FRESH", "") == "true", "start without the trust that earlier runs learned")
+	every := fs.Int("checkpoint-every", envInt("FUSION_CHECKPOINT_EVERY", 12), "rounds between two checkpoints, from which a restart goes on; 0 writes none")
+	keep := fs.Int("checkpoint-keep", envInt("FUSION_CHECKPOINT_KEEP", 3), "checkpoints to keep")
+	cells := fs.String("cells", env("FUSION_CELLS", ""), "share the work among replicas by cells of the area, such as 3x3; empty: one process does all")
+	area := fs.String("area", env("FUSION_AREA", "21,29,38,42"), "area of the cells: west,south,east,north")
+	band := fs.Float64("band", envFloat("FUSION_BAND", 0.5), "degrees around its cell that the engine of a cell reads too")
+	host, _ := os.Hostname()
+	replica := fs.String("replica", env("FUSION_REPLICA", host), "name of this replica among the others")
+	metrics := fs.String("metrics", env("FUSION_METRICS_ADDR", ":9090"), "address for /metrics, /backlog, /healthz and /readyz; empty: none")
 	fs.Parse(args)
 	o := live.Options{In: strings.Trim(*in, "/"), Tracks: strings.Trim(*tracks, "/"), Out: strings.Trim(*out, "/"),
 		Feeds: feedtracker.Feeds, Config: fusion.DefaultConfig(), Model: fusion.Trained(), Libs: fusion.Physics()}
 	o.Config.Draws = 6
 	o.Config.Trust, o.TrustState, o.TrustFresh = *trust, strings.Trim(*state, "/"), *fresh
+	o.CheckpointEvery, o.CheckpointKeep = *every, *keep
 	var err error
 	if *forget != "" {
 		memory, err := fusion.ParseDuration(*forget)
@@ -66,5 +87,42 @@ func liveRun(ctx context.Context, fs *flag.FlagSet, args []string) error {
 	if err := s.EnsureBucket(ctx); err != nil {
 		return err
 	}
-	return live.Run(ctx, s, o)
+	serve := func(report func() live.Report) {
+		if *metrics == "" {
+			return
+		}
+		go func() {
+			if err := live.Serve(ctx, *metrics, report); err != nil {
+				slog.Warn("metrics", "err", err)
+			}
+		}()
+	}
+	if *cells == "" {
+		status := new(live.Status)
+		o.Status = status
+		go live.Watch(ctx, s, 15*time.Second, map[string][]string{o.In: {feed.MTI}, o.Tracks: {feed.Tracks}}, status.Seen)
+		serve(func() live.Report {
+			c := status.Get()
+			return live.Report{Replica: *replica, Cells: []live.CellStatus{c}, BehindSum: c.Behind, BehindMax: c.Behind,
+				Waiting: c.Waiting, Replicas: 1, Ready: c.Ready, Alive: true}
+		})
+		return live.Run(ctx, s, o)
+	}
+	g, err := shard.ParseGrid(*cells, *area, *band)
+	if err != nil {
+		return err
+	}
+	rep, err := shard.New(s, shard.Options{Live: o, Grid: g, Replica: *replica})
+	if err != nil {
+		return err
+	}
+	serve(rep.Report)
+	return rep.Run(ctx)
+}
+
+func envFloat(k string, d float64) float64 {
+	if v, err := strconv.ParseFloat(os.Getenv(k), 64); err == nil {
+		return v
+	}
+	return d
 }

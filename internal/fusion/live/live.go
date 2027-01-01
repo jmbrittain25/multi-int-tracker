@@ -71,6 +71,19 @@ type Options struct {
 	// empty keeps none. SettingsFresh starts without what is kept there.
 	SettingsState string
 	SettingsFresh bool
+	// CheckpointEvery is how many rounds pass between two checkpoints; zero
+	// writes none, and a restart reads every file again. CheckpointKeep is how
+	// many are kept.
+	CheckpointEvery int
+	CheckpointKeep  int
+	// Cell, if set, makes this the engine of one cell of the area, among
+	// others that write to the same output prefix (package shard).
+	Cell Region
+	// Held, if set, says whether this run may still write: false once the lease
+	// of its cell is lost. Checked before every checkpoint and progress.
+	Held func() bool
+	// Status, if set, hears how far the run is.
+	Status *Status
 }
 
 // Progress is fusion.json. Like the tracker, the fusion starts from the first
@@ -173,9 +186,27 @@ type runner struct {
 	err     error     // of a round
 	ctx     context.Context
 	memory  *errgroup.Group
+	// Of checkpoints: what was taken lately, rounds, and where a restart from
+	// one goes on.
+	taken        []taken
+	rounds       int
+	checkpointed int
+	from         time.Time
+	skip         map[string]bool
+	cpStats      CheckpointStats
+	cells        *cellIDs // with Cell
 }
 
-func (r *runner) key() string { return r.Out + "/fusion.json" }
+// home is where the progress, checkpoints and trust of this run are kept: of
+// a cell, its own folder.
+func (r *runner) home() string {
+	if r.Cell != nil {
+		return r.Out + "/" + Shards + "/" + r.Cell.Name()
+	}
+	return r.Out
+}
+
+func (r *runner) key() string { return r.home() + "/fusion.json" }
 
 func (r *runner) run(ctx context.Context) error {
 	r.ctx = ctx
@@ -222,10 +253,30 @@ func (r *runner) run(ctx context.Context) error {
 	r.memory = new(errgroup.Group)
 	r.memory.SetLimit(16)
 	cfg.Count = true
-	cfg.Told = r.tell
-	r.engine = fusion.NewEngine(cfg, r.Model, r.Libs)
-	in := &source{w: feed.NewWatcher(r.store, r.In, r.Feeds, time.Time{}), news: time.Now()}
-	tracks := &source{w: feed.NewWatcher(r.store, r.Tracks, []string{feed.Tracks}, time.Time{}), news: time.Now()}
+	cfg.Told = func() {
+		r.rounds++
+		r.tell()
+	}
+	restored := false
+	if resumed {
+		if restored, err = r.restore(ctx, cfg); err != nil {
+			return err
+		}
+	}
+	if !restored {
+		r.engine = fusion.NewEngine(cfg, r.Model, r.Libs)
+		if r.Cell != nil {
+			r.cells = newCellIDs(r.Cell.Name())
+		}
+	}
+	r.Status.update(func(c *CellStatus) {
+		c.Started = time.Now()
+		if r.Cell != nil {
+			c.Cell = r.Cell.Name()
+		}
+	})
+	in := &source{w: feed.NewWatcher(r.store, r.In, r.Feeds, r.from), news: time.Now()}
+	tracks := &source{w: feed.NewWatcher(r.store, r.Tracks, []string{feed.Tracks}, r.from), news: time.Now()}
 	finished, logged := true, time.Now()
 	for ctx.Err() == nil {
 		more := in.poll(ctx)
@@ -240,6 +291,7 @@ func (r *runner) run(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
+		r.status(in, tracks)
 		if n > 0 {
 			finished, r.now.Idle = false, false
 		}
@@ -270,8 +322,14 @@ func (r *runner) run(ctx context.Context) error {
 		case <-time.After(pollEvery):
 		}
 	}
-	c, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+	c, cancel := context.WithTimeout(context.WithoutCancel(ctx), 60*time.Second)
 	defer cancel()
+	if r.now.Files > 0 && r.err == nil && r.CheckpointEvery > 0 && len(r.taken) > 0 && r.rounds > r.checkpointed {
+		// So that the next owner, or the next start, goes on from here.
+		if err := r.checkpoint(c, r.taken[len(r.taken)-1].at); err != nil {
+			slog.Warn("writing a checkpoint at the end", "err", err)
+		}
+	}
 	if r.now.Files > 0 {
 		if err := r.save(c); err != nil {
 			slog.Warn("saving the progress", "err", err)
@@ -289,7 +347,7 @@ func (r *runner) log(msg string) {
 // that a restart comes to the same: what is kept for later runs has moved on by
 // then.
 func (r *runner) prior(ctx context.Context, resumed bool) ([]byte, error) {
-	key := r.Out + "/trust-before.json"
+	key := r.home() + "/trust-before.json"
 	if resumed {
 		b, err := r.store.Get(ctx, key)
 		if err != nil {
@@ -377,6 +435,9 @@ func readState(b []byte) (*fusion.TrustState, error) {
 
 // empty makes sure that there are no results of which nothing says whose they are.
 func (r *runner) empty(ctx context.Context) error {
+	if r.Cell != nil {
+		return nil // the others write there too
+	}
 	for _, f := range []string{feed.Tracks, Entities, Flags, Consistency} {
 		days, err := r.store.Folders(ctx, r.Out+"/"+f+"/")
 		if err != nil {
@@ -392,6 +453,9 @@ func (r *runner) empty(ctx context.Context) error {
 func (r *runner) save(ctx context.Context) error {
 	if err := errors.Join(r.pub.Flush(), r.memory.Wait()); err != nil {
 		return err
+	}
+	if r.Held != nil && !r.Held() {
+		return ErrLost
 	}
 	if err := r.keepTuned(ctx); err != nil {
 		return err
@@ -438,9 +502,10 @@ func (r *runner) take(ctx context.Context, in, tracks *source, until time.Time) 
 	for _, s := range []*source{in, tracks} {
 		var left []feed.File
 		for _, f := range s.waiting {
-			if f.Available.After(until) {
+			switch {
+			case f.Available.After(until):
 				left = append(left, f)
-			} else {
+			case r.taking(f):
 				files = append(files, f)
 			}
 		}
@@ -477,26 +542,35 @@ func (r *runner) take(ctx context.Context, in, tracks *source, until time.Time) 
 			return 0, err
 		}
 		for i, v := range values {
-			if v == nil {
-				continue
+			f := part[i]
+			if v != nil && r.Cell != nil && !reads(r.Cell, v) {
+				v = nil // another cell's
 			}
-			r.engine.Advance(float64(part[i].Available.UnixMilli()) / 1000)
-			switch v := v.(type) {
-			case *feed.TrackPoint:
-				r.now.Points++
-			case *feed.Detection:
-				if err := r.flag(v); err != nil {
-					return 0, err
+			if v != nil {
+				r.engine.Advance(float64(f.Available.UnixMilli()) / 1000)
+				switch v := v.(type) {
+				case *feed.TrackPoint:
+					r.now.Points++
+				case *feed.Detection:
+					if err := r.flag(v); err != nil {
+						return 0, err
+					}
+				}
+				r.engine.Add(v)
+				if r.err != nil {
+					return 0, r.err
 				}
 			}
-			r.engine.Add(v)
-			if r.err != nil {
-				return 0, r.err
+			r.now.Files++
+			if onFile != nil {
+				onFile(r.now.Files)
 			}
-		}
-		r.now.Files += len(part)
-		if t := part[len(part)-1].Available.Truncate(time.Minute); t.After(r.now.Until) {
-			r.now.Until = t
+			if t := f.Available.Truncate(time.Minute); t.After(r.now.Until) {
+				r.now.Until = t
+			}
+			if err := r.track(ctx, f); err != nil {
+				return 0, err
+			}
 		}
 		if time.Since(r.savedAt) > 5*time.Second {
 			if err := r.save(ctx); err != nil {
@@ -565,6 +639,9 @@ type FlagFile struct {
 }
 
 func (r *runner) flag(d *feed.Detection) error {
+	if r.Cell != nil && !r.Cell.Owns(d.Position.Lon, d.Position.Lat) {
+		return nil
+	}
 	if m := d.Available.UTC().Truncate(time.Minute); !m.Equal(r.minute) {
 		if err := r.flushFlags(); err != nil {
 			return err
@@ -585,7 +662,11 @@ func (r *runner) flushFlags() error {
 	}
 	f := FlagFile{r.minute, r.flags}
 	r.flags = nil
-	return r.put(Flags, "flags", r.minute.Add(time.Minute-time.Millisecond), f)
+	name := "flags"
+	if r.Cell != nil {
+		name += "-" + r.Cell.Name()
+	}
+	return r.put(Flags, name, r.minute.Add(time.Minute-time.Millisecond), f)
 }
 
 // tell writes what a round has changed.
@@ -600,6 +681,9 @@ func (r *runner) tell() {
 	}
 	at := time.UnixMilli(int64(g.Now * 1000)).UTC()
 	changed, gone := g.Changed()
+	if r.cells != nil {
+		changed, gone = r.cells.mine(r.Cell, changed, gone)
+	}
 	type news struct {
 		record *fusion.Record
 		point  feed.TrackPoint
@@ -627,6 +711,9 @@ func (r *runner) tell() {
 		}
 	}
 	for i, n := range out {
+		if r.cells != nil {
+			r.cells.public(n.record, &n.point)
+		}
 		r.now.Records++
 		id := fmt.Sprintf("%s-v%04d", n.record.Entity, n.record.Version)
 		fail(r.put(Entities, id, at, n.record))
@@ -637,6 +724,9 @@ func (r *runner) tell() {
 	}
 	for _, x := range gone {
 		rec := &fusion.Record{Entity: x.ID, Version: x.Version + 1, Issued: at, Status: "merged", Into: x.Into, Parts: []fusion.Part{}, Path: []fusion.PathItem{}, Classes: []feed.Guess{}}
+		if r.cells != nil {
+			r.cells.public(rec, nil)
+		}
 		r.now.Records++
 		id := fmt.Sprintf("%s-v%04d", rec.Entity, rec.Version)
 		fail(r.put(Entities, id, at, rec))
@@ -645,6 +735,9 @@ func (r *runner) tell() {
 	r.now.Entities = len(g.Entities)
 	if r.Config.Trust {
 		for _, f := range r.engine.Findings() {
+			if r.Cell != nil {
+				f.ID = r.Cell.Name() + "-" + f.ID
+			}
 			fail(r.put(Consistency, fmt.Sprintf("%s-v%02d", f.ID, f.Version), at, f))
 		}
 		r.trust(at, g.Now)
@@ -662,7 +755,7 @@ func (r *runner) trust(at time.Time, now float64) {
 		r.err = err
 		return
 	}
-	r.memory.Go(func() error { return r.store.Put(r.ctx, r.Out+"/trust.json", b) })
+	r.memory.Go(func() error { return r.store.Put(r.ctx, r.home()+"/trust.json", b) })
 }
 
 // remember stores the newest version where it is found by the entity's name.

@@ -43,6 +43,9 @@ go run ./cmd/tracker feeds -in runs/demo/in -out runs/demo/out
 go run ./cmd/tracker recording -prefix scenarios/demo
 ```
 
+On Kubernetes, with replicas that share the work and scale on their backlog:
+[deploy/k8s](deploy/k8s/README.md).
+
 [FEEDS.md](https://github.com/jmbrittain25/multi-int-sim/blob/main/docs/hifi/FEEDS.md) in multi-int-sim describes the files. No program here
 reads `truth/`, but for those that learn or measure: `fusion record`, `learn`, `eval` and `gate`.
 
@@ -62,6 +65,7 @@ GitHub compare them, and use the branch of multi-int-sim with the same name if t
 | Folder | Holds |
 |---|---|
 | `internal/feedtracker` | the tracker for feeds |
-| `internal/fusion` | the fusion; `live` is its service, `lab` measures it against the truth |
+| `internal/fusion` | the fusion; `live` is its service, `shard` shares it among replicas, `lab` measures it against the truth |
+| `deploy/k8s` | the fusion on Kubernetes, scaled by KEDA |
 | `internal/tracker` | the simple filter for plain measurements |
 | `internal/terrain` | where there is water |
