@@ -1,6 +1,7 @@
 package fusion
 
 import (
+	"encoding/json"
 	"math"
 	"math/rand/v2"
 	"slices"
@@ -169,5 +170,42 @@ func TestQuantileAndCrossing(t *testing.T) {
 	}
 	if x := crossing(y, r, 0.5); x < 0.35 || x > 0.45 {
 		t.Error("crossing", x)
+	}
+}
+
+// What was learned is kept as JSON and gives the same settings in the next run.
+func TestTunerStateCarries(t *testing.T) {
+	s := DefaultSettings()
+	tu := NewTuner(s, nil)
+	y := tu.tally("domain:air")
+	y.Gaps[5], y.Gaps[12] = 80, 5
+	g := tu.tally("global")
+	g.Gaps[3], g.Gaps[5], g.Gaps[12] = 300, 80, 5
+	for k := range joinBins {
+		g.Stated[k], g.Right[k], g.Sum[k] = 50, 5*float64(k)+2, 50*(float64(k)+0.5)/joinBins
+	}
+	tu.State.Span = leastSpan
+	tu.derive()
+	b, err := json.Marshal(tu.State)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var st SettingsState
+	if err := json.Unmarshal(b, &st); err != nil {
+		t.Fatal(err)
+	}
+	s2 := DefaultSettings()
+	tu2 := NewTuner(s2, &st)
+	if !mapsEqual(tu.State.Learned, tu2.State.Learned) || len(tu2.State.Learned) == 0 {
+		t.Fatalf("learned %v, carried %v", tu.State.Learned, tu2.State.Learned)
+	}
+	if a, b := s.For(wire.Air, nil), s2.For(wire.Air, nil); a != b || !b.Learned {
+		t.Errorf("air: %+v and %+v", a, b)
+	}
+	// A setting made by hand in the next run holds against what was learned.
+	s3, _ := ParseSettings([]byte(`{"domains": {"air": {"horizon": "5h"}}}`))
+	NewTuner(s3, &st)
+	if e := s3.For(wire.Air, nil); e.Horizon != 5*3600 {
+		t.Errorf("by hand: %+v", e)
 	}
 }
