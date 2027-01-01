@@ -194,9 +194,11 @@ the published numbers to the last digit. How the checks work now is
 | Scenario | Classifier trust, before → after | Optical classifier judged, before → after | of them wrongly blamed | wrongly credited | Estimated right, before → after | Truly right, all of its answers |
 |---|---|---|---|---|---|---|
 | clean | 0.866 → 0.958 | 32 → 9 | 3 → 0 | 0 → 0 | 0.88 → 0.98 | 0.91 |
-| ft20, false types | *0.774* → 0.871 | 25 → 6 | BASEFT → 1 | 0 → 0 | 0.77 → 0.85 | 0.91 |
+| ft20, false types | *0.774* → 0.871 | 25 → 6 | 6 → 1 | 0 → 0 | 0.77 → 0.85 | 0.91 |
 | ic20, changed addresses | 0.866 → 0.958 | 32 → 9 | 3 → 0 | 0 → 0 | 0.88 → 0.98 | 0.91 |
 | offsets | *0.743* → 0.960 | 23 → 8 | BASEOFF → 0 | 0 → 0 | 0.71 → 0.98 | 0.91 |
+
+![How the optical classifier was judged, before and after](plots/classifier.png)
 
 The radar-imaging classifier was judged 7 times before and 3 or 4 times after; before, 3 of the
 7 on clean data were wrongly blamed, after none was.
@@ -210,7 +212,7 @@ The radar-imaging classifier was judged 7 times before and 3 or 4 times after; b
 
 ![Trust in the addresses of self reports during ic20, before and after](plots/identity.png)
 
-- **No judgment was wrong against the truth after the fix, but one,** in 40 judgments over the
+- **No judgment was wrong against the truth after the fix, but one,** in 47 judgments over the
   four runs (ft20: one optical answer judged wrong that was right). Before, 6 of 39 were wrong on
   clean data alone.
 - **Far fewer answers are judged:** 13 instead of 39 on clean data. Most things in the images are
@@ -408,6 +410,18 @@ scripts/studies/plots.py --robustness docs/studies/results/robustness \
 On a 4-core machine the robustness study took 80 minutes and the revisit study 35. Both go on
 where they stopped. `STUDY_S3_DATA` names the bucket's folder, if it is on the same machine, so
 that runs are deleted once recorded.
+
+The section on the two fixed faults compares two folders of results, of the first version of the
+checks and of this one, on the scenarios clean, ft20, ic20 and offsets:
+
+```sh
+scripts/studies/robustness.py --sim /tmp/sim --fusion /tmp/fusion --work /tmp/fixed --jobs 1 \
+    --only clean,ft20,ic20,offsets
+scripts/studies/fixes.py --before <results of the first version> --after /tmp/fixed/results \
+    --out docs/studies/plots
+```
+
+The other tables and figures of this report are of the first version.
 
 ## Tables
 
