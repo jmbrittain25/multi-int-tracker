@@ -83,16 +83,35 @@ image by 2. Each ID goes to one entity at most. What follows is written as new v
 | A part of an entity is now an entity of its own | the new ID's first version has `split_from`; the old ID's version lists it in `split_off` |
 | Two entities are one | the one that held less gets a version `merged` with `into`; the other lists it in `merged_from`. A self-reporting entity keeps its ID against one with more radar |
 | A merge is undone | the ID that was merged comes back with a new `open` version (`split_from` names where it was), never a new ID |
-| Unseen for longer than the time to forget (`-forget`, 12 h) | a version `dormant`. It is no longer joined by place and motion; one that reports itself comes back by its address, as `open` |
+| Unseen for longer than its horizon (`Registry.Horizon` if set, for settings by entity; else `-forget`, 12 h), or nothing left of it | a version `dormant`, with the whole entity. It is no longer joined by place and motion; one that reports itself comes back by its address, as `open` with the same ID |
 
 The members of an ID that was merged into another stay its own, so it can come back with
 them. An ID that a tracker's track takes over entirely (the tracker withdrew all detections of
 a piece and named them in another) is merged into the entity that has them now.
 
-**Hold.** `-id-hold 2` publishes a merge, a split or an undone merge only once it was seen in two
-rounds in a row, and `-id-hold-new 2` gives a new entity an ID only then; until then its
-detections are under no ID. Each costs a round (5 minutes) where it applies.
-[REPORT_IDS] says what they bring.
+**Hold.** `-id-hold 2` (the default, `Registry.Hold`) publishes a merge, a split or an undone merge
+only once it was seen in two rounds in a row; `-id-hold-new 2` (`HoldNew`, default 1) gives a new
+entity an ID only then, and until then its detections are under no ID. Each costs a round (5
+minutes) where it applies. On `base` (first 4 h) hold 2 halves the merges and splits undone within
+the hour (83 to 34 an hour) and lowers public ID changes from 0.75 to 0.71 per entity-hour;
+hold-new 2 lowers them to 0.64.
+
+**How public IDs hold up** (`fusion eval -ids FILE`): after each round, each true entity's ID is
+the one that holds most of its detections of the last 10 minutes. On `test`, first 12 h, GNN
+tracker, hold 2:
+
+| IDs | changes per entity-hour | IDs per entity | purity | identity F1 over time | as issued |
+|---|---|---|---|---|---|
+| public (the registry) | 1.54 | 4.54 | 0.869 | 0.691 | 0.640 |
+| the sampler's own (`F…`) | 2.79 | 9.55 | 0.904 | 0.598 | 0.557 |
+| the tracker's tracks | 1.54 | 5.94 | 0.898 | 0.541 | 0.508 |
+
+Public IDs change half as often as the sampler's own and as often as the tracker's, but hold
+more of each entity (F1 0.691 against 0.541). They are less pure than the tracker's tracks,
+because a wrong join by the fusion names two objects alike. With the stand-in for a tracker that
+changes its mind (`-mind swap=1,doubt=1,fragment=1,restart=1`, 8,800 changes in 12 h) the
+tracker's IDs change 2.70 times per entity-hour and their F1 falls to 0.223; the public IDs
+change 1.99 times and keep F1 0.631.
 
 **A tracker that changes its mind** writes `withdrawn` in a point: detections that the track
 named before and gives up. The fusion takes the newest point that names a detection as the one
