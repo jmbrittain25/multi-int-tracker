@@ -196,7 +196,7 @@ the published numbers to the last digit. How the checks work now is
 | clean | 0.866 → 0.958 | 32 → 9 | 3 → 0 | 0 → 0 | 0.88 → 0.98 | 0.91 |
 | ft20, false types | *0.774* → 0.871 | 25 → 6 | 6 → 1 | 0 → 0 | 0.77 → 0.85 | 0.91 |
 | ic20, changed addresses | 0.866 → 0.958 | 32 → 9 | 3 → 0 | 0 → 0 | 0.88 → 0.98 | 0.91 |
-| offsets | *0.743* → 0.960 | 23 → 8 | BASEOFF → 0 | 0 → 0 | 0.71 → 0.98 | 0.91 |
+| offsets | *0.743* → 0.960 | 23 → 8 | 6 → 0 | 0 → 0 | 0.71 → 0.98 | 0.91 |
 
 ![How the optical classifier was judged, before and after](plots/classifier.png)
 
@@ -214,7 +214,7 @@ The radar-imaging classifier was judged 7 times before and 3 or 4 times after; b
 
 - **No judgment was wrong against the truth after the fix, but one,** in 47 judgments over the
   four runs (ft20: one optical answer judged wrong that was right). Before, 6 of 39 were wrong on
-  clean data alone.
+  clean data, 9 of 32 with false types and 6 of 23 with offsets.
 - **Far fewer answers are judged:** 13 instead of 39 on clean data. Most things in the images are
   parked, so radar's moving-target pieces rarely have them; a thing is paired only when nothing
   else is near enough to be it; and an image is held against senders only where their word on
