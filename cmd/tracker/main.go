@@ -228,7 +228,7 @@ func replay(ctx context.Context, fs *flag.FlagSet) error {
 			runtime.GC()
 			runtime.ReadMemStats(&ms)
 			heap = max(heap, ms.HeapAlloc)
-			slog.Info("replaying", "files", files, "points", points, "simulated", time.UnixMilli(int64(tr.Clock()*1000)).UTC().Format(time.RFC3339))
+			slog.Info("replaying", "files", files, "points", points, "simulated", time.UnixMilli(int64(tr.Clock()*1000)).UTC().Format(time.RFC3339), "heap_mb", (ms.HeapAlloc-min(ms.HeapAlloc, loaded))/1e6)
 		}
 	}
 	if err := write(tr.Finish()); err != nil {
@@ -236,6 +236,7 @@ func replay(ctx context.Context, fs *flag.FlagSet) error {
 	}
 	syscall.Getrusage(syscall.RUSAGE_SELF, &used)
 	cpu := time.Duration(used.Utime.Nano()+used.Stime.Nano()) - cpu0
+	runtime.GC()
 	runtime.ReadMemStats(&ms)
 	heap = max(heap, ms.HeapAlloc)
 	fmt.Printf("%s: %d files, %d points, %.1f s wall, %.1f s CPU, %.1f µs CPU a file, tracker's heap at most %.0f MB (sampled after collection every 20,000 files, less the recording)\n",

@@ -376,6 +376,9 @@ func (tr *Tracker) expand(c *cluster, s *scan, rows []int, works []*work) {
 		kids = append(kids, h)
 	}
 	c.hyps = kids
+	for _, w := range works { // the children are known to the hypotheses now
+		w.n.kids = nil
+	}
 	if n > 0 {
 		p := &part{seq: s.seq, t: s.t}
 		for _, row := range rows {
