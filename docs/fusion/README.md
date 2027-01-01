@@ -29,8 +29,9 @@ reports itself is always known again by its address.
 of that only `track`, `issued`, `status` and `sources`: the IDs of the detections behind
 the point. It takes positions from the detections themselves.
 
-The fusion starts from the first file after a restart, comes to the same results, and does
-not write again what is stored. **It never removes earlier results.** If the output folder holds
+After a restart the fusion goes on from its newest checkpoint (see
+[Restarts and scaling](#restarts-and-scaling)), or from the first file if it has none, comes to the
+same results, and does not write again what is stored. **It never removes earlier results.** If the output folder holds
 those of other input, other learned numbers or another version of the program, it stops and
 says so: give it another `-out`. It never waits more than 20 s of real time for the tracker.
 
@@ -103,6 +104,53 @@ It contains no kinematics, so a tracker can simply add it to its own score. In t
 repository `feedtracker.Tracker.Scorer` takes it. It must be called in the same process:
 there is no service for it yet.
 
+## Restarts and scaling
+
+**Restarts.** Every `FUSION_CHECKPOINT_EVERY` rounds (12, one simulated hour;
+`-checkpoint-every`, 0 for none) the fusion writes a checkpoint to
+`<out>/checkpoints/`: the whole state of the engine (graph, pieces, hits,
+streams, entities, cutter, checks of trust, the random source, what was told),
+where it was in the inputs, and what it had not written yet. It keeps the newest
+`FUSION_CHECKPOINT_KEEP` (3); older ones are scratch and are removed. On a
+start it reads the newest one that belongs to these results and goes on from
+there, instead of reading every file again; it lists the inputs from three
+minutes before the checkpoint and passes over the files it had taken. What it
+writes after a restart is what a run that never stopped writes, file for file.
+A checkpoint of another program version (other fields in the state), other
+input or other settings is passed over, and the run starts from the first file
+as before. It also writes one when it is stopped (SIGTERM).
+
+The checkpoint is written by `internal/fusion/snap`, which saves every field of
+every object that the engine leads to, unexported ones too, so a field that is
+added later is saved without a change. Functions cannot be saved: a new one in
+the state makes `Snapshot` fail with its name until `snapshot.go` says how to
+set it again. `go test ./internal/fusion/lab -run TestRestartGivesSameOutput`
+stops a replay four times, each time into a new engine, and demands the same
+files and the same final state as a replay that never stopped; when it fails it
+names the first field that differs. Run it after every change to the state of
+the engine (`SNAPSHOT_RUN=<recording> SNAPSHOT_HOURS=3` for a longer one).
+`fusion checkpoints -i <recording> -hours 12` measures size and time.
+
+**Replicas.** With `FUSION_CELLS=3x3` (`-cells`) the fusion is one replica among
+others: the area (`FUSION_AREA`, west, south, east, north) is cut into cells;
+each replica owns some through leases in S3 that are written only on a
+condition (no database), and the engine of a cell reads the cell and a band of
+`FUSION_BAND` degrees (0.5) around it and writes the entities whose newest node
+lies in it. Cells move between replicas through their checkpoints. The state of
+each cell is under `<out>/shards/<cell>/` (progress, checkpoints, trust), its
+flags are `flags-<cell>`, and its entities and findings have IDs that begin
+with the cell's name. [../../deploy/k8s/README.md](../../deploy/k8s/README.md)
+says how replicas share the work and how they scale on Kubernetes.
+
+Until the registry of entity IDs can take over the IDs of records that a
+neighbouring cell published, an entity that crosses from one cell into another
+gets a new ID there; its earlier versions stay under the old one.
+
+**Backlog and health.** Every `fusion run` answers on `FUSION_METRICS_ADDR`
+(`:9090`): `/backlog` (JSON), `/metrics` (Prometheus), `/healthz` and `/readyz`.
+The backlog of a cell is how far, in simulated seconds, the newest file it took
+lies behind the newest input, and how many files it found and has not taken.
+
 ## Learn, measure
 
 ```sh
@@ -137,4 +185,6 @@ A run for `record` comes from multi-int-sim: `sim hifi -run runs/day -seed 103 -
 | `gate.go`, `hook.go` | flags before the tracker, scores for it |
 | `learn.go`, `model.go` | the learned numbers |
 | `engine.go`, `live/` | rounds; the service on S3 |
+| `snapshot.go`, `snap/` | checkpoints of the whole engine |
+| `shard/`, `region/` | replicas that share the work by cells, with leases in S3 |
 | `lab/` | recordings and measurements against the truth |
