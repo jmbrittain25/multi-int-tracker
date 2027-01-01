@@ -132,8 +132,9 @@ var Taught = sync.OnceValue(func() Libraries { return mustRead(taughtFile) })
 var Generic = sync.OnceValue(func() Libraries { return GenericLibraries(Bandwidths) })
 
 // DefaultLibraries is the library that the programs use unless they are given
-// another: Simulator.
-func DefaultLibraries() Libraries { return Simulator() }
+// another: Taught. On the test run it keeps identities as well as Simulator
+// does, and its classes are as right as a first real library's could be.
+func DefaultLibraries() Libraries { return Taught() }
 
 // Physics is DefaultLibraries, by its old name.
 func Physics() Libraries { return DefaultLibraries() }
