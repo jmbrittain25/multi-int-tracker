@@ -39,7 +39,7 @@ def bars(ax, labels, series, colors, fmt="{:.2f}"):
 
 
 # 1. How optimistic the simulator's library is.
-libs = [("simulator", "Simulator's\nown model"), ("taught", "Physics, taught\nby self reports"), ("generic", "Physics\nonly")]
+libs = [("sim", "Simulator's\nown model"), ("taught", "Physics, taught\nby self reports"), ("generic", "Physics\nonly")]
 runs = [(lab, load(f"{k}-none")) for k, lab in libs]
 runs = [(lab, r) for lab, r in runs if r]
 if runs:
@@ -78,7 +78,7 @@ if any(right):
 t = os.path.join(src, "trade.json")
 if os.path.exists(t):
     tr = json.load(open(t))
-    fig, axes = plt.subplots(1, 2, figsize=(10, 4.2))
+    fig, axes = plt.subplots(1, 2, figsize=(11, 4.4), gridspec_kw={"width_ratios": [1, 1.5]})
     pc = {p["Way"]: p for p in tr["Pairs"]}
     names = [("state", "(b) state"), ("hints", "(c) hints,\n(d) service"), ("attributes", "(e) RCS,\nlength")]
     vals = [pc[k]["Compare"] + pc[k]["Take"] for k, _ in names if k in pc]
@@ -86,7 +86,7 @@ if os.path.exists(t):
     axes[0].set_title("CPU for one pair of track and detection")
     axes[0].set_ylabel("µs")
     lat = [l for l in tr["Latency"]]
-    labels = [f"{l['Rate']:.0f}/s\n{'scoring' if l['Scoring'] else 'network only'}" for l in lat]
+    labels = [f"{l['Rate']:.0f}/s\n{'scored' if l['Scoring'] else 'net'}" for l in lat]
     bars(axes[1], labels, [("p50", [l["P50"] for l in lat]), ("p99", [l["P99"] for l in lat])], [BLUE, ORANGE], "{:.1f}")
     axes[1].set_ylabel("ms")
     axes[1].set_yscale("log")
