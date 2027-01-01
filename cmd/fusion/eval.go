@@ -162,7 +162,7 @@ func eval(ctx context.Context, fs *flag.FlagSet, args []string) error {
 		if !slices.Contains(lab.HotWays, *hot) {
 			return fmt.Errorf("no way %q to put features on the hot path; there are %s", *hot, strings.Join(lab.HotWays, ", "))
 		}
-		pts, cost = r.Run(ctx, e, lab.Hot{Way: *hot, Learned: l, Libs: libs, Tracking: lab.Tracking{Eager: *eager, Close: cfg.Cut.Close}}, each)
+		pts, cost = r.Run(ctx, e, lab.Hot{Way: *hot, Learned: l, Libs: libs, Tracking: lab.Tracking{Kind: *kind, MHT: multi, Eager: *eager, Close: cfg.Cut.Close}}, each)
 	case *hook:
 		pts = r.Together(ctx, e)
 	default:

@@ -173,3 +173,14 @@ func (f *TrackFeatures) Receive(b []byte) (feedtracker.FeatureState, error) {
 	}
 	return s, nil
 }
+
+// Clone copies the state, for the branches of a tracker that keeps several
+// hypotheses.
+func (s *trackState) Clone() feedtracker.FeatureState {
+	o := &trackState{f: s.f, looks: append(Evidence(nil), s.looks...), ground: append(Evidence(nil), s.ground...), places: s.places, sides: make(map[int]int, len(s.sides))}
+	for k, v := range s.sides {
+		o.sides[k] = v
+	}
+	o.last = s.last
+	return o
+}

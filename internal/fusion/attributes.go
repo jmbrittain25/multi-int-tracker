@@ -226,3 +226,10 @@ func (a *Attributes) Receive(b []byte) (feedtracker.FeatureState, error) {
 	f := func(i int) float64 { return float64(math.Float32frombits(binary.LittleEndian.Uint32(b[4*i:]))) }
 	return &attrState{a: a, r: f(0), pr: f(1), l: f(2), pl: f(3), n: int(binary.LittleEndian.Uint16(b[16:])), lengths: int(binary.LittleEndian.Uint16(b[18:])), kind: wire.Kind(b[20])}, nil
 }
+
+// Clone copies the state, for the branches of a tracker that keeps several
+// hypotheses.
+func (s *attrState) Clone() feedtracker.FeatureState {
+	o := *s
+	return &o
+}

@@ -11,6 +11,7 @@ import (
 	"github.com/jmbrittain25/multi-int-tracker/internal/feed"
 	"github.com/jmbrittain25/multi-int-tracker/internal/feedtracker"
 	"github.com/jmbrittain25/multi-int-tracker/internal/fusion"
+	"github.com/jmbrittain25/multi-int-tracker/internal/mht"
 )
 
 // The trade study puts features on the hot path in several ways, and measures
@@ -124,6 +125,13 @@ func (s *countedState) Join(o feedtracker.FeatureState) {
 
 func (s *countedState) Say() ([]feed.Guess, float64, float64) { return s.s.Say() }
 
+// Clone copies the state, for the branches of an MHT.
+func (s *countedState) Clone() feedtracker.FeatureState {
+	return &countedState{s.s.(interface {
+		Clone() feedtracker.FeatureState
+	}).Clone(), s.c}
+}
+
 // Run runs the tracker in one of the ways, with the fusion e behind it. For the
 // hints and the service, both run side by side; otherwise the tracker runs
 // first, as it would without the fusion. each is as for Fuse.
@@ -185,10 +193,6 @@ func spread3(v []int) [3]int {
 // together runs tracker and fusion side by side, for the ways where the
 // tracker hears from the fusion.
 func (r *Recording) together(ctx context.Context, e *fusion.Engine, h Hot, c *costs, cost *Cost, each func(now float64)) []feedtracker.Point {
-	tr := feedtracker.NewTracker()
-	tr.Use(feedtracker.NoFeatures, nil)
-	tr.Eager, tr.Close, tr.PointEvery = h.Tracking.Eager, h.Tracking.Close, h.Tracking.PointEvery
-	tr.Library = h.Libs.ID()
 	var score func(string, *feed.Detection, float64, float64) float64
 	live := map[string]bool{} // tracks that the tracker has written and not dropped
 	var rounds int
@@ -234,13 +238,34 @@ func (r *Recording) together(ctx context.Context, e *fusion.Engine, h Hot, c *co
 			hintTracks += float64(len(hints))
 		}
 	}
-	tr.Scorer = func(track string, d *feed.Detection, course, sigma float64) float64 {
+	scorer := func(track string, d *feed.Detection, course, sigma float64) float64 {
 		defer c.time(&c.compares, time.Now())
 		return score(track, d, course, sigma)
+	}
+	var tr engine
+	if h.Tracking.Kind == MHT {
+		m := h.Tracking.MHT
+		m.Scorer = scorer
+		if h.Tracking.PointEvery != 0 {
+			m.PointEvery = h.Tracking.PointEvery
+		}
+		x, err := mht.New(m)
+		if err != nil {
+			panic(err)
+		}
+		tr = x
+	} else {
+		g := feedtracker.NewTracker()
+		g.Use(feedtracker.NoFeatures, nil)
+		g.Eager, g.Close, g.PointEvery = h.Tracking.Eager, h.Tracking.Close, h.Tracking.PointEvery
+		g.Library = h.Libs.ID()
+		g.Scorer = scorer
+		tr = g
 	}
 	var out []feedtracker.Point
 	keep := func(pts []feedtracker.Point) {
 		for j := range pts {
+			pts[j].Library = h.Libs.ID()
 			if pts[j].Status == "dropped" {
 				delete(live, pts[j].ID)
 			} else {
@@ -267,7 +292,7 @@ func (r *Recording) together(ctx context.Context, e *fusion.Engine, h Hot, c *co
 	if rounds > 0 {
 		cost.HintBytes[0], cost.HintTracks = hintBytes/float64(rounds), hintTracks/float64(rounds)
 	}
-	cost.Library = tr.Library
+	cost.Library = h.Libs.ID()
 	return out
 }
 
