@@ -218,9 +218,11 @@ The radar-imaging classifier was judged 7 times before and 3 or 4 times after; b
 - **Far fewer answers are judged:** 13 instead of 39 on clean data. Most things in the images are
   parked, so radar's moving-target pieces rarely have them; a thing is paired only when nothing
   else is near enough to be it; and an image is held against senders only where their word on
-  their kind is trusted. What is judged is mostly ships at their berths and parked aircraft, on
-  which the classifier is surer and more often right than on vehicles. So the estimate (0.98) is
-  right for what was judged, and higher than the truth over all of its answers (0.91). The
+  their kind is trusted. The answers judged are those that the classifier was 99.8 % sure of on
+  average, against 96.6 % over all of its answers. Its mistakes are mostly pickups taken for cars
+  (10 of 14 on clean data), likely among other vehicles, where a thing is seldom alone enough to
+  be paired. So the estimate (0.98) is right for what was judged, and higher than the truth over
+  all of its answers (0.91). The
   estimate now stays where it was when reports lie and when sensors are off, which is what the
   fix was for; with 6 to 13 judgments a run, it moves by 0.1 with one judgment.
 - **With fewer than 20 judgments, the fusion uses the classifier as it is.** Its probabilities are
