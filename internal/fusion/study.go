@@ -3,7 +3,6 @@ package fusion
 import (
 	"fmt"
 	"math"
-	"slices"
 	"math/rand/v2"
 
 	"github.com/jmbrittain25/multi-int-tracker/internal/feed"
@@ -37,16 +36,8 @@ func (s *Stream) Stated(prior Evidence) []float64 { return s.said.Beliefs(prior)
 // that a library keeps learning when the radars or the traffic change.
 const mostWorth = 400
 
-// vague is the share of the likeliest stated class below which a label teaches
-// nothing: a report that names only its domain would otherwise teach every class
-// of the domain what the common ones look like.
-const vague = 0.3
-
 // See takes one detection of an entity whose class is stated.
 func (s *Study) See(d *feed.Detection, course, doubt float64, class []float64, w float64) {
-	if slices.Max(class) < vague {
-		return
-	}
 	l := Prepare(d, course, doubt)
 	if l.Doubt > 15 || len(l.Sigma) == 0 {
 		return
