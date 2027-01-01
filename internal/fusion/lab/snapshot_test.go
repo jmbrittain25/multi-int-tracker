@@ -154,7 +154,7 @@ func (w *writer) tell() {
 // builtIn are the objects that both engines share, which must be the same.
 func builtIn(l *fusion.Learned, libs fusion.Libraries) snap.Options {
 	x := []any{l, l.Gate}
-	for _, lib := range libs {
+	for _, lib := range libs.Sets {
 		x = append(x, lib)
 	}
 	return snap.Options{External: x}

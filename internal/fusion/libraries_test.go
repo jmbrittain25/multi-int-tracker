@@ -27,10 +27,10 @@ func TestBuildLibraries(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(l) != 2 || l[0].Bandwidth != 3e8 || l[1].Bandwidth != 6e8 {
-		t.Fatalf("%d libraries", len(l))
+	if len(l.Sets) != 2 || l.Sets[0].Bandwidth != 3e8 || l.Sets[1].Bandwidth != 6e8 {
+		t.Fatalf("%d libraries", len(l.Sets))
 	}
-	if p := l[0].Pages[0][2][3]; p.N != 2 || math.Abs(p.Mean-20) > 0.01 {
+	if p := l.Sets[0].Pages[0][2][3]; p.N != 2 || math.Abs(p.Mean-20) > 0.01 {
 		t.Errorf("the page has %v looks and a mean of %v dBsm", p.N, p.Mean)
 	}
 	odd := look

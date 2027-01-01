@@ -20,6 +20,7 @@ type Page struct {
 	Mean, SD float64 // dBsm
 	Shape    [posBins]float32
 	N        float64 // looks behind it
+	Taught   float64 // of those, looks at entities that said what they are
 }
 
 // Library holds a page for each class, side and elevation, for one bandwidth.

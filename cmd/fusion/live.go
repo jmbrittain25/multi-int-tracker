@@ -54,13 +54,18 @@ func liveRun(ctx context.Context, fs *flag.FlagSet, args []string) error {
 	host, _ := os.Hostname()
 	replica := fs.String("replica", env("FUSION_REPLICA", host), "name of this replica among the others")
 	metrics := fs.String("metrics", env("FUSION_METRICS_ADDR", ":9090"), "address for /metrics, /backlog, /healthz and /readyz; empty: none")
+	library := fs.String("library", env("FUSION_LIBRARY", "default"), "library of radar signatures: a file, or one that comes with the program (default, taught, simulator, generic)")
+	teach := fs.Bool("teach", env("FUSION_TEACH", "on") != "off", "gather looks at entities that say what they are, for the next library")
 	fs.Parse(args)
 	o := live.Options{In: strings.Trim(*in, "/"), Tracks: strings.Trim(*tracks, "/"), Out: strings.Trim(*out, "/"),
 		Feeds: feedtracker.Feeds, Config: fusion.DefaultConfig(), Model: fusion.Trained(), Libs: fusion.Physics()}
 	o.Config.Draws = 6
-	o.Config.Trust, o.TrustState, o.TrustFresh = *trust, strings.Trim(*state, "/"), *fresh
+	o.Config.Trust, o.TrustState, o.TrustFresh, o.Teach = *trust, strings.Trim(*state, "/"), *fresh, *teach
 	o.CheckpointEvery, o.CheckpointKeep = *every, *keep
 	var err error
+	if o.Libs, err = loadLibrary(*library); err != nil {
+		return err
+	}
 	if *forget != "" {
 		memory, err := fusion.ParseDuration(*forget)
 		if err != nil || memory <= 0 {

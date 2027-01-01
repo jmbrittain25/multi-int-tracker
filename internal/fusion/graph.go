@@ -133,6 +133,8 @@ type Graph struct {
 	sweeps   int
 	// warn, if set, says what is wrong with what a stream says.
 	warn func(stream string) []string
+	// Library is the ID of the library of radar signatures behind the evidence.
+	Library string
 }
 
 // Uses turns kinds of evidence off, to measure what each brings.

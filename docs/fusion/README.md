@@ -7,6 +7,9 @@ them to a folder of its own. The tracker does not have to change.
 - [REPORT.md](REPORT.md): the design, why it is so, what it achieves, and what it does not.
 - [../studies/ROBUSTNESS.md](../studies/ROBUSTNESS.md): how the feeds are checked against radar and
   trusted, and how tracking holds up under false self reports, late feeds and radar revisit times.
+- [LIBRARY.md](LIBRARY.md): the library of radar signatures, its file, its versions, how it learns, and how
+  optimistic the results with the simulator's own library were.
+- [TRADE.md](TRADE.md): the trade study of features on the hot path of the tracker.
 - This page: how to run it and what comes out.
 
 ## Run it
@@ -35,6 +38,11 @@ same results, and does not write again what is stored. **It never removes earlie
 those of other input, other learned numbers or another version of the program, it stops and
 says so: give it another `-out`. It never waits more than 20 s of real time for the tracker.
 
+`-library` (`FUSION_LIBRARY`) names the library of radar signatures: a file, or one that comes
+with the program. Results of another library count as other learned numbers. While it runs, the
+fusion gathers looks at entities that say what they are (`-teach`, `FUSION_TEACH`, on unless
+`off`) for the next version of the library; [LIBRARY.md](LIBRARY.md) says how that version is made.
+
 ## What it writes
 
 All under `runs/<name>/fusion/`, with keys like those of the feeds
@@ -46,6 +54,8 @@ All under `runs/<name>/fusion/`, with keys like those of the feeds
 | `entities/` | each version of an entity | all that is known of it: see below |
 | `memory/<entity>.json` | each entity | the newest version, found by name |
 | `flags/` | each minute | for each detection: the probability that it is a false alarm, and flags |
+| `library.json` | the run | what the library in use says of itself: its ID, where it comes from |
+| `library-looks.gob` | the run | the looks that the library was taught, for `fusion library -teach` |
 | `fusion.json` | the run | how far it is |
 
 An entity record (`fusion.Record`) holds:
@@ -248,13 +258,19 @@ fusion eval ... -settings my.json -trace hours.jsonl # settings from a file; wor
 fusion eval ... -settings-save learned.json          # keep what was learned of the settings
 fusion eval ... -settings-before learned.json        # start from it; -settings-freeze keeps it as it was
 fusion eval ... -learn-settings=false -window=false  # only what is set, and keep everything
-fusion eval ... -study better.zst                    # teach the RCS and HRR library
+fusion eval ... -library generic                     # another library: a file, or default, taught, simulator, generic
+fusion eval ... -study better.lib                    # teach the library afterwards, from all stored detections
+fusion eval ... -teach better.lib                    # teach it as the service does, while it runs
+fusion eval ... -hot state                           # features on the hot path, for the trade study (TRADE.md)
+fusion trade -i other.zst                            # what the ways of the trade study cost
 fusion gate -i other.zst                             # score the flags
-sim looks | fusion library -o internal/fusion/physics.gob.zst    # the library, from the signatures of multi-int-sim
+fusion library -generic -o generic.lib               # the library from physics alone
+fusion library -from generic.lib -teach looks.gob -o next.lib   # its next version, from what runs were taught
+sim looks | fusion library -i - -o simulator.lib     # the library, from the signatures of multi-int-sim
 ```
 
 A run for `record` comes from multi-int-sim: `sim hifi -run runs/day -seed 103 -duration 24h -speed 0`.
-`learned.json` and `physics.gob.zst` are built into the program. Truth is used by `learn`,
+`learned.json` and the libraries in `libraries/` are built into the program. Truth is used by `learn`,
 `eval` and `gate` only; `run` never reads it.
 
 ## Code
@@ -262,7 +278,9 @@ A run for `record` comes from multi-int-sim: `sim hifi -run runs/day -seed 103 -
 | File in `internal/fusion` | Does |
 |---|---|
 | `evidence.go` | the common evidence space: 27 classes by 7 sizes |
-| `library.go`, `study.go` | what classes look like in RCS and HRR; learning that from labelled looks |
+| `library.go`, `libraries.go`, `libfile.go` | what classes look like in RCS and HRR, and the library file |
+| `generic.go`, `study.go`, `teach.go` | the library from physics; teaching it from labelled looks, also while running |
+| `trackstate.go`, `hints.go`, `attributes.go` | features for a tracker: a state in each track, hints from the fusion, RCS and length in the state |
 | `cutter.go`, `piece.go` | cut tracks into pieces, smooth them, gather their evidence |
 | `graph.go`, `sample.go` | the matches that are possible, and the search for the best |
 | `feeds.go`, `signals.go`, `attach.go` | self reports, images, signals, detections without a track |

@@ -2,7 +2,6 @@
 package main
 
 import (
-	"bufio"
 	"context"
 	"flag"
 	"fmt"
@@ -11,7 +10,6 @@ import (
 	"runtime/pprof"
 	"syscall"
 
-	"github.com/jmbrittain25/multi-int-tracker/internal/fusion"
 	"github.com/jmbrittain25/multi-int-tracker/internal/fusion/lab"
 	"github.com/jmbrittain25/multi-int-tracker/internal/objstore"
 )
@@ -43,28 +41,7 @@ func main() {
 			}
 		}
 	case "library":
-		in := fs.String("i", "-", "labelled looks to learn from, as sim looks writes them; - is standard input")
-		out := fs.String("o", "internal/fusion/physics.gob.zst", "file to write")
-		wrong := fs.Float64("wrong", 0, "spoil the library that comes with the program by so many decibels instead, to test with")
-		fs.Parse(os.Args[2:])
-		var l fusion.Libraries
-		if *wrong > 0 {
-			l = fusion.Physics().Wrong(*wrong, 1)
-		} else {
-			from := os.Stdin
-			if *in != "-" {
-				if from, err = os.Open(*in); err != nil {
-					break
-				}
-			}
-			l, err = fusion.BuildLibraries(bufio.NewReaderSize(from, 1<<20))
-		}
-		if err == nil {
-			var b []byte
-			if b, err = l.Encode(); err == nil {
-				err = os.WriteFile(*out, b, 0o644)
-			}
-		}
+		err = library(fs, os.Args[2:])
 	case "run":
 		err = liveRun(ctx, fs, os.Args[2:])
 	case "learn":
@@ -79,6 +56,8 @@ func main() {
 		err = checkpointStudy(ctx, fs, os.Args[2:])
 	case "cells":
 		err = cellStudy(ctx, fs, os.Args[2:])
+	case "trade":
+		err = trade(ctx, fs, os.Args[2:])
 	default:
 		usage()
 	}
@@ -90,6 +69,6 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: fusion run|record|library|learn|eval|gate|revisit|checkpoints|cells [flags]")
+	fmt.Fprintln(os.Stderr, "usage: fusion run|record|library|learn|eval|trade|gate|revisit|checkpoints|cells [flags]")
 	os.Exit(2)
 }

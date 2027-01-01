@@ -43,7 +43,7 @@ func built(l *Learned, libs Libraries) []any {
 	if l.Gate != nil {
 		x = append(x, l.Gate)
 	}
-	for _, lib := range libs {
+	for _, lib := range libs.Sets {
 		x = append(x, lib)
 	}
 	return x
@@ -111,7 +111,7 @@ func Restore(r io.Reader, cfg Config, l *Learned, libs Libraries) (*Engine, Snap
 			return nil, SnapshotStats{}, fmt.Errorf("snapshot: %s was set and cannot be set again", f)
 		}
 	}
-	if e.Learned != l || len(e.Libs) != len(libs) {
+	if e.Learned != l || e.Libs.ID() != libs.ID() {
 		return nil, SnapshotStats{}, errors.New("snapshot: made with other learned numbers or libraries")
 	}
 	if a, b := comparable(e.Config), comparable(cfg); !reflect.DeepEqual(a, b) {

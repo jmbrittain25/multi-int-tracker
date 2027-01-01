@@ -38,6 +38,7 @@ type Record struct {
 	Loose    []string   `json:"detections_without_track,omitempty"`
 	Sides    []Side     `json:"radar_looks,omitempty"` // by side, over all passes
 	Path     []PathItem `json:"path"`                  // smoothed with all that is known by now
+	Library  string     `json:"library,omitempty"`     // ID of the library of radar signatures
 }
 
 // Part is one stretch of one of the tracker's tracks.
@@ -157,7 +158,7 @@ func (g *Graph) Record(e *Entity, trail *Piece) *Record {
 	t.version++
 	g.told[e] = t
 	r := &Record{Entity: e.ID, Version: t.version, Issued: clock(g.Now), Status: "open", Domain: e.Domain().String(), Classes: b.Guesses(),
-		Length: round(b.Length, 1), Sigma: round(b.Sigma, 1), FirstSeen: clock(from), LastSeen: clock(to), Parts: []Part{}}
+		Length: round(b.Length, 1), Sigma: round(b.Sigma, 1), FirstSeen: clock(from), LastSeen: clock(to), Parts: []Part{}, Library: g.Library}
 	for i := range r.Classes {
 		r.Classes[i].Prob = round(r.Classes[i].Prob, 4)
 	}
@@ -248,7 +249,7 @@ func (s *Stream) chance() float64 {
 func (g *Graph) Point(e *Entity, trail *Piece, status string) feed.TrackPoint {
 	k := *trail.End()
 	b := g.Beliefs(e)
-	p := feed.TrackPoint{Classes: b.Guesses(), Status: status}
+	p := feed.TrackPoint{Classes: b.Guesses(), Status: status, Library: g.Library}
 	p.ID, p.Issued, p.Kind = e.ID, int64(g.Now*1000), e.Domain()
 	if s := e.Stream; s != nil {
 		p.Names = []string{s.ID}

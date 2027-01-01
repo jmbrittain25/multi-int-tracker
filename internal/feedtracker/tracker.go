@@ -49,6 +49,10 @@ type Tracker struct {
 	Close float64
 
 	features Features // nil unless tracks carry them: see Use
+
+	// Library is the ID of the library that features come from, if any: Use sets
+	// it for Versioned features, and whoever sets a Scorer from a library sets it.
+	Library string
 }
 
 // Point is one track point with the id of its file.
@@ -178,13 +182,15 @@ func (o *observation) gate() float64 {
 
 // background is the log density of things that no track knows yet. It falls in
 // the first hour, as most of what moves gets a track.
-func (tr *Tracker) background(o *observation) float64 {
+func (tr *Tracker) background(o *observation) float64 { return background(o, tr.first, tr.now) }
+
+func background(o *observation, first, now float64) float64 {
 	k := o.kind
 	if k == wire.Unknown {
 		k = wire.Maritime
 	}
 	l := math.Log(lives[k].density)
-	l += math.Log(lives[k].unknown + (1-lives[k].unknown)*math.Exp((tr.first-tr.now)/1200))
+	l += math.Log(lives[k].unknown + (1-lives[k].unknown)*math.Exp((first-now)/1200))
 	s := domains[k].start
 	for _, r := range o.rows[3:o.n] {
 		h := math.Sqrt(r.h[3]*r.h[3] + r.h[4]*r.h[4] + r.h[5]*r.h[5])
@@ -308,7 +314,9 @@ func (tr *Tracker) assign(dets []*feed.Detection) {
 				gain -= fromReportOnly
 			}
 			gain += tr.Eager
-			if tr.Scorer != nil || gain > -4 {
+			// Features are asked only where they can make a difference: no score of
+			// features, which says at most 4 for a match, can lift a worse one.
+			if gain > -4 {
 				gain += tr.compare(t, dets[i], &looks[i], o, &m)
 			}
 			if gain > 0 {
@@ -491,6 +499,9 @@ func (tr *Tracker) write(t *track) {
 
 func (tr *Tracker) emit(t *track, p feed.TrackPoint) {
 	t.seq++
+	if tr.Library != "" {
+		p.Library = tr.Library
+	}
 	t.written, t.dirty, t.sources, t.close, t.said = tr.now, false, nil, nil, t.saying()
 	tr.publish(p, t.seq)
 }

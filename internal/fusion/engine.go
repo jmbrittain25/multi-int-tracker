@@ -76,6 +76,7 @@ type Engine struct {
 	tuner   *Tuner   // nil unless settings are learned
 	slideAt float64  // when the window moves next
 	slept   int      // entities that left the working set
+	teach   *Study   // nil unless entities that say what they are teach the library
 }
 
 // Advise makes ready for Score.
@@ -89,6 +90,7 @@ const again = 3600
 
 func NewEngine(cfg Config, l *Learned, libs Libraries) *Engine {
 	g := NewGraph(l, cfg.Uses)
+	g.Library = libs.ID()
 	e := &Engine{Config: cfg, Learned: l, Libs: libs, Graph: g, cutter: NewCutter(cfg.Cut, l.Gate),
 		changed: map[*Piece]bool{}, nodes: map[*Piece]*Node{}, lastOf: map[string]*Node{}, reports: map[string][]*feed.Report{},
 		rnd: rand.New(rand.NewPCG(cfg.Seed, 99))}
@@ -239,6 +241,9 @@ func (e *Engine) Round() {
 	var fresh []*Node
 	for _, p := range pieces {
 		if p.done {
+			if e.teach != nil {
+				e.teachPiece(p)
+			}
 			p.release()
 		}
 		n := e.nodes[p]
