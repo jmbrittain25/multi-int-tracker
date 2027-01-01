@@ -230,6 +230,9 @@ func eval(ctx context.Context, fs *flag.FlagSet, args []string) error {
 		}
 		ir.Frozen = float64(e.IDs.Frozen) / float64(max(1, all))
 		ir.Flicker.MsPerRound = float64(e.IDs.Took.Microseconds()) / 1000 / float64(max(1, all))
+		if b, err := json.Marshal(e.IDs); err == nil {
+			ir.State, ir.IDs = len(b), len(e.IDs.IDs)
+		}
 		showIDs(ir)
 		b, err := json.MarshalIndent(ir, "", " ")
 		if err == nil {
@@ -368,6 +371,6 @@ func showIDs(r *lab.IDReport) {
 			s.Kind, s.Entities, s.EntityHours, s.Switches, s.Returns, s.PerHour, s.Distinct, s.Most, s.Once, s.IDs, s.Purity, s.Impure, s.OverTime.F1, s.Issued.F1)
 	}
 	f := r.Flicker
-	fmt.Printf("  public IDs: %d new, %d splits (%d undone within the hour), %d merges (%d undone), %d ended; %.1f ms a round\n",
-		f.New, f.Splits, f.SplitsUndone, f.Merges, f.MergesUndone, f.Ended, f.MsPerRound)
+	fmt.Printf("  public IDs: %d new, %d splits (%d undone within the hour), %d merges (%d undone), %d ended; %.1f ms a round; saved, the registry of %d IDs takes %d kB\n",
+		f.New, f.Splits, f.SplitsUndone, f.Merges, f.MergesUndone, f.Ended, f.MsPerRound, r.IDs, r.State/1000)
 }

@@ -272,6 +272,9 @@ type IDReport struct {
 	Cutter  fusion.Minds // what the fusion saw of it
 	Scores  []IDScore
 	Flicker Flicker
+	// State is the size of the registry saved as JSON at the end, and IDs
+	// how many IDs it knows.
+	State, IDs int
 	// With -ids-trace: every sample, and every change of identity.
 	Samples []IDSample     `json:",omitempty"`
 	Events  []fusion.Event `json:",omitempty"`
