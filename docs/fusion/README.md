@@ -41,13 +41,13 @@ All under `runs/<name>/fusion/`, with keys like those of the feeds
 
 | Folder | One file for | Holds |
 |---|---|---|
-| `tracks/` | each entity that changed in a round (every 5 minutes) | its newest state, class and name, as a `feed.TrackPoint` |
+| `tracks/` | each open entity that changed in a round (every 5 minutes) | its newest state, class and name, as a `feed.TrackPoint` with the entity's ID |
 | `entities/` | each version of an entity | all that is known of it: see below |
 | `memory/<entity>.json` | each entity | the newest version, found by name |
 | `flags/` | each minute | for each detection: the probability that it is a false alarm, and flags |
 | `fusion.json` | the run | how far it is |
 
-An entity record (`fusion.Record`) holds:
+An entity record (`feed.EntityRecord`; `fusion.Record` is the same type) holds:
 
 - `classes`, `length_m`, `length_sigma_m`: what it is and how long, with probabilities.
 - `parts`: which stretches of which tracks belong to it, each with the probability that it
@@ -56,12 +56,56 @@ An entity record (`fusion.Record`) holds:
 - `emitters`, `images`, `detections_without_track`: the other files that belong to it.
 - `radar_looks`: from which sides radar saw it over all passes, and how bright it was.
 - `path`: its history, smoothed with everything that is known by now.
-- `version`, `status`, `into`: nothing is overwritten in `entities/`. If two entities turn
-  out to be one, the one that ends gets a last version with status `merged`.
+- `entity`, `version`, `status`, `into`, `split_from`, `merged_from`, `split_off`: the entity's
+  own ID and what happened to it, see [Entity IDs](#entity-ids). Nothing is overwritten in
+  `entities/`.
 
 **To see what was believed at a moment**, take for each entity the newest version in `entities/`
 that was issued by then, and leave out those with status `merged`. Each version holds the whole
 path as it was seen at that time, so two versions show how the estimate changed.
+
+## Entity IDs
+
+The tracker's track IDs are not the identity of an entity: a tracker that keeps several
+hypotheses changes its mind, and one object often lies in several tracks, one after the other.
+The fusion gives each entity an ID of its own, such as `E0001234`. **It is never renumbered and
+never given to another entity.**
+
+After each round the fusion's sampler has its own grouping of pieces of tracks, images and
+self reports into entities. A registry (`internal/fusion/identity.go`) then names them: each
+entity takes the ID whose members it holds the most of, compared with what was last published
+under that ID. Pieces weigh by their detections, the self reports of an address by 1,000, an
+image by 2. Each ID goes to one entity at most. What follows is written as new versions:
+
+| What happened | Versions written |
+|---|---|
+| Something new | a first version, `open` |
+| A part of an entity is now an entity of its own | the new ID's first version has `split_from`; the old ID's version lists it in `split_off` |
+| Two entities are one | the one that held less gets a version `merged` with `into`; the other lists it in `merged_from`. A self-reporting entity keeps its ID against one with more radar |
+| A merge is undone | the ID that was merged comes back with a new `open` version (`split_from` names where it was), never a new ID |
+| Unseen for longer than the time to forget (`-forget`, 12 h) | a version `dormant`. It is no longer joined by place and motion; one that reports itself comes back by its address, as `open` |
+
+The members of an ID that was merged into another stay its own, so it can come back with
+them. An ID that a tracker's track takes over entirely (the tracker withdrew all detections of
+a piece and named them in another) is merged into the entity that has them now.
+
+**Hold.** `-id-hold 2` publishes a merge, a split or an undone merge only once it was seen in two
+rounds in a row, and `-id-hold-new 2` gives a new entity an ID only then; until then its
+detections are under no ID. Each costs a round (5 minutes) where it applies.
+[REPORT_IDS] says what they bring.
+
+**A tracker that changes its mind** writes `withdrawn` in a point: detections that the track
+named before and gives up. The fusion takes the newest point that names a detection as the one
+it belongs to: a detection named by another track moves there, one that is withdrawn is free
+again for another track or as a detection without a track. Pieces that lose detections are
+smoothed again in the next round, and one that loses all of them leaves the graph. Detections
+are followed like this for an hour after they were named (`Cut.Hold`); a later change of mind
+is not followed.
+
+**Restarts and shards.** The registry is a plain value: its exported fields are all of its
+state, as JSON. `Load` makes one ready again beside the same graph. `Adopt` takes in a record that
+another copy of the fusion published, so an entity that crosses into this copy's area keeps
+its ID when this copy finds the same pieces; give each copy its own `Prefix`.
 
 ## Trust in the feeds
 
@@ -130,10 +174,12 @@ A run for `record` comes from multi-int-sim: `sim hifi -run runs/day -seed 103 -
 |---|---|
 | `evidence.go` | the common evidence space: 27 classes by 7 sizes |
 | `library.go`, `study.go` | what classes look like in RCS and HRR; learning that from labelled looks |
-| `cutter.go`, `piece.go` | cut tracks into pieces, smooth them, gather their evidence |
+| `cutter.go`, `piece.go` | cut tracks into pieces, smooth them, gather their evidence; follow a tracker that changes its mind |
 | `graph.go`, `sample.go` | the matches that are possible, and the search for the best |
 | `feeds.go`, `signals.go`, `attach.go` | self reports, images, signals, detections without a track |
 | `memory.go` | entity records |
+| `identity.go` | public IDs of entities, their versions and lineage |
+| `mind.go` | what is left to do in the graph when the tracker changes its mind |
 | `gate.go`, `hook.go` | flags before the tracker, scores for it |
 | `learn.go`, `model.go` | the learned numbers |
 | `engine.go`, `live/` | rounds; the service on S3 |

@@ -75,6 +75,8 @@ func eval(ctx context.Context, fs *flag.FlagSet, args []string) error {
 	model := fs.String("learned", "", "learned numbers to use, instead of those that come with the program")
 	idsOut := fs.String("ids", "", "write here how public IDs, the sampler's own and the tracker's held up over time, as JSON")
 	hold := fs.Int("id-hold", 1, "rounds that a merge or split must be seen before it is published")
+	records := fs.String("records", "", "write here every version of every entity, one JSON record a line, as fusion run would")
+	trace := fs.Bool("ids-trace", false, "with -ids, keep every sample and every change of identity")
 	holdNew := fs.Int("id-hold-new", 1, "rounds that an entity made only of what is new must be seen before it has an ID")
 	var mind lab.Mind
 	mindText := fs.String("mind", "", "let the tracker change its mind, in events per track and hour, as swap=0.5,doubt=1,fragment=0.5,restart=0.2")
@@ -146,7 +148,21 @@ func eval(ctx context.Context, fs *flag.FlagSet, args []string) error {
 	var watch *lab.IDWatch
 	if *idsOut != "" {
 		watch = r.IDs(600)
-		e.Told = func() { watch.Look(e) }
+		watch.Trace = *trace
+	}
+	var keeper *lab.Keeper
+	if *records != "" {
+		if keeper, err = lab.Keep(*records); err != nil {
+			return err
+		}
+	}
+	e.Told = func() {
+		if watch != nil {
+			watch.Look(e)
+		}
+		if keeper != nil {
+			keeper.Round(e)
+		}
 	}
 	var made lab.MindCount
 	var pts []feedtracker.Point
@@ -186,6 +202,11 @@ func eval(ctx context.Context, fs *flag.FlagSet, args []string) error {
 			}
 		})
 	}
+	if keeper != nil {
+		if err := keeper.Close(); err != nil {
+			return err
+		}
+	}
 	if ctx.Err() != nil {
 		return ctx.Err() // half a replay is no result
 	}
@@ -204,6 +225,9 @@ func eval(ctx context.Context, fs *flag.FlagSet, args []string) error {
 		ir := &lab.IDReport{Name: *name, Hours: r.End.Sub(r.Start).Hours(), Hold: *hold, HoldNew: *holdNew, Mind: mind, Made: made, Cutter: e.Minds(),
 			Scores: watch.Scores(r, cfg.Every), Flicker: lab.Flickers(e.IDs.Log, 3600)}
 		ir.Flicker.Hours = ir.Hours
+		if *trace {
+			ir.Samples, ir.Events = watch.Samples, e.IDs.Log
+		}
 		ir.Frozen = float64(e.IDs.Frozen) / float64(max(1, all))
 		ir.Flicker.MsPerRound = float64(e.IDs.Took.Microseconds()) / 1000 / float64(max(1, all))
 		showIDs(ir)

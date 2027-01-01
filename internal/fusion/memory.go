@@ -61,11 +61,17 @@ func (e *Entity) fingerprint() (sum, build uint64) {
 }
 
 // Record writes down what is known of an entity, as version v of its public
-// ID. trail is that of the entity.
-func (g *Graph) Record(e *Entity, trail *Piece, v *Version) *Record {
+// ID. trail is that of the entity. s are the settings that apply; without
+// them, the record says that only the time to forget did.
+func (g *Graph) Record(e *Entity, trail *Piece, v *Version, s *Settings) *Record {
 	b := g.Beliefs(e)
 	from, to := e.Span()
 	r := v.record(clock(g.Now))
+	if s != nil {
+		r.Settings = s.For(e.Domain(), b.Class).Entity()
+	} else {
+		r.Settings = &feed.EntitySettings{Level: "global", Horizon: g.Forget}
+	}
 	r.Domain, r.Classes, r.Length, r.Sigma = e.Domain().String(), b.Guesses(), round(b.Length, 1), round(b.Sigma, 1)
 	r.FirstSeen, r.LastSeen = clock(from), clock(to)
 	for i := range r.Classes {

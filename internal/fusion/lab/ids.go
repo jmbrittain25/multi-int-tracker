@@ -18,6 +18,16 @@ type IDWatch struct {
 	window float64
 	kinds  [3]*idKind
 	rounds int
+	// Trace, if set, keeps every sample: time, true entity, and its three IDs.
+	Trace   bool
+	Samples []IDSample
+}
+
+// IDSample is what one true entity was called after one round.
+type IDSample struct {
+	T      float64
+	Entity string
+	IDs    [3]string
 }
 
 // Kinds of ID that are compared.
@@ -87,6 +97,7 @@ func (w *IDWatch) Look(e *fusion.Engine) {
 		}
 	}
 	for _, who := range slices.Sorted(maps.Keys(count)) {
+		var sample IDSample
 		for k, t := range count[who] {
 			if len(t) == 0 {
 				continue
@@ -115,6 +126,11 @@ func (w *IDWatch) Look(e *fusion.Engine) {
 			}
 			s.byID[best][who]++
 			s.pairs = append(s.pairs, [2]string{who, best})
+			sample.IDs[k] = best
+		}
+		if w.Trace {
+			sample.T, sample.Entity = g.Now, who
+			w.Samples = append(w.Samples, sample)
 		}
 	}
 }
@@ -256,4 +272,7 @@ type IDReport struct {
 	Cutter  fusion.Minds // what the fusion saw of it
 	Scores  []IDScore
 	Flicker Flicker
+	// With -ids-trace: every sample, and every change of identity.
+	Samples []IDSample     `json:",omitempty"`
+	Events  []fusion.Event `json:",omitempty"`
 }

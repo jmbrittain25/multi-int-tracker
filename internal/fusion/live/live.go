@@ -67,6 +67,8 @@ type Options struct {
 	// none. TrustFresh starts without what is kept there.
 	TrustState string
 	TrustFresh bool
+	// Settings, if set, are the settings of joining that the records name.
+	Settings *fusion.Settings
 }
 
 // Progress is fusion.json. Like the tracker, the fusion starts from the first
@@ -549,7 +551,7 @@ func (r *runner) tell() {
 			o[i].record = v.Bare(at)
 			continue
 		}
-		o[i].record = g.Record(v.Entity, trails[i], v)
+		o[i].record = g.Record(v.Entity, trails[i], v, r.Settings)
 		if trails[i] != nil && len(v.Entity.Nodes) > 0 && v.Status == feed.EntityOpen {
 			p := g.Point(v.Entity, trails[i], v.ID, "confirmed")
 			o[i].point = &p

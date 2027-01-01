@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"fmt"
 	"maps"
+	"math"
 	"slices"
 	"time"
 
@@ -36,6 +37,7 @@ const (
 type Registry struct {
 	Prefix string `json:"prefix"` // of new IDs; shards that share the work need prefixes of their own
 	Last   int    `json:"last"`   // number of the last ID given
+	Rounds int    `json:"rounds"`
 	// Hold is how many rounds in a row a split, a merge or its undoing must be
 	// seen before it is published. 1 publishes at once.
 	Hold int                  `json:"hold"`
@@ -59,6 +61,10 @@ type Registry struct {
 	// Log, if Keep is set, has every change of identity, to measure.
 	Keep bool    `json:"-"`
 	Log  []Event `json:"-"`
+	// Horizon, if set, is how long an entity may go unseen before it is
+	// dormant; else the graph's time to forget. It is asked when an entity
+	// changed, so it may take its time.
+	Horizon func(*Entity) float64 `json:"-"`
 	// Took is the time that Update took, in all, and Frozen how many IDs had to
 	// wait, summed over rounds.
 	Took   time.Duration `json:"-"`
@@ -71,6 +77,8 @@ type Registry struct {
 	held  map[string]map[string]bool // by ID, the members whose home it is
 	nodes map[string]*Node
 	news  []Version
+	// horizons are those of entities as they were
+	horizons map[*Entity]horizonOf
 }
 
 // Identity is what the registry knows of one public ID.
@@ -193,6 +201,7 @@ func (r *Registry) newID() string {
 func (r *Registry) prepare(g *Graph) {
 	r.ready = true
 	r.of, r.byID, r.held, r.nodes = map[*Entity]string{}, map[string]*Entity{}, map[string]map[string]bool{}, map[string]*Node{}
+	r.horizons = map[*Entity]horizonOf{}
 	for k, id := range r.Homes {
 		if r.held[id] == nil {
 			r.held[id] = map[string]bool{}
@@ -241,6 +250,53 @@ func (r *Registry) where(g *Graph, key string) (*Entity, float64) {
 	return n.ent, imageWeight
 }
 
+// horizon is how long an entity may go unseen before it is dormant.
+func (r *Registry) horizon(g *Graph, e *Entity, sum uint64) float64 {
+	if r.Horizon == nil {
+		if g.Forget > 0 {
+			return g.Forget
+		}
+		return math.Inf(1)
+	}
+	if h, ok := r.horizons[e]; ok && h.sum == sum {
+		return h.v
+	}
+	v := r.Horizon(e)
+	r.horizons[e] = horizonOf{sum, v}
+	return v
+}
+
+type horizonOf struct {
+	sum uint64
+	v   float64
+}
+
+// sweep forgets members that are gone from the graph: they count for nothing.
+// Addresses stay, because an entity that reports itself can come back.
+func (r *Registry) sweep(g *Graph) {
+	for k, id := range r.Homes {
+		if k[0] != '@' && r.node(g, k) == nil {
+			delete(r.Homes, k)
+			delete(r.held[id], k)
+		}
+	}
+	for k, n := range r.nodes {
+		if n.ent == nil || !g.Entities[n.ent] {
+			delete(r.nodes, k)
+		}
+	}
+	for k := range r.Aliases {
+		if r.Homes[k] == "" {
+			delete(r.Aliases, k)
+		}
+	}
+	for e := range r.horizons {
+		if !g.Entities[e] {
+			delete(r.horizons, e)
+		}
+	}
+}
+
 // Gone says that a piece lost all its detections, most of them to another one.
 func (r *Registry) Gone(piece, to string) {
 	if to != "" && to != piece {
@@ -250,9 +306,8 @@ func (r *Registry) Gone(piece, to string) {
 }
 
 // Update maps the entities of the graph to public IDs after a round, and gives
-// the versions to publish. horizon is how long an entity may go unseen before
-// it is dormant, or nil for never.
-func (r *Registry) Update(g *Graph, horizon func(*Entity) float64) []Version {
+// the versions to publish.
+func (r *Registry) Update(g *Graph) []Version {
 	began := time.Now()
 	defer func() { r.Took += time.Since(began) }()
 	if !r.ready {
@@ -261,6 +316,9 @@ func (r *Registry) Update(g *Graph, horizon func(*Entity) float64) []Version {
 	now := g.Now
 	r.news = nil
 	ents := g.sorted()
+	if r.Rounds++; r.Rounds%12 == 0 {
+		r.sweep(g)
+	}
 
 	// What changed in what entities hold.
 	sums := map[*Entity]uint64{}
@@ -403,11 +461,11 @@ func (r *Registry) Update(g *Graph, horizon func(*Entity) float64) []Version {
 	}
 	for i := range cands {
 		switch id := got[i]; {
-		case id == "":
+		case id == "": // it gets a new ID, called #i until it has it
 			if from := main(i); from != "" {
-				changes = append(changes, change{"split", "", from, i})
+				changes = append(changes, change{"split", fmt.Sprint("#", i), from, i})
 			} else {
-				changes = append(changes, change{"new", "", "", i})
+				changes = append(changes, change{"new", fmt.Sprint("#", i), "", i})
 			}
 		case r.IDs[id].Status == feed.EntityMerged:
 			from := r.root(r.IDs[id].Into)
@@ -423,7 +481,11 @@ func (r *Registry) Update(g *Graph, horizon func(*Entity) float64) []Version {
 		into := map[string]float64{}
 		for k := range r.held[id] {
 			if e, w := r.where(g, k); e != nil {
-				if to := idNow(e); to != "" && to != id {
+				to := idNow(e)
+				if i, ok := index[e]; ok && to == "" {
+					to = fmt.Sprint("#", i)
+				}
+				if to != "" && to != id {
 					into[to] += w
 				}
 			}
@@ -497,7 +559,11 @@ func (r *Registry) Update(g *Graph, horizon func(*Entity) float64) []Version {
 		}
 		kept = still
 	}
-	r.Frozen += len(frozen)
+	for id := range frozen {
+		if id[0] != '#' {
+			r.Frozen++
+		}
+	}
 
 	// Make the changes.
 	lineage := map[string]*Version{}
@@ -514,10 +580,19 @@ func (r *Registry) Update(g *Graph, horizon func(*Entity) float64) []Version {
 			r.Log = append(r.Log, Event{now, kind, id, other})
 		}
 	}
+	named := map[string]string{} // #i to the new ID
 	for _, c := range kept {
+		if c.kind == "new" || c.kind == "split" {
+			named[c.id] = r.newID()
+		}
+	}
+	for _, c := range kept {
+		if to, ok := named[c.other]; ok {
+			c.other = to
+		}
 		switch c.kind {
 		case "new", "split":
-			id := r.newID()
+			id := named[c.id]
 			r.IDs[id] = &Identity{Status: feed.EntityOpen, First: now}
 			got[c.i] = id
 			note(c.kind, id, c.other)
@@ -594,10 +669,8 @@ func (r *Registry) Update(g *Graph, horizon func(*Entity) float64) []Version {
 		}
 		x := r.IDs[id]
 		status := feed.EntityOpen
-		if horizon != nil {
-			if _, to := e.Span(); now-to > horizon(e) {
-				status = feed.EntityDormant
-			}
+		if _, to := e.Span(); now-to > r.horizon(g, e, sums[e]) {
+			status = feed.EntityDormant
 		}
 		if x.Sum == sums[e] && x.Status == status && lineage[id] == nil {
 			continue

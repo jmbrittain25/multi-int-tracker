@@ -3,6 +3,8 @@ package fusion
 import (
 	"encoding/json"
 	"fmt"
+	"math"
+	"math/rand/v2"
 	"slices"
 	"strings"
 	"testing"
@@ -47,7 +49,7 @@ func (x *ids) set(groups ...string) {
 func (x *ids) round() []string {
 	x.g.Now += 300
 	var o []string
-	for _, v := range x.r.Update(x.g, nil) {
+	for _, v := range x.r.Update(x.g) {
 		s := fmt.Sprintf("%s v%d %s", v.ID, v.Version, v.Status)
 		if v.Into != "" {
 			s += " into " + v.Into
@@ -216,17 +218,17 @@ func TestIDsDormantAndAdopt(t *testing.T) {
 	x.node("a.0", 50, 0)
 	x.set("a.0")
 	x.g.Now = 0
-	day := func(*Entity) float64 { return 3600 }
-	if v := x.r.Update(x.g, day); len(v) != 1 || v[0].Status != feed.EntityOpen {
+	x.r.Horizon = func(*Entity) float64 { return 3600 }
+	if v := x.r.Update(x.g); len(v) != 1 || v[0].Status != feed.EntityOpen {
 		t.Fatal(v)
 	}
 	x.g.Now = 7200
-	if v := x.r.Update(x.g, day); len(v) != 1 || v[0].Status != feed.EntityDormant || v[0].Entity == nil {
+	if v := x.r.Update(x.g); len(v) != 1 || v[0].Status != feed.EntityDormant || v[0].Entity == nil {
 		t.Error("not dormant:", v)
 	}
 	// Nothing is left of it: it stays dormant, without a new version.
 	clear(x.g.Entities)
-	if v := x.r.Update(x.g, day); len(v) != 0 {
+	if v := x.r.Update(x.g); len(v) != 0 {
 		t.Error(v)
 	}
 
@@ -261,5 +263,69 @@ func TestIDsHoldNew(t *testing.T) {
 	x.want(x.round(), "E0000001 v2 open")
 	if x.r.Last != 1 {
 		t.Error("IDs given:", x.r.Last)
+	}
+}
+
+// Random regroupings: every ID is held by one entity at most, and an ID ends
+// only when nothing of it is left.
+func TestIDsRandom(t *testing.T) {
+	for _, hold := range [][2]int{{1, 1}, {2, 1}, {1, 2}, {3, 2}} {
+		x := newIDs(t)
+		x.r.Hold, x.r.HoldNew, x.r.Keep = hold[0], hold[1], true
+		x.r.Horizon = func(*Entity) float64 { return math.Inf(1) } // all is seen in the end
+		rnd := rand.New(rand.NewPCG(uint64(hold[0]), uint64(hold[1])))
+		var all []string
+		for i := range 12 {
+			id := fmt.Sprintf("n%d.0", i)
+			x.node(id, 1+rnd.IntN(50), float64(i))
+			all = append(all, id)
+		}
+		groups := []string{strings.Join(all, " ")}
+		for round := range 300 {
+			if rnd.IntN(3) > 0 { // a change now and then; else the same again
+				k := 1 + rnd.IntN(5)
+				g := make([][]string, k)
+				for _, id := range all {
+					j := rnd.IntN(k)
+					g[j] = append(g[j], id)
+				}
+				groups = groups[:0]
+				for _, ids := range g {
+					if len(ids) > 0 {
+						groups = append(groups, strings.Join(ids, " "))
+					}
+				}
+			}
+			before := map[string]string{}
+			for _, id := range all {
+				before[id] = x.r.Homes[id]
+			}
+			x.set(groups...)
+			for _, v := range x.round() {
+				if strings.Contains(v, " dormant") {
+					t.Logf("homes before: %v", before)
+					t.Logf("groups: %q", groups)
+					t.Fatalf("hold %v round %d: %s ends, but all is still there", hold, round, v)
+				}
+			}
+			seen := map[string]bool{}
+			for e := range x.g.Entities {
+				id := x.r.IDOf(e)
+				if id != "" && seen[id] && x.r.Hold == 1 && x.r.HoldNew == 1 {
+					t.Fatalf("hold %v round %d: %s is held twice", hold, round, id)
+				}
+				seen[id] = true
+			}
+			for id, e := range x.r.byID {
+				if x.r.IDs[id].Status == feed.EntityMerged {
+					t.Fatalf("hold %v round %d: %s is merged but stands for %s", hold, round, id, e.ID)
+				}
+			}
+		}
+		f := map[string]int{}
+		for _, ev := range x.r.Log {
+			f[ev.Kind]++
+		}
+		t.Logf("hold %v: %d IDs, %v", hold, x.r.Last, f)
 	}
 }

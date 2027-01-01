@@ -82,7 +82,7 @@ func (r *Recording) Examples(pts []feedtracker.Point, e *fusion.Engine, most int
 				g.Images = append(g.Images, [3]float64{n.A.T, n.A.Lon, n.A.Lat})
 			}
 		}
-		g.Record = e.Graph.Record(x, x.Trail(), e.IDs.Current(x))
+		g.Record = e.Graph.Record(x, x.Trail(), e.IDs.Current(x), nil)
 		o = append(o, g)
 	}
 	slices.SortFunc(o, func(a, b Example) int {

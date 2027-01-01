@@ -417,7 +417,7 @@ func (e *Engine) Round() {
 	if e.check != nil {
 		e.check.note(g)
 	}
-	e.IDs.Update(g, func(*Entity) float64 { return g.Forget })
+	e.IDs.Update(g)
 	if e.Told != nil {
 		e.Told()
 	}
