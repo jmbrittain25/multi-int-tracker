@@ -126,13 +126,19 @@ func TestRestartOnS3(t *testing.T) {
 		return o
 	}
 	c := Config{}
-	track := func(out string, files int) {
-		cc, cancel := context.WithTimeout(ctx, 60*time.Second)
+	// track runs until tracker.json counts the files. At the end, it also waits
+	// for the runner to give up on more files (10 s) and publish the rest, as the
+	// moment a run is stopped otherwise decides whether the last look is out.
+	track := func(out string, files int, end bool) {
+		cc, cancel := context.WithTimeout(ctx, 90*time.Second)
 		defer cancel()
 		go func() {
 			for cc.Err() == nil {
 				var p struct{ Files int }
 				if b, err := store.Get(cc, root+out+"/tracker.json"); err == nil && json.Unmarshal(b, &p) == nil && p.Files >= files {
+					if end {
+						time.Sleep(15 * time.Second)
+					}
 					cancel()
 				}
 				time.Sleep(100 * time.Millisecond)
@@ -145,10 +151,10 @@ func TestRestartOnS3(t *testing.T) {
 	}
 	half := len(s.items) / 2
 	write(s.items[:half])
-	track("/a", half)
+	track("/a", half, false)
 	write(s.items[half:])
-	track("/a", len(s.items))
-	track("/b", len(s.items))
+	track("/a", len(s.items), true)
+	track("/b", len(s.items), true)
 	a, b := read("/a"), read("/b")
 	if len(a) != len(b) || len(a) < 100 {
 		t.Errorf("%d and %d files", len(a), len(b))
