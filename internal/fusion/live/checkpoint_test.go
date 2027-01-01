@@ -75,13 +75,21 @@ func TestCheckpointsOnS3(t *testing.T) {
 		return o
 	}
 	total := len(read("/in")) + len(read("/out"))
-	fuse := func(to string, every int, until func(Progress) bool) {
+	// A run ends when it has taken stop files, or with stop 0 when it has
+	// taken all and is idle.
+	fuse := func(to string, every, stop int) {
 		c, cancel := context.WithTimeout(ctx, 10*time.Minute)
 		defer cancel()
+		onFile = func(n int) {
+			if stop > 0 && n >= stop {
+				cancel()
+			}
+		}
+		defer func() { onFile = nil }()
 		go func() {
-			for c.Err() == nil {
+			for c.Err() == nil && stop == 0 {
 				var p Progress
-				if b, err := store.Get(c, root+to+"/fusion.json"); err == nil && json.Unmarshal(b, &p) == nil && until(p) {
+				if b, err := store.Get(c, root+to+"/fusion.json"); err == nil && json.Unmarshal(b, &p) == nil && p.Files >= total && p.Idle {
 					cancel()
 				}
 				time.Sleep(50 * time.Millisecond)
@@ -94,17 +102,16 @@ func TestCheckpointsOnS3(t *testing.T) {
 			t.Fatal("it ended with", err)
 		}
 	}
-	all := func(p Progress) bool { return p.Files >= total && p.Idle }
-	fuse("/a", 0, all)
+	fuse("/a", 0, 0)
 	var from []string
 	onRestore = func(key string) { from = append(from, key) }
 	defer func() { onRestore = nil }()
-	fuse("/b", 1, func(p Progress) bool { return p.Files >= total/2 })
+	fuse("/b", 1, total/2)
 	if len(read("/b")["checkpoint"]) != 2 {
 		t.Errorf("%d checkpoints are kept, not 2", len(read("/b")["checkpoint"]))
 	}
-	fuse("/b", 1, func(p Progress) bool { return p.Files >= 3*total/4 })
-	fuse("/b", 1, all)
+	fuse("/b", 1, 3*total/4)
+	fuse("/b", 1, 0)
 	if len(from) != 2 {
 		t.Fatalf("the runs went on from %v", from)
 	}

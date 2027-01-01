@@ -488,6 +488,9 @@ func (r *runner) take(ctx context.Context, in, tracks *source, until time.Time) 
 				}
 			}
 			r.now.Files++
+			if onFile != nil {
+				onFile(r.now.Files)
+			}
 			if t := f.Available.Truncate(time.Minute); t.After(r.now.Until) {
 				r.now.Until = t
 			}

@@ -239,3 +239,7 @@ func (r *runner) taking(f feed.File) bool {
 
 // onRestore, if set, hears from which checkpoint a run goes on. For tests.
 var onRestore func(key string)
+
+// onFile, if set, hears how many files a run has taken, after each one. For
+// tests that stop a run at a given file, whatever the load of the machine.
+var onFile func(files int)
