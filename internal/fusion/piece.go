@@ -245,7 +245,10 @@ func (p *Piece) weigh(libs Libraries, tu Tune) {
 		}
 	}
 	n := float64(len(sides))
-	scale := effective(n, tu.Across) / n
+	scale := 1.0 // no looks: all came from pieces that had let their profiles go
+	if n > 0 {
+		scale = effective(n, tu.Across) / n
+	}
 	for i := range p.Looks {
 		p.Looks[i] *= scale
 	}
