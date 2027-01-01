@@ -1,6 +1,7 @@
 package fusion
 
 import (
+	"cmp"
 	"math"
 	"slices"
 	"time"
@@ -188,10 +189,9 @@ func (g *Graph) Record(e *Entity, trail *Piece) *Record {
 		r.Sides = append(r.Sides, Side{round(s.Az, 1), round(s.El, 1), s.N, round(s.RCS, 1)})
 	}
 	slices.SortFunc(r.Sides, func(a, b Side) int {
-		if a.Az+1000*a.El < b.Az+1000*b.El {
-			return -1
-		}
-		return 1
+		// Sides come from a map: ties must be broken, or two runs differ.
+		return cmp.Or(cmp.Compare(a.Az+1000*a.El, b.Az+1000*b.El), cmp.Compare(a.Az, b.Az), cmp.Compare(a.El, b.El),
+			cmp.Compare(a.N, b.N), cmp.Compare(a.RCS, b.RCS))
 	})
 	if s := e.Stream; s != nil {
 		r.Address, r.Reports = s.ID, len(s.Reports)
