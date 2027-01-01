@@ -52,23 +52,17 @@ func reads(c Region, v any) bool {
 	return true
 }
 
-// cellIDs stands in for the registry of IDs within one cell, until that of the
-// fusion can take over records of neighbours: public IDs carry the name of the
-// cell, so that cells never give one ID twice, and versions are counted for
-// each public ID, over what this cell wrote.
+// cellIDs says which IDs a cell has written. Each cell's engine has a registry
+// of its own, whose IDs carry the name of the cell, so that cells never give one
+// ID twice. An entity that crosses into another cell gets an ID there too: the
+// registry can take over the records of neighbours (Registry.Adopt), but that
+// is not yet wired here.
 type cellIDs struct {
 	Name     string         `json:"name"`
 	Versions map[string]int `json:"versions"` // by public ID, the last version written
 }
 
 func newCellIDs(name string) *cellIDs { return &cellIDs{Name: name, Versions: map[string]int{}} }
-
-func (c *cellIDs) id(engine string) string {
-	if engine == "" {
-		return ""
-	}
-	return c.Name + "." + engine
-}
 
 // where is the newest place of an entity.
 func where(e *fusion.Entity) (lon, lat float64, ok bool) {
@@ -83,31 +77,22 @@ func where(e *fusion.Entity) (lon, lat float64, ok bool) {
 	return 0, 0, false
 }
 
-// mine keeps the entities that the cell owns, and of those that ended the ones
-// that it wrote before.
-func (c *cellIDs) mine(r Region, changed []*fusion.Entity, gone []fusion.Gone) ([]*fusion.Entity, []fusion.Gone) {
-	var o []*fusion.Entity
-	for _, e := range changed {
-		if lon, lat, ok := where(e); ok && r.Owns(lon, lat) {
-			o = append(o, e)
+// mine keeps the versions of entities that the cell owns (their newest node
+// lies in it), and those of IDs that it wrote before and that end now.
+func (c *cellIDs) mine(r Region, news []fusion.Version) []fusion.Version {
+	var o []fusion.Version
+	for _, v := range news {
+		owned := false
+		if v.Entity != nil {
+			lon, lat, ok := where(v.Entity)
+			owned = ok && r.Owns(lon, lat)
+		} else {
+			owned = c.Versions[v.ID] > 0
+		}
+		if owned {
+			c.Versions[v.ID] = v.Version
+			o = append(o, v)
 		}
 	}
-	var g []fusion.Gone
-	for _, x := range gone {
-		if c.Versions[c.id(x.ID)] > 0 {
-			g = append(g, x)
-		}
-	}
-	return o, g
-}
-
-// public gives a record, and its track point if any, the public ID and the
-// next version.
-func (c *cellIDs) public(rec *fusion.Record, p *feed.TrackPoint) {
-	rec.Entity, rec.Into = c.id(rec.Entity), c.id(rec.Into)
-	c.Versions[rec.Entity]++
-	rec.Version = c.Versions[rec.Entity]
-	if p != nil {
-		p.ID = rec.Entity
-	}
+	return o
 }

@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jmbrittain25/multi-int-tracker/internal/feed"
 	"github.com/jmbrittain25/multi-int-tracker/internal/fusion"
 	"github.com/jmbrittain25/multi-int-tracker/internal/fusion/snap"
 )
@@ -129,16 +130,16 @@ func (w *writer) tell() {
 		}
 		files = append(files, string(b))
 	}
-	changed, gone := g.Changed()
-	for _, e := range changed {
-		trail := e.Trail()
-		put(g.Record(e, trail))
-		if trail != nil && len(e.Nodes) > 0 {
-			put(g.Point(e, trail, "confirmed"))
+	for _, v := range w.e.IDs.News() {
+		if v.Entity == nil {
+			put(v.Bare(time.UnixMilli(int64(g.Now * 1000)).UTC()))
+			continue
 		}
-	}
-	for _, x := range gone {
-		put(x)
+		trail := v.Entity.Trail()
+		put(g.Record(v.Entity, trail, &v, nil))
+		if trail != nil && len(v.Entity.Nodes) > 0 && v.Status == feed.EntityOpen {
+			put(g.Point(v.Entity, trail, v.ID, "confirmed"))
+		}
 	}
 	if c := w.e.Checks(); c != nil {
 		for _, f := range w.e.Findings() {

@@ -54,7 +54,7 @@ func (e *Entity) At(t float64) (k Kin, wait float64, ok bool) {
 		}
 		a = &n.B
 		p := n.Piece
-		for i == len(e.Nodes) && p != nil && p.next != nil && !p.next.known && p.next.Hits[0].Obs.T <= t {
+		for i == len(e.Nodes) && p != nil && p.next != nil && !p.next.known && len(p.next.Hits) > 0 && p.next.Hits[0].Obs.T <= t {
 			p = p.next // the tracker goes on with it, and the next round will check that
 		}
 		if p != nil && p.tip.T > a.T {

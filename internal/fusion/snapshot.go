@@ -30,6 +30,7 @@ var funcsSetAgain = []string{
 	typeOf[Config]() + ".Trace",
 	typeOf[Config]() + ".Told",
 	typeOf[Graph]() + ".warn",
+	typeOf[Registry]() + ".Horizon",
 }
 
 func typeOf[T any]() string {
@@ -118,6 +119,7 @@ func Restore(r io.Reader, cfg Config, l *Learned, libs Libraries) (*Engine, Snap
 		return nil, SnapshotStats{}, errors.New("snapshot: made with other settings")
 	}
 	e.Trace, e.Told = cfg.Trace, cfg.Told
+	e.IDs.Horizon = e.Graph.HorizonOf
 	if e.check != nil {
 		e.Graph.warn = e.check.Warnings
 	}

@@ -11,54 +11,16 @@ import (
 	"github.com/jmbrittain25/multi-int-tracker/internal/wire"
 )
 
-// Record is one version of what the memory holds of an entity. Every match in it
-// can be taken back: the next version then simply lacks it.
-type Record struct {
-	Entity  string    `json:"entity"`
-	Version int       `json:"version"`
-	Issued  time.Time `json:"issued"`
-	Status  string    `json:"status"`         // open, or merged if it turned out to be another one
-	Into    string    `json:"into,omitempty"` // the entity that most of it went to
-
-	Domain    string       `json:"domain"`
-	Classes   []feed.Guess `json:"classes"`
-	Length    float64      `json:"length_m"`
-	Sigma     float64      `json:"length_sigma_m"`
-	Name      string       `json:"name,omitempty"`
-	Address   string       `json:"address,omitempty"`
-	AddressP  float64      `json:"address_probability,omitempty"`
-	FirstSeen time.Time    `json:"first_seen"`
-	LastSeen  time.Time    `json:"last_seen"`
-
-	Parts    []Part     `json:"parts"`
-	Emitters []Print    `json:"emitters,omitempty"`
-	Images   []string   `json:"images,omitempty"`
-	Reports  int        `json:"reports"`
-	Warnings []string   `json:"warnings,omitempty"` // what is wrong with what it says of itself
-	Loose    []string   `json:"detections_without_track,omitempty"`
-	Sides    []Side     `json:"radar_looks,omitempty"` // by side, over all passes
-	Path     []PathItem `json:"path"`                  // smoothed with all that is known by now
-	Library  string     `json:"library,omitempty"`     // ID of the library of radar signatures
-}
+// Record is one version of what the memory holds of an entity, under its
+// public ID (see Registry). Every match in it can be taken back: the next
+// version then simply lacks it.
+type Record = feed.EntityRecord
 
 // Part is one stretch of one of the tracker's tracks.
-type Part struct {
-	Track string    `json:"track"`
-	Part  int       `json:"part"`
-	From  time.Time `json:"from"`
-	To    time.Time `json:"to"`
-	Hits  int       `json:"detections"`
-	Prob  float64   `json:"probability"` // that it follows the part before it in this list
-}
+type Part = feed.EntityPart
 
 // PathItem is one place of the history.
-type PathItem struct {
-	T     int64   `json:"t"`
-	Lon   float64 `json:"lon"`
-	Lat   float64 `json:"lat"`
-	Speed float64 `json:"speed_mps"`
-	Sigma float64 `json:"sigma_m"` // of the place, per axis
-}
+type PathItem = feed.EntityPlace
 
 func clock(t float64) time.Time { return time.UnixMilli(int64(math.Round(t * 1000))).UTC() }
 
@@ -67,59 +29,8 @@ func round(x float64, n int) float64 {
 	return math.Round(x*p) / p
 }
 
-// Changed lists the entities that took in or lost something since the last call,
-// and those that are gone.
-func (g *Graph) Changed() (changed []*Entity, gone []Gone) {
-	for _, e := range g.sorted() {
-		t := told{version: g.told[e].version}
-		t.sum, t.build = e.fingerprint()
-		if g.warn != nil && e.Stream != nil {
-			for _, w := range g.warn(e.Stream.ID) { // a new doubt is news of its own
-				for i := range len(w) {
-					t.sum = (t.sum ^ uint64(w[i])) * 1099511628211
-				}
-			}
-		}
-		if was, ok := g.told[e]; ok && was.sum == t.sum {
-			continue
-		}
-		if len(e.Nodes) > 0 {
-			t.node = e.Nodes[0]
-		}
-		if e.Stream != nil {
-			t.stream = e.Stream
-		}
-		g.told[e] = t
-		changed = append(changed, e)
-	}
-	for e, t := range g.told {
-		if g.Entities[e] {
-			continue
-		}
-		into := ""
-		if t.node != nil {
-			into = t.node.ent.ID
-		} else if t.stream != nil {
-			into = t.stream.ent.ID
-		}
-		gone = append(gone, Gone{e.ID, into, t.version})
-		delete(g.told, e)
-	}
-	slices.SortFunc(gone, func(a, b Gone) int {
-		if a.ID < b.ID {
-			return -1
-		}
-		return 1
-	})
-	return
-}
-
-// Gone is an entity that turned out to be another one.
-type Gone struct {
-	ID, Into string
-	Version  int
-}
-
+// told was what the outside knew of an entity, by pointer. The Registry keeps
+// that now, by public ID.
 type told struct {
 	sum, build uint64
 	version    int
@@ -150,19 +61,32 @@ func (e *Entity) fingerprint() (sum, build uint64) {
 	return build*k ^ n, build
 }
 
-// Record writes down what is known of an entity. trail is that of the entity.
-func (g *Graph) Record(e *Entity, trail *Piece) *Record {
+// Record writes down what is known of an entity, as version v of its public
+// ID. trail is that of the entity. s are the settings that apply; without
+// them, the record says that only the time to forget did.
+func (g *Graph) Record(e *Entity, trail *Piece, v *Version, s *Settings) *Record {
 	b := g.Beliefs(e)
 	from, to := e.Span()
-	t := g.told[e]
-	t.version++
-	g.told[e] = t
-	r := &Record{Entity: e.ID, Version: t.version, Issued: clock(g.Now), Status: "open", Domain: e.Domain().String(), Classes: b.Guesses(),
-		Length: round(b.Length, 1), Sigma: round(b.Sigma, 1), FirstSeen: clock(from), LastSeen: clock(to), Parts: []Part{}, Library: g.Library}
+	r := v.record(clock(g.Now))
+	if s == nil {
+		s = g.Settings
+	}
+	if s != nil {
+		r.Settings = s.For(e.Domain(), b.Class).Entity()
+	} else {
+		r.Settings = &feed.EntitySettings{Level: "global", Horizon: g.Forget}
+	}
+	r.Domain, r.Classes, r.Length, r.Sigma = e.Domain().String(), b.Guesses(), round(b.Length, 1), round(b.Sigma, 1)
+	r.FirstSeen, r.LastSeen, r.Library = clock(from), clock(to), g.Library
 	for i := range r.Classes {
 		r.Classes[i].Prob = round(r.Classes[i].Prob, 4)
 	}
 	sides := map[[2]int]*Side{}
+	emit := func(ps []Print) {
+		for _, p := range ps {
+			r.Emitters = append(r.Emitters, feed.EntityEmitter{Type: p.Type, Freq: p.Freq, SF: p.SF, PRI: p.PRI, SP: p.SP, ID: p.ID, Confidence: p.Confidence})
+		}
+	}
 	for _, n := range e.Nodes {
 		if n.Image != nil {
 			r.Images = append(r.Images, n.ID)
@@ -172,7 +96,7 @@ func (g *Graph) Record(e *Entity, trail *Piece) *Record {
 			if !known {
 				c = 1
 			}
-			r.Parts = append(r.Parts, Part{p.Track, p.Part, clock(n.A.T), clock(n.B.T), len(p.Hits), round(c, 2)})
+			r.Parts = append(r.Parts, Part{Track: p.Track, Part: p.Part, From: clock(n.A.T), To: clock(n.B.T), Hits: len(p.Hits), Prob: round(c, 2)})
 			for _, s := range p.Sides {
 				k := [2]int{int(s.Az / 15), int(s.El / 15)}
 				o := sides[k]
@@ -184,12 +108,12 @@ func (g *Graph) Record(e *Entity, trail *Piece) *Record {
 				o.Az, o.El, o.RCS, o.N = o.Az+w*(s.Az-o.Az), o.El+w*(s.El-o.El), o.RCS+w*(s.RCS-o.RCS), o.N+s.N
 			}
 		}
-		r.Emitters = append(r.Emitters, n.Prints...)
+		emit(n.Prints)
 	}
 	for _, s := range sides {
-		r.Sides = append(r.Sides, Side{round(s.Az, 1), round(s.El, 1), s.N, round(s.RCS, 1)})
+		r.Sides = append(r.Sides, feed.EntitySide{Az: round(s.Az, 1), El: round(s.El, 1), N: s.N, RCS: round(s.RCS, 1)})
 	}
-	slices.SortFunc(r.Sides, func(a, b Side) int {
+	slices.SortFunc(r.Sides, func(a, b feed.EntitySide) int {
 		// Sides come from a map: ties must be broken, or two runs differ.
 		return cmp.Or(cmp.Compare(a.Az+1000*a.El, b.Az+1000*b.El), cmp.Compare(a.Az, b.Az), cmp.Compare(a.El, b.El),
 			cmp.Compare(a.N, b.N), cmp.Compare(a.RCS, b.RCS))
@@ -200,7 +124,7 @@ func (g *Graph) Record(e *Entity, trail *Piece) *Record {
 			r.Name = s.last.Name
 		}
 		r.AddressP = round(s.chance(), 2)
-		r.Emitters = append(r.Emitters, s.Prints...)
+		emit(s.Prints)
 		if g.warn != nil {
 			r.Warnings = g.warn(s.ID)
 		}
@@ -228,7 +152,7 @@ func thin(p []Kin) []PathItem {
 			}
 		}
 		last = k
-		o = append(o, PathItem{int64(k.T * 1000), round(k.Lon, 6), round(k.Lat, 6), round(k.Speed(), 2), round(math.Sqrt((k.P[0][0]+k.P[1][1])/2), 1)})
+		o = append(o, PathItem{T: int64(k.T * 1000), Lon: round(k.Lon, 6), Lat: round(k.Lat, 6), Speed: round(k.Speed(), 2), Sigma: round(math.Sqrt((k.P[0][0]+k.P[1][1])/2), 1)})
 	}
 	return o
 }
@@ -245,12 +169,13 @@ func (s *Stream) chance() float64 {
 	return float64(s.counts[s.ent]) / float64(n)
 }
 
-// Point is the newest state of an entity in the format of track files.
-func (g *Graph) Point(e *Entity, trail *Piece, status string) feed.TrackPoint {
+// Point is the newest state of an entity in the format of track files, under
+// its public ID.
+func (g *Graph) Point(e *Entity, trail *Piece, id, status string) feed.TrackPoint {
 	k := *trail.End()
 	b := g.Beliefs(e)
 	p := feed.TrackPoint{Classes: b.Guesses(), Status: status, Library: g.Library}
-	p.ID, p.Issued, p.Kind = e.ID, int64(g.Now*1000), e.Domain()
+	p.ID, p.Issued, p.Kind = id, int64(g.Now*1000), e.Domain()
 	if s := e.Stream; s != nil {
 		p.Names = []string{s.ID}
 		if s.last != nil {

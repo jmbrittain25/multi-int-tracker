@@ -28,6 +28,7 @@ type Hit struct {
 	arrived float64
 	next    float64 // when to look for its entity again
 	bogus   float64 // probability of a false alarm, by the gate
+	left    *Piece  // that it was withdrawn from, until another track names it
 }
 
 func seconds(t time.Time) float64 { return float64(t.UnixMilli()) / 1000 }
@@ -72,6 +73,11 @@ type Piece struct {
 	next  *Piece // the part of its track that comes after it
 	steps []Step
 	tip   Kin // of a plain filter over the hits, to judge the next one
+	// released says that the profiles are gone: what they said stays, even if
+	// the tracker takes detections away later.
+	released bool
+	moved    bool           // the tracker took detections away, or gave some that another track had
+	lostTo   map[string]int // pieces that the tracker gave detections of this one to
 }
 
 func (p *Piece) Start() *Kin { return &p.Path[0] }
@@ -167,6 +173,7 @@ type Side struct {
 
 // release frees the profiles once no more hits will come. What they said stays.
 func (p *Piece) release() {
+	p.released = true
 	for _, h := range p.Hits {
 		h.raw, h.look, h.ev = nil, nil, nil
 	}
@@ -193,6 +200,9 @@ func (p *Piece) weigh(libs Libraries, tu Tune) {
 	}
 	sides := map[int]*side{}
 	for i, h := range p.Hits {
+		if h.raw == nil {
+			continue // its profile was let go in a piece that it left
+		}
 		// The course becomes clearer as the piece grows: look again if it moved.
 		k := &p.Path[i]
 		course, doubt := k.Course(), k.CourseDoubt()
@@ -235,7 +245,10 @@ func (p *Piece) weigh(libs Libraries, tu Tune) {
 		}
 	}
 	n := float64(len(sides))
-	scale := effective(n, tu.Across) / n
+	scale := 1.0 // no looks: all came from pieces that had let their profiles go
+	if n > 0 {
+		scale = effective(n, tu.Across) / n
+	}
 	for i := range p.Looks {
 		p.Looks[i] *= scale
 	}
@@ -300,9 +313,12 @@ type Cut struct {
 	// Close is how near the next best choice of the tracker must have been, if the
 	// tracker says so.
 	Close float64
+	// Hold is how long, in seconds, the tracker may still move a detection that
+	// it named: to another track, or away. Later changes of mind are not followed.
+	Hold float64
 }
 
-var DefaultCut = Cut{Gap: [4]float64{400, 400, 1200, 240}, Odd: 25, Most: 400, Close: 1}
+var DefaultCut = Cut{Gap: [4]float64{400, 400, 1200, 240}, Odd: 25, Most: 400, Close: 1, Hold: 3600}
 
 // splitAt decides whether hit h opens a new piece after p.
 func (c *Cut) splitAt(p *Piece, h *Hit) bool {
@@ -327,10 +343,16 @@ func (p *Piece) lead(i int) {
 	p.tip.Update(o)
 }
 
-// Finish brings path and evidence up to date with the hits.
+// Finish brings path and evidence up to date with the hits. Once the profiles
+// are released, only the path is.
 func (p *Piece) Finish(libs Libraries, tu Tune) {
+	if len(p.Hits) == 0 {
+		return
+	}
 	p.follow()
-	p.weigh(libs, tu)
+	if !p.released {
+		p.weigh(libs, tu)
+	}
 }
 
 // Around is the state at a time, and how far that is from the nearest hit.
