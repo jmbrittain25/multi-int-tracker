@@ -33,7 +33,8 @@ import (
 // JSON file, kept like the trust in the feeds.
 type SettingsState struct {
 	Version int               `json:"version"`
-	At      float64           `json:"at"` // data time of the newest evidence, Unix seconds
+	At      float64           `json:"at"`   // data time of the newest evidence, Unix seconds
+	Span    float64           `json:"span"` // seconds of data seen, over all runs
 	Levels  map[string]*Tally `json:"levels"`
 	Learned map[string]Learnt `json:"learned"` // what follows from it, for people to read
 }
@@ -60,6 +61,10 @@ var GapEdges = func() []float64 {
 
 const joinBins = 10
 
+// leastSpan is how much data must have been seen to learn a horizon: before,
+// long gaps have had no time to show.
+const leastSpan = 12 * 3600
+
 func newTally() *Tally {
 	return &Tally{Gaps: make([]float64, len(GapEdges)), Stated: make([]float64, joinBins), Right: make([]float64, joinBins), Sum: make([]float64, joinBins)}
 }
@@ -70,6 +75,7 @@ type Tuner struct {
 	set   *Settings
 	next  float64 // data time of the next update
 	began float64 // data time of the first round
+	last  float64 // and of the last update
 	// Counted says how many samples went in: return gaps and judged joins.
 	Counted [2]int
 	// Freeze keeps the learned settings as they were at the start.
@@ -81,7 +87,7 @@ type Tuner struct {
 func NewTuner(s *Settings, before *SettingsState) *Tuner {
 	t := &Tuner{set: s, State: &SettingsState{Version: settingsVersion, Levels: map[string]*Tally{}}}
 	if before != nil && before.Version == settingsVersion {
-		t.State.At = before.At
+		t.State.At, t.State.Span = before.At, before.Span
 		for k, v := range before.Levels {
 			c := &Tally{slices.Clone(v.Gaps), slices.Clone(v.Stated), slices.Clone(v.Right), slices.Clone(v.Sum)}
 			if len(c.Gaps) == len(GapEdges) && len(c.Stated) == joinBins && len(c.Right) == joinBins && len(c.Sum) == joinBins {
@@ -212,6 +218,8 @@ func (t *Tuner) Run(g *Graph, now float64) bool {
 			}
 		}
 	}
+	t.State.Span += now - max(t.last, t.began)
+	t.last = now
 	t.State.At = max(t.State.At, now)
 	if t.Freeze {
 		return false
@@ -273,7 +281,7 @@ func (t *Tuner) derive() {
 		right[i] = r
 		var x Learnt
 		x.Gaps, x.Joins = round(own, 1), round(judged, 1)
-		if own >= l.Least {
+		if own >= l.Least && t.State.Span >= leastSpan {
 			x.Horizon = clamp(quantile(gaps[i], l.HorizonQuantile), float64(l.Horizons[0]), float64(l.Horizons[1]))
 			x.Horizon = math.Round(x.Horizon/60) * 60
 		}

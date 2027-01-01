@@ -129,6 +129,7 @@ func TestTunerLearns(t *testing.T) {
 	}
 	// Joins are right more often than stated: the threshold may go down.
 	judge("global", []float64{500, 100, 100, 100, 100, 100, 100, 100, 100, 1000}, []float64{5, 10, 40, 60, 75, 85, 90, 95, 98, 990})
+	tu.State.Span = leastSpan
 	tu.derive()
 	g, m, c := tu.State.Learned["global"], tu.State.Learned["domain:maritime"], tu.State.Learned["class:tanker"]
 	if !(m.Horizon > g.Horizon) || m.Horizon < 3*3600 {
