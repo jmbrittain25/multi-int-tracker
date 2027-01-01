@@ -74,7 +74,7 @@ func eval(ctx context.Context, fs *flag.FlagSet, args []string) error {
 	fs.Float64Var(&l.Strays, "strays", l.Strays, "how many more things there are that no entity explains")
 	model := fs.String("learned", "", "learned numbers to use, instead of those that come with the program")
 	idsOut := fs.String("ids", "", "write here how public IDs, the sampler's own and the tracker's held up over time, as JSON")
-	hold := fs.Int("id-hold", 1, "rounds that a merge or split must be seen before it is published")
+	hold := fs.Int("id-hold", 2, "rounds that a merge or split must be seen before it is published")
 	records := fs.String("records", "", "write here every version of every entity, one JSON record a line, as fusion run would")
 	trace := fs.Bool("ids-trace", false, "with -ids, keep every sample and every change of identity")
 	holdNew := fs.Int("id-hold-new", 1, "rounds that an entity made only of what is new must be seen before it has an ID")

@@ -23,7 +23,9 @@ type ids struct {
 
 func newIDs(t *testing.T) *ids {
 	g := NewGraph(Trained(), Uses{})
-	return &ids{t, g, NewRegistry("E"), map[string]*Node{}}
+	r := NewRegistry("E")
+	r.Hold = 1
+	return &ids{t, g, r, map[string]*Node{}}
 }
 
 // node is a piece of a track with so many detections, seen from t on.

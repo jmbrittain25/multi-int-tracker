@@ -76,7 +76,10 @@ type Registry struct {
 	byID  map[string]*Entity
 	held  map[string]map[string]bool // by ID, the members whose home it is
 	nodes map[string]*Node
-	news  []Version
+	// streams that were in entities: one whose address turned out to be
+	// another's still points to the entity that has that one now
+	streams map[string]*Stream
+	news    []Version
 	// horizons are those of entities as they were
 	horizons map[*Entity]horizonOf
 }
@@ -114,7 +117,7 @@ type Event struct {
 }
 
 func NewRegistry(prefix string) *Registry {
-	return &Registry{Prefix: prefix, Hold: 1, HoldNew: 1, IDs: map[string]*Identity{}, Homes: map[string]string{}, Of: map[string]string{}, Aliases: map[string]string{}}
+	return &Registry{Prefix: prefix, Hold: 2, HoldNew: 1, IDs: map[string]*Identity{}, Homes: map[string]string{}, Of: map[string]string{}, Aliases: map[string]string{}}
 }
 
 // News are the versions that the last update made, in order of ID.
@@ -201,7 +204,7 @@ func (r *Registry) newID() string {
 func (r *Registry) prepare(g *Graph) {
 	r.ready = true
 	r.of, r.byID, r.held, r.nodes = map[*Entity]string{}, map[string]*Entity{}, map[string]map[string]bool{}, map[string]*Node{}
-	r.horizons = map[*Entity]horizonOf{}
+	r.horizons, r.streams = map[*Entity]horizonOf{}, map[string]*Stream{}
 	for k, id := range r.Homes {
 		if r.held[id] == nil {
 			r.held[id] = map[string]bool{}
@@ -235,7 +238,11 @@ func (r *Registry) node(g *Graph, key string) *Node {
 // is gone.
 func (r *Registry) where(g *Graph, key string) (*Entity, float64) {
 	if key[0] == '@' {
-		if s := g.Streams[key[1:]]; s != nil && s.ent != nil && g.Entities[s.ent] {
+		s := g.Streams[key[1:]]
+		if s == nil {
+			s = r.streams[key[1:]]
+		}
+		if s != nil && s.ent != nil && g.Entities[s.ent] {
 			return s.ent, streamWeight
 		}
 		return nil, 0
@@ -337,6 +344,9 @@ func (r *Registry) Update(g *Graph) []Version {
 		sums[e] = sum
 		for _, n := range e.Nodes {
 			r.nodes[n.ID] = n
+		}
+		if e.Stream != nil {
+			r.streams[e.Stream.ID] = e.Stream
 		}
 		id := r.of[e]
 		if id != "" && r.byID[id] == e && r.IDs[id].Build == build {
