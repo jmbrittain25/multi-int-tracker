@@ -373,6 +373,9 @@ it stays at 2, which has the best identity F1.
 - **Everything is simulated, and the library is too good.** The RCS and HRR library comes from
   the same reflection model that the simulator uses. Real features will be worth less at
   first. The test with the wrong library shows how much less, and that it can recover.
+  [LIBRARY.md](LIBRARY.md) measures it with a library from physics, taught by self reports,
+  which is now the default: identities stay (F1 0.809 against 0.812 behind the MHT), the class
+  is right for 83 % of detections instead of 96 %, and lengths are off by 11 % instead of 6 %.
 - **The baseline is not your tracker.** It is this repository's own simple one, not an MHT. A
   good MHT breaks fewer tracks, so expect a smaller gain than here.
 - **Some numbers come from simulated truth**: motion, weights and flags were learned from one
