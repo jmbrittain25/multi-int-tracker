@@ -5,6 +5,8 @@ import (
 	"math"
 	"testing"
 
+	"github.com/jmbrittain25/multi-int-tracker/internal/feed"
+	"github.com/jmbrittain25/multi-int-tracker/internal/feedtracker"
 	"github.com/jmbrittain25/multi-int-tracker/internal/geo"
 )
 
@@ -96,22 +98,7 @@ func TestCrossing(t *testing.T) {
 // basic tracker does for good. The next looks show that it went elsewhere,
 // and the MHT changes its mind.
 func TestChangesMind(t *testing.T) {
-	s := newScene(3)
-	var xs []*thing
-	// The radar looks from the north-west: a course mirrored about the line of
-	// sight has the same speed towards it.
-	sight := math.Atan2(3, -4)
-	for i := range 20 {
-		lon, lat := 26+float64(i%5)*0.4, 33+float64(i/5)*0.4
-		x := &thing{name: fmt.Sprint("x", i), mode: "maritime", lon: lon, lat: lat, speed: 8, course: math.Pi / 2, until: 1500}
-		px, py := geo.Step(lon, lat, 8*1800+1000, 0)
-		c := 2*sight - math.Pi/2
-		y := &thing{name: fmt.Sprint("y", i), mode: "maritime", speed: 8, course: c, from: 1800}
-		y.lon, y.lat = geo.Step(px, py, -8*1800*math.Sin(c), -8*1800*math.Cos(c))
-		xs = append(xs, x, y)
-	}
-	s.play(xs, 0, 4800, 300, 1)
-	order(s.items)
+	s, xs := takeover()
 	g, _, _ := s.judge(final(t, run(gnn(), s.items)))
 	tr := mhtOf(t, Config{})
 	ps := run(tr, s.items)
@@ -124,5 +111,81 @@ func TestChangesMind(t *testing.T) {
 		if tracks[x.name] != 1 {
 			t.Errorf("%s has %d tracks", x.name, tracks[x.name])
 		}
+	}
+}
+
+// takeover is the scene of TestChangesMind.
+func takeover() (*scene, []*thing) {
+	s := newScene(3)
+	var xs []*thing
+	sight := math.Atan2(3, -4)
+	for i := range 20 {
+		lon, lat := 26+float64(i%5)*0.4, 33+float64(i/5)*0.4
+		x := &thing{name: fmt.Sprint("x", i), mode: "maritime", lon: lon, lat: lat, speed: 8, course: math.Pi / 2, until: 1500}
+		px, py := geo.Step(lon, lat, 8*1800+1000, 0)
+		c := 2*sight - math.Pi/2
+		y := &thing{name: fmt.Sprint("y", i), mode: "maritime", speed: 8, course: c, from: 1800}
+		y.lon, y.lat = geo.Step(px, py, -8*1800*math.Sin(c), -8*1800*math.Cos(c))
+		xs = append(xs, x, y)
+	}
+	s.play(xs, 0, 4800, 300, 1)
+	order(s.items)
+	return s, xs
+}
+
+// counting is a feature state that knows what made each detection, as a
+// perfect library would; it counts its copies.
+type counting struct {
+	truth  map[string]string
+	of     string
+	clones *int
+}
+
+func (c *counting) New() feedtracker.FeatureState { return &counting{truth: c.truth, clones: c.clones} }
+func (c *counting) Compare(d *feed.Detection, _, _ float64) float64 {
+	if c.of == c.truth[d.ID] {
+		return 10
+	}
+	return -10
+}
+func (c *counting) Take(d *feed.Detection, _, _ float64)   { c.of = c.truth[d.ID] }
+func (c *counting) Alike(feedtracker.FeatureState) float64 { return 0 }
+func (c *counting) Join(feedtracker.FeatureState)          {}
+func (c *counting) Say() ([]feed.Guess, float64, float64)  { return nil, 0, 0 }
+func (c *counting) Clone() feedtracker.FeatureState {
+	*c.clones++
+	o := *c
+	return &o
+}
+
+// plain can not be copied.
+type plain struct{ feedtracker.FeatureState }
+
+func (p *plain) New() feedtracker.FeatureState { return p }
+
+// Features join the score and live in every leaf: features that tell things
+// apart spare the MHT its change of mind. States that can not be copied are
+// refused.
+func TestFeatureHooks(t *testing.T) {
+	s, _ := takeover()
+	clones := 0
+	tr := mhtOf(t, Config{Features: &counting{truth: s.truth, clones: &clones}})
+	m, given, _ := s.judge(final(t, run(tr, s.items)))
+	t.Logf("with features: wrong %d of %d, withdrawn %d, copies %d", m, given, tr.Stats.Withdrawn, clones)
+	if m > 0 || tr.Stats.Withdrawn > 0 || clones == 0 {
+		t.Errorf("features should decide at once")
+	}
+	scored := mhtOf(t, Config{Scorer: func(track string, d *feed.Detection, _, _ float64) float64 {
+		if s.truth["mti-"+track[1:]] == s.truth[d.ID] {
+			return 10
+		}
+		return -10
+	}})
+	m, _, _ = s.judge(final(t, run(scored, s.items)))
+	if m > 0 || scored.Stats.Withdrawn > 0 {
+		t.Errorf("with a scorer: wrong %d, withdrawn %d", m, scored.Stats.Withdrawn)
+	}
+	if _, err := New(Config{Features: &plain{}}); err == nil {
+		t.Error("feature states without Clone must be refused")
 	}
 }
