@@ -8,6 +8,7 @@ import (
 	"github.com/jmbrittain25/multi-int-tracker/internal/hrr"
 	"github.com/jmbrittain25/multi-int-tracker/internal/hrr/models"
 	"github.com/jmbrittain25/multi-int-tracker/internal/hrr/nn"
+	"github.com/jmbrittain25/multi-int-tracker/internal/wire"
 )
 
 // The scorers of internal/hrr, which read the range profile of one look
@@ -35,16 +36,14 @@ func (Prob) Prob(d *feed.Detection) float64 {
 	return hrr.NoiseProb(&l)
 }
 
-// probPriors are the shares of noise of each mode that hrr's noiseprob.json
-// was fitted at ("Prior" of each mode there; a test holds them to it).
-var probPriors = map[string]float64{"ground": 0.008339, "maritime": 0.0023, "air": 0.290402}
-
-// Prior is the share of noise of the mode of d in the data of the fit.
+// Prior is the share of noise of the mode of d in the data that hrr's noise
+// model was fitted on ("Prior" of each mode in models/noiseprob.json).
 func (Prob) Prior(d *feed.Detection) float64 {
-	if p, ok := probPriors[d.Mode]; ok {
-		return p
+	k := wire.ParseKind(d.Mode)
+	if k == wire.Unknown || int(k) >= len(hrr.NoiseModel.Modes) {
+		k = wire.Ground
 	}
-	return probPriors["ground"]
+	return hrr.NoiseModel.Modes[k].Prior
 }
 
 // Calibrated turns the score of another scorer into a probability: the share

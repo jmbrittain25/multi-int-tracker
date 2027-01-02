@@ -164,8 +164,8 @@ func TestProbPriors(t *testing.T) {
 		t.Fatal(err)
 	}
 	for k, mode := range []string{"", "ground", "maritime", "air"} {
-		if mode != "" && (m.Modes[k].Prior != probPriors[mode] || m.Modes[k].Prior == 0) {
-			t.Errorf("%s: the file says %g, the gate %g", mode, m.Modes[k].Prior, probPriors[mode])
+		if got := (Prob{}).Prior(&feed.Detection{Mode: mode}); mode != "" && (m.Modes[k].Prior != got || got <= 0 || got >= 1) {
+			t.Errorf("%s: the file says %g, the gate %g", mode, m.Modes[k].Prior, got)
 		}
 	}
 }
