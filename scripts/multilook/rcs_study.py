@@ -69,7 +69,7 @@ def extent(p, n, bin_m, mode, rel_db=20.0):
     gap = int(np.ceil(max(GAPS[mode], min(60.0, likely / 4)) / bin_m))
     above = np.flatnonzero(p > least)
     if len(above) == 0:
-        return 0.0
+        return 0.0, top, top
     k = np.searchsorted(above, top)
     if k >= len(above) or above[k] != top:
         above = np.sort(np.append(above, top))
@@ -79,7 +79,7 @@ def extent(p, n, bin_m, mode, rel_db=20.0):
     first = above[left[-1] + 1] if len(left) else above[0]
     right = np.flatnonzero(d[k:] > gap)
     last = above[k + right[0]] if len(right) else above[-1]
-    return float(last - first + 1) * bin_m
+    return float(last - first + 1) * bin_m, int(first), int(last)
 
 
 def prepare(p, n, bin_m):
@@ -116,31 +116,39 @@ def resample(prep, bin_m):
 
 def load(path, cache):
     if os.path.exists(cache):
-        return dict(np.load(cache, allow_pickle=True).items())
+        D = dict(np.load(cache, allow_pickle=True).items())
+        if "fill" in D:
+            return D
     log("reading", path)
     z = np.load(path)
     keep = ["t", "sensor", "pass", "mode", "lon", "lat", "snr_db", "rcs_dbsm", "rcs_sigma_db", "grazing_deg",
             "bandwidth_hz", "resolution_m", "bin_m", "noise_dbsm", "entity", "noise", "note", "true_class",
             "true_length_m", "true_width_m", "true_aspect_deg", "track", "track_course_sigma_deg", "est_aspect_deg",
             "class_domain", "entity_class", "entity_length_m", "entity_width_m", "note_names", "class_names",
-            "prof_start", "range_rate_mps"]
+            "prof_start", "range_rate_mps", "pfa"]
     D = {k: z[k] for k in keep}
     prof, ps = z["profile"], z["prof_start"]
     n = len(D["t"])
     ext = np.zeros(n, np.float32)
     peak_share = np.zeros(n, np.float32)  # strongest bin over all above the noise
     nstrong = np.zeros(n, np.int32)
+    fill = np.zeros(n, np.float32)  # share of the chip above the noise
+    even = np.zeros(n, np.float32)  # spread of power over the extent, std over mean
     preps = np.empty(n, dtype=object)
     for i in range(n):
         p = 10 ** (prof[ps[i]:ps[i + 1]].astype(np.float64) / 10)
         nz = 10 ** (float(D["noise_dbsm"][i]) / 10)
         b = float(D["bin_m"][i])
-        ext[i] = extent(p, nz, b, int(D["mode"][i]))
+        ext[i], first, last = extent(p, nz, b, int(D["mode"][i]))
         clean = np.clip(p - nz, 0, None)
+        fill[i] = np.mean(p > 4.6 * nz)
+        seg = clean[first:last + 1]
+        even[i] = seg.std() / max(seg.mean(), 1e-12) if len(seg) > 1 else 0.0
         peak_share[i] = clean.max() / max(clean.sum(), 1e-12)
         nstrong[i] = int(np.sum(p > 6 * nz))
         preps[i] = prepare(p, nz, b)
     D["extent_m"], D["peak_share"], D["n_strong"], D["prep"] = ext, peak_share, nstrong, preps
+    D["fill"], D["even"] = fill, even
     np.savez(cache, **D)
     log("features of", n, "looks")
     return D
@@ -284,26 +292,50 @@ class Alike:
 # ---------------------------------------------------------------- measures
 
 
-def auc(score, y, cluster=None, reps=200, most=150000):
-    """ROC AUC with a 90 % bootstrap interval over clusters (entities)."""
+ECLASS = None  # class of each entity, set by main
+DOMAIN_OF_CLASS = None
+
+
+def balance(y, strata):
+    """Weights that give the negatives the same mix of strata as the positives;
+    strata without both are left out. Without this, a score could win by telling
+    a ship from a car rather than one ship from another."""
+    u, inv = np.unique(strata, return_inverse=True)
+    pc = np.bincount(inv[y], minlength=len(u)).astype(float)
+    nc = np.bincount(inv[~y], minlength=len(u)).astype(float)
+    both = (pc > 0) & (nc > 0)
+    w = np.where(y, 1.0, pc[inv] / np.maximum(nc[inv], 1) * nc[both].sum() / max(pc[both].sum(), 1))
+    return w * both[inv]
+
+
+def auc(score, y, cluster=None, strata="class", reps=200, most=150000):
+    """ROC AUC with a 90 % bootstrap interval over clusters (entities). cluster
+    holds the entity of each pair; with strata "class" or "domain" the negatives
+    are weighted to the positives' mix of the entity's class or domain."""
     score, y = np.asarray(score, float), np.asarray(y, bool)
     ok = np.isfinite(score)
     score, y = score[ok], y[ok]
     if cluster is not None:
         cluster = np.asarray(cluster)[ok]
-    npos, nneg = int(y.sum()), int((~y).sum())
-    if npos < 5 or nneg < 5:
-        return dict(auc=None, lo=None, hi=None, pos=npos, neg=nneg)
     if len(y) > most:
         s = RNG.choice(len(y), most, replace=False)
         score, y = score[s], y[s]
         cluster = cluster[s] if cluster is not None else None
-    a = roc_auc_score(y, score)
+    w0 = np.ones(len(y))
+    if cluster is not None and strata is not None:
+        st = ECLASS[cluster]
+        if strata == "domain":
+            st = DOMAIN_OF_CLASS[st]
+        w0 = balance(y, st)
+    npos, nneg = int((y & (w0 > 0)).sum()), int((~y & (w0 > 0)).sum())
+    if npos < 5 or nneg < 5:
+        return dict(auc=None, lo=None, hi=None, pos=npos, neg=nneg)
+    a = roc_auc_score(y, score, sample_weight=w0)
     vals = []
     if cluster is not None:
         u, inv = np.unique(cluster, return_inverse=True)
         for _ in range(reps):
-            w = np.bincount(RNG.integers(0, len(u), len(u)), minlength=len(u))[inv]
+            w = w0 * np.bincount(RNG.integers(0, len(u), len(u)), minlength=len(u))[inv]
             if (w[y] > 0).any() and (w[~y] > 0).any():
                 vals.append(roc_auc_score(y, score, sample_weight=w))
     lo, hi = (np.percentile(vals, [5, 95]) if vals else (np.nan, np.nan))
@@ -388,6 +420,11 @@ def q1(D, R):
             s["ci"] = [round(float(v), 2) for v in boot_median(d["drcs"][m])]
             rows.append(dict(lo=lo, hi=hi, **s))
         out["vs_aspect_" + lab] = rows
+    dom = D["dom"][a]
+    for key, lab in [("dat", "true"), ("dae", "est")]:
+        out["vs_aspect_" + lab + "_by_domain"] = {
+            DOMAINS[k]: [dict(lo=lo, hi=hi, **spread(d["drcs"][base & (dom == k) & (d[key] >= lo) & (d[key] < hi)]))
+                         for lo, hi in zip(edges[:-1], edges[1:])] for k in range(3)}
     # Same side against the mirror side at the same folded aspect.
     m = base & (d["dat"] < 5)
     out["same_side"] = spread(d["drcs"][m & (d["side"] < 5)])
@@ -410,7 +447,6 @@ def q1(D, R):
     out["vs_time"] = [dict(lo=lo, hi=hi, **spread(d["drcs"][full & (d["dt"] >= lo) & (d["dt"] < hi)]))
                       for lo, hi in zip(tedges[:-1], tedges[1:])]
     # By domain, at matched geometry.
-    dom = D["dom"][a]
     out["matched_by_domain"] = {DOMAINS[k]: spread(d["drcs"][full & (dom == k)]) for k in range(3)}
     # Noise of the measurement: what rcs_sigma_db says.
     out["rcs_sigma_db"] = spread(D["rcs_sigma_db"][real])
@@ -549,8 +585,70 @@ def q2q3(D, P, R, alike):
         bydom[DOMAINS[k]] = {f: auc(np.r_[fn(dp)[a1], fn(dn)[b1]], np.r_[np.ones(a1.sum(), bool), np.zeros(b1.sum(), bool)],
                                     np.r_[D["entity"][pa][a1], D["entity"][ma][b1]]) for f, fn in feats.items() if f != "rcs_normalised_true_aspect"}
     out["by_domain aspect<=10"] = bydom
+    byc = {}
+    names = [n.decode() for n in D["class_names"]]
+    for c in np.unique(D["true_class"][pa]):
+        a1 = mp & (D["true_class"][pa] == c)
+        b1 = mn & (D["true_class"][ma] == c)
+        if a1.sum() < 200 or b1.sum() < 200:
+            continue
+        ip = RNG.choice(np.flatnonzero(a1), min(a1.sum(), 3000), replace=False)
+        ineg = RNG.choice(np.flatnonzero(b1), min(b1.sum(), 3000), replace=False)
+        sp, sn = alike(pa[ip], pb[ip]), alike(ma[ineg], mb[ineg])
+        byc[names[c]] = {f: auc(np.r_[fn(dp)[a1], fn(dn)[b1]], np.r_[np.ones(a1.sum(), bool), np.zeros(b1.sum(), bool)],
+                                np.r_[D["entity"][pa][a1], D["entity"][ma][b1]], reps=50)["auc"] for f, fn in feats.items() if f in ("rcs", "length")}
+        byc[names[c]]["shape"] = auc(np.r_[sp, sn], np.r_[np.ones(len(sp), bool), np.zeros(len(sn), bool)],
+                                     np.r_[D["entity"][pa][ip], D["entity"][ma][ineg]], reps=50)["auc"]
+        byc[names[c]]["pos"], byc[names[c]]["neg"] = int(a1.sum()), int(b1.sum())
+    out["by_class aspect<=10"] = byc
     R["q2_looks"] = out
     return dict(pa=pa, pb=pb, na=na, nb=nb, ma=ma, mb=mb)
+
+
+def individuality(D, R):
+    """Whether an entity keeps its own offset from its class: the mean of each
+    entity's first and second half of looks, correlated across entities of a
+    class. Near 1, many looks would tell entities of a class apart; near 0, the
+    differences are noise."""
+    out = {}
+    ok = (D["entity"] >= 0) & np.isfinite(D["fa_true"])
+    e, t = D["entity"][ok], D["t"][ok]
+    feats = {"rcs_less_class_mean_at_aspect": D["resid_t"][ok], "length_from_hrr": np.log(D["len_true"][ok])}
+    dom = D["dom"][ok]
+    for name, v in feats.items():
+        row = {}
+        for k in range(3):
+            a_, b_, cls = [], [], []
+            m = (dom == k) & np.isfinite(v)
+            ee, tt, vv = e[m], t[m], v[m]
+            for x in np.unique(ee):
+                sel = ee == x
+                if sel.sum() < 10:
+                    continue
+                o = np.argsort(tt[sel])
+                w = vv[sel][o]
+                h = len(w) // 2
+                a_.append(np.mean(w[:h]))
+                b_.append(np.mean(w[h:]))
+                cls.append(ECLASS[x])
+            a_, b_, cls = np.array(a_), np.array(b_), np.array(cls)
+            # Within each class: less the class's mean of the halves.
+            for c in np.unique(cls):
+                mc = cls == c
+                mu = (a_[mc].mean() + b_[mc].mean()) / 2
+                a_[mc] -= mu
+                b_[mc] -= mu
+            if len(a_) > 10:
+                r = np.corrcoef(a_, b_)[0, 1]
+                bs = []
+                for _ in range(300):
+                    i = RNG.integers(0, len(a_), len(a_))
+                    bs.append(np.corrcoef(a_[i], b_[i])[0, 1])
+                row[DOMAINS[k]] = dict(entities=int(len(a_)), r=round(float(r), 3), lo=round(float(np.percentile(bs, 5)), 3),
+                                       hi=round(float(np.percentile(bs, 95)), 3), spread_between=round(float(np.std((a_ + b_) / 2)), 3),
+                                       half_difference=round(float(np.std(a_ - b_) / 2), 3))
+        out[name] = row
+    R["individuality"] = out
 
 
 def length_scale(D):
@@ -621,7 +719,6 @@ def groups(D, G, R, alike, gates=(20, 10, 5)):
     na = gs[pa + 1] - gs[pa]
     nb = gs[pb + 1] - gs[pb]
     cap = 20  # looks of a group, at most, spread over its time
-    sub = {}
 
     def members(g):
         r = gr[gs[g]:gs[g + 1]]
@@ -636,7 +733,7 @@ def groups(D, G, R, alike, gates=(20, 10, 5)):
         B.append(np.tile(rb, len(ra)))
         P.append(np.full(len(ra) * len(rb), k, np.int32))
     A, B, P = np.concatenate(A), np.concatenate(B), np.concatenate(P)
-    d = diffs(D, A, B, ["drcs", "dae", "sbw", "dg"])
+    d = diffs(D, A, B, ["drcs", "dae", "sbw", "dg", "side"])
     log("groups: look pairs", len(A), "group pairs", len(pa))
     out = {"pairs": int(len(pa)), "same": int(same.sum()), "hard_negatives": int((hard & ~same).sum()),
            "looks_per_group_median": float(np.median(np.r_[na, nb]))}
@@ -644,20 +741,29 @@ def groups(D, G, R, alike, gates=(20, 10, 5)):
     cl = ent[pa]
     # Without gating: the difference of the groups' median RCS and length.
     mr = np.array([np.median(D["rcs_dbsm"][gr[gs[g]:gs[g + 1]]]) for g in range(len(gs) - 1)])
+    mres = np.array([np.nanmedian(D["resid"][gr[gs[g]:gs[g + 1]]]) if np.isfinite(D["resid"][gr[gs[g]:gs[g + 1]]]).any() else np.nan for g in range(len(gs) - 1)])
     ml = np.array([np.nanmedian(D["len_est"][gr[gs[g]:gs[g + 1]]]) if np.isfinite(D["len_est"][gr[gs[g]:gs[g + 1]]]).any() else np.nan for g in range(len(gs) - 1)])
     res = {}
-    for name, neg in [("all", np.ones(len(pa), bool)), ("hard", hard)]:
+    kinds = [("all", np.ones(len(pa), bool), "domain"), ("hard", hard, "class")]
+    for name, neg, st in kinds:
         keep = same | (neg & ~same)
-        res[name] = {"rcs_median": auc(-np.abs(mr[pa] - mr[pb])[keep], y[keep], cl[keep]),
-                     "length_median": auc(-np.abs(np.log(ml[pa] / ml[pb]))[keep], y[keep], cl[keep])}
+        res[name] = {"rcs_median": auc(-np.abs(mr[pa] - mr[pb])[keep], y[keep], cl[keep], st),
+                     "rcs_less_class_mean_median": auc(-np.abs(mres[pa] - mres[pb])[keep], y[keep], cl[keep], st),
+                     "length_median": auc(-np.abs(np.log(ml[pa] / ml[pb]))[keep], y[keep], cl[keep], st)}
+    for k in range(3):
+        keep = (same | hard) & (G["g_domain"][pa] == k)
+        res["hard " + DOMAINS[k]] = {"rcs_median": auc(-np.abs(mr[pa] - mr[pb])[keep], y[keep], cl[keep]),
+                                     "length_median": auc(-np.abs(np.log(ml[pa] / ml[pb]))[keep], y[keep], cl[keep])}
     out["ungated"] = res
-    for g in gates:
-        m = (d["dae"] <= g) & d["sbw"] & (d["dg"] <= 5)
+    # The last gate uses the true aspect (same side), for what a perfect course would give.
+    masks = [(f"aspect<={g}", (d["dae"] <= g) & d["sbw"] & (d["dg"] <= 5)) for g in gates]
+    masks.append(("true aspect same side<=5", (d["side"] <= 5) & d["sbw"] & (d["dg"] <= 5)))
+    for g, m in masks:
         cnt = np.bincount(P[m], minlength=len(pa))
         # Mean absolute difference of RCS over the matched pairs.
         sr = np.bincount(P[m], weights=d["drcs"][m], minlength=len(pa))
         mean_r = np.where(cnt > 0, sr / np.maximum(cnt, 1), np.nan)
-        # Shape: the best likeness over matched pairs (a sample of at most 8 each).
+        # Shape: the mean likeness over matched pairs (a sample of at most 8 each).
         idx = np.flatnonzero(m)
         order = idx[np.argsort(P[idx], kind="stable")]
         keep_idx = []
@@ -666,18 +772,24 @@ def groups(D, G, R, alike, gates=(20, 10, 5)):
             keep_idx.append(chunk[:8])
         keep_idx = np.concatenate(keep_idx) if keep_idx else np.array([], int)
         al = alike(A[keep_idx], B[keep_idx])
-        best = np.full(len(pa), np.nan)
-        np.fmax.at(best, P[keep_idx], al)
+        n_al = np.bincount(P[keep_idx], minlength=len(pa))
+        best = np.bincount(P[keep_idx], weights=al, minlength=len(pa)) / np.maximum(n_al, 1)
+        best[n_al == 0] = np.nan
         row = {"share_with_matched": round(float((cnt > 0).mean()), 3),
                "share_with_matched_same": round(float((cnt[same] > 0).mean()), 3),
                "share_with_matched_other": round(float((cnt[~same] > 0).mean()), 3),
                "matched_looks_median": float(np.median(cnt[cnt > 0])) if (cnt > 0).any() else 0}
-        for name, neg in [("all", np.ones(len(pa), bool)), ("hard", hard)]:
+        row["share_with_matched_by_domain"] = {DOMAINS[k]: round(float((cnt[G["g_domain"][pa] == k] > 0).mean()), 3) for k in range(3)}
+        for name, neg, st in kinds:
             keep = (cnt > 0) & (same | (neg & ~same))
-            row[name] = {"rcs": auc(-mean_r[keep], y[keep], cl[keep]),
-                         "shape": auc(best[keep], y[keep], cl[keep]),
-                         "length_median": auc(-np.abs(np.log(ml[pa] / ml[pb]))[keep], y[keep], cl[keep])}
-        out[f"aspect<={g}"] = row
+            row[name] = {"rcs": auc(-mean_r[keep], y[keep], cl[keep], st),
+                         "shape": auc(best[keep], y[keep], cl[keep], st),
+                         "length_median": auc(-np.abs(np.log(ml[pa] / ml[pb]))[keep], y[keep], cl[keep], st)}
+        for k in range(3):
+            keep = (cnt > 0) & (same | hard) & (G["g_domain"][pa] == k)
+            row["hard " + DOMAINS[k]] = {"rcs": auc(-mean_r[keep], y[keep], cl[keep]),
+                                         "shape": auc(best[keep], y[keep], cl[keep])}
+        out[g] = row
         log("groups", g, row["share_with_matched"], row["all"]["rcs"]["auc"], row["all"]["shape"]["auc"])
     R["q2_groups"] = out
 
@@ -832,21 +944,22 @@ def plots(D, P, R, C3, out):
     blue, orange, grey, green, red = "#2b6cb0", "#dd6b20", "#718096", "#2f855a", "#c53030"
 
     # 1. |ΔRCS| of one entity against the difference of aspect, with the reference of other entities.
-    fig, ax = plt.subplots(figsize=(7.5, 4.6))
-    for key, col, lab in [("vs_aspect_true", blue, "same entity, true aspect"), ("vs_aspect_est", orange, "same entity, tracker's aspect")]:
-        rows = [r for r in R["q1"][key] if r["n"] > 20]
-        x = [np.sqrt(r["lo"] * r["hi"]) if r["lo"] > 0 else 0.5 * r["hi"] for r in rows]
-        ax.plot(x, [r["median"] for r in rows], "o-", color=col, label=lab)
-        ax.fill_between(x, [r["p25"] for r in rows], [r["p75"] for r in rows], color=col, alpha=0.15)
-    for key, col, lab in [("same_class_matched", grey, "other entity, same class, aspect<5°"),
-                          ("other_class_matched", red, "other class, same domain, aspect<5°")]:
-        ax.axhline(R["q1"][key]["median"], color=col, ls="--", label=lab)
-    ax.axhline(R["q1"]["rcs_sigma_db"]["median"], color=green, ls=":", label="measurement noise (rcs_sigma, median)")
-    ax.set_xscale("log")
-    ax.set_xlabel("difference of folded aspect between two looks (deg)")
-    ax.set_ylabel("|ΔRCS| (dB), median and 25-75 %")
-    ax.set_title("RCS of one entity changes with aspect (seed 7, same bandwidth, grazing within 5°)")
-    ax.legend(fontsize=8, loc="upper left")
+    fig, axs = plt.subplots(1, 3, figsize=(13, 4.4), sharey=True)
+    for ax, dom in zip(axs, DOMAINS):
+        for key, col, lab in [("vs_aspect_true_by_domain", blue, "same entity, true aspect"), ("vs_aspect_est_by_domain", orange, "same entity, tracker's aspect")]:
+            rows = [r for r in R["q1"][key][dom] if r["n"] > 20]
+            x = [np.sqrt(r["lo"] * r["hi"]) if r["lo"] > 0 else 0.5 * r["hi"] for r in rows]
+            ax.plot(x, [r["median"] for r in rows], "o-", color=col, label=lab)
+            ax.fill_between(x, [r["p25"] for r in rows], [r["p75"] for r in rows], color=col, alpha=0.15)
+        ax.axhline(R["q1"]["same_class_matched_by_domain"][dom]["median"], color=grey, ls="--", label="other entity, same class, aspect<5°")
+        ax.axhline(R["q1"]["other_class_matched_by_domain"][dom]["median"], color=red, ls="--", label="other class, aspect<5°")
+        ax.axhline(R["q1"]["rcs_sigma_db"]["median"] * np.sqrt(2) * 0.674, color=green, ls=":", label="from measurement noise alone")
+        ax.set_xscale("log")
+        ax.set_xlabel("difference of folded aspect (deg)")
+        ax.set_title(dom)
+    axs[0].set_ylabel("|ΔRCS| (dB), median and 25-75 %")
+    axs[0].legend(fontsize=7, loc="upper left")
+    fig.suptitle("RCS of one entity against aspect, and other entities at matched geometry (seed 7, same bandwidth, grazing within 5°)", fontsize=10)
     fig.tight_layout()
     fig.savefig(f"{out}/rcs-vs-aspect.png", dpi=110)
     plt.close(fig)
@@ -889,7 +1002,7 @@ def plots(D, P, R, C3, out):
     ax.axhline(0.5, color=grey, lw=1)
     ax.set_xticks(range(4), ["any geometry", "aspect ≤20°", "aspect ≤10°", "aspect ≤5°"])
     ax.set_ylabel("ROC AUC, same vs other entity of the class")
-    ax.set_title("Pairs of looks 5 min-2 h apart, hard negatives (seed 7)\ngates also need the same bandwidth and grazing within 5°")
+    ax.set_title("Pairs of looks 5 min-2 h apart against other entities of the class (seed 7)\ngates also need the same bandwidth and grazing within 5°; classes balanced")
     ax.legend(fontsize=8)
     fig.tight_layout()
     fig.savefig(f"{out}/identity-auc.png", dpi=110)
@@ -905,7 +1018,7 @@ def plots(D, P, R, C3, out):
         axs[0].plot(x, [r["median"] for r in rows], "o-", color=col, label=k)
         axs[0].fill_between(x, [r["p25"] for r in rows], [r["p75"] for r in rows], color=col, alpha=0.12)
         axs[0].axhline(s["other_entity_same_class"][k]["median"], color=col, ls="--", lw=1)
-    axs[0].set_xscale("symlog", linthresh=1)
+    axs[0].set_xscale("log")
     axs[0].set_xlabel("difference of true aspect, same side (deg)")
     axs[0].set_ylabel("Alike of the two profiles")
     axs[0].set_title("profile shape; dashed: other entity of the class")
@@ -914,7 +1027,7 @@ def plots(D, P, R, C3, out):
         rows = [r for r in rows if r["n"] > 20]
         x = [(r["lo"] + r["hi"]) / 2 for r in rows]
         axs[1].plot(x, [r["median"] for r in rows], "o-", color=col, label=k)
-    axs[1].set_xscale("symlog", linthresh=1)
+    axs[1].set_xscale("log")
     axs[1].set_xlabel("difference of true aspect, same side (deg)")
     axs[1].set_ylabel("|ΔRCS| (dB), median")
     axs[1].set_title("RCS at the same fine steps")
@@ -946,14 +1059,14 @@ def plots(D, P, R, C3, out):
     for i, (dom, col) in enumerate(zip(DOMAINS, [blue, orange, green])):
         axs[0].bar(np.arange(4) + (i - 1) * w, [c[n][dom]["sides"]["median"] for n in names], w, color=col, label=dom,
                    yerr=[[c[n][dom]["sides"]["median"] - c[n][dom]["sides"]["p25"] for n in names], [c[n][dom]["sides"]["p75"] - c[n][dom]["sides"]["median"] for n in names]], capsize=2)
-        axs[1].bar(np.arange(4) + (i - 1) * w, [c[n][dom]["close_other_pass"] for n in names], w, color=col, label=dom)
+        axs[1].bar(np.arange(4) + (i - 1) * w, [c[n][dom]["close_any" if n == "pass" else "close_other_pass"] for n in names], w, color=col, label=dom)
     axs[0].set_xticks(range(4), names)
     axs[0].set_ylabel("distinct sides (10° apart), median, 25-75 %")
     axs[0].set_title("sides seen of one entity")
     axs[0].legend(fontsize=8)
     axs[1].set_xticks(range(4), names)
     axs[1].set_ylabel("share")
-    axs[1].set_title("two looks from other passes within 10°")
+    axs[1].set_title("two looks within 10° (for windows: from other passes)")
     fig.suptitle("Aspect coverage of true entities (true aspect, seed 7)", fontsize=10)
     fig.tight_layout()
     fig.savefig(f"{out}/aspect-coverage.png", dpi=110)
@@ -975,6 +1088,150 @@ def plots(D, P, R, C3, out):
     plt.close(fig)
 
 
+# ---------------------------------------------------------------- noise runs
+
+NOISE_FEATS = ["rcs_dbsm", "snr_db", "extent_m", "rcs_per_m", "peak_share", "n_strong", "fill", "even"]
+
+
+def noise_kinds(D):
+    """Kind of each look ("real" for targets) and its fixed place, if any."""
+    names = [n.decode() for n in D["note_names"]]
+    kind_of = np.array([n.split(" ")[0] if n else "" for n in names], object)
+    spot_of = np.array([n.split("spot:")[1] if "spot:" in n else "" for n in names], object)
+    kind = np.where(D["noise"], kind_of[D["note"]], "real")
+    kind = np.where(kind == "", "other", kind)
+    return kind, spot_of[D["note"]]
+
+
+def look_table(D):
+    D["rcs_per_m"] = D["rcs_dbsm"] - 10 * np.log10(np.maximum(D["extent_m"], D["resolution_m"]))
+    X = np.stack([D[k].astype(float) for k in NOISE_FEATS], 1)
+    X[:, NOISE_FEATS.index("n_strong")] = np.log1p(X[:, NOISE_FEATS.index("n_strong")])
+    X[:, NOISE_FEATS.index("extent_m")] = np.log1p(X[:, NOISE_FEATS.index("extent_m")])
+    return np.hstack([X, np.eye(3)[D["mode"]]])
+
+
+def noise_run(a, r):
+    """Noise against real looks in one pair of noise recordings (seed 3 learns,
+    seed 7 is measured)."""
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.preprocessing import StandardScaler
+
+    Dtr = derive(load(f"{a.data}/n{r}s3.npz", f"{a.cache}/n{r}s3-feat.npz"))
+    D = derive(load(f"{a.data}/n{r}s7.npz", f"{a.cache}/n{r}s7-feat.npz"))
+    ktr, _ = noise_kinds(Dtr)
+    kind, spot = noise_kinds(D)
+    Xtr, X = look_table(Dtr), look_table(D)
+    real_tr = Dtr["entity"] >= 0
+    keep_tr = real_tr | Dtr["noise"]
+    real, nz = D["entity"] >= 0, D["noise"]
+    out = {"looks": int(len(kind)), "real": int(real.sum()), "noise": int(nz.sum()),
+           "ratio": round(float(nz.sum() / max(real.sum(), 1)), 2),
+           "kinds": {k: int(np.sum(kind == k)) for k in np.unique(kind)},
+           "noise_in_tracks": round(float((D["track"][nz] >= 0).mean()), 3) if nz.any() else None}
+    # One feature at a time: the direction is taken from seed 3.
+    one = {}
+    for j, f in enumerate(NOISE_FEATS):
+        sgn = 1 if roc_auc_score(real_tr[keep_tr], Xtr[keep_tr, j]) >= 0.5 else -1
+        row = {"real": spread(D[f][real])}
+        for k in sorted(set(kind[nz])):
+            m = kind == k
+            if m.sum() < 20:
+                continue
+            y = np.r_[np.ones(real.sum(), bool), np.zeros(m.sum(), bool)]
+            row[k] = dict(auc=round(float(roc_auc_score(y, sgn * np.r_[X[real, j], X[m, j]])), 3), **spread(D[f][m]))
+        y = np.r_[np.ones(real.sum(), bool), np.zeros(nz.sum(), bool)]
+        row["all noise auc"] = round(float(roc_auc_score(y, sgn * np.r_[X[real, j], X[nz, j]])), 3)
+        one[f] = row
+    out["single_feature"] = one
+    # All of them in a logistic regression, learned on seed 3.
+    sc = StandardScaler().fit(Xtr[keep_tr])
+    lr = LogisticRegression(max_iter=500, class_weight="balanced").fit(sc.transform(Xtr[keep_tr]), real_tr[keep_tr])
+    p = lr.predict_proba(sc.transform(X))[:, 1]
+    m = real | nz
+    res = {"auc": round(float(roc_auc_score(real[m], p[m])), 4)}
+    for keep in [0.99, 0.95]:
+        thr = np.quantile(p[real], 1 - keep)
+        res[f"noise_left_at_{int(keep * 100)}%_real_kept"] = round(float(np.mean(p[nz] >= thr)), 4)
+        res[f"by_kind_left_at_{int(keep * 100)}%"] = {k: round(float(np.mean(p[kind == k] >= thr)), 3) for k in sorted(set(kind[nz]))}
+    res["coef"] = dict(zip(NOISE_FEATS + ["ground", "maritime", "air"], [round(float(c), 2) for c in lr.coef_[0]]))
+    out["logistic_single_look"] = res
+    # Fixed places that repeat: the same place in other passes, same bandwidth,
+    # grazing within 5 degrees, against one real entity at matched geometry.
+    alike = Alike(D)
+    has = np.flatnonzero(spot != "")
+    rep = {}
+    if len(has):
+        order = has[np.argsort(spot[has], kind="stable")]
+        cuts = np.flatnonzero(spot[order][1:] != spot[order][:-1]) + 1
+        A, B = [], []
+        for g in np.split(order, cuts):
+            if len(g) > 30:
+                g = RNG.choice(g, 30, replace=False)
+            i, j = np.triu_indices(len(g), 1)
+            A.append(g[i])
+            B.append(g[j])
+        A, B = np.concatenate(A), np.concatenate(B)
+        d = diffs(D, A, B, ["drcs", "dg", "sbw", "spass", "dext"])
+        m = d["sbw"] & (d["dg"] <= 5) & ~d["spass"]
+        idx = RNG.choice(np.flatnonzero(m), min(m.sum(), 6000), replace=False)
+        rep["places"] = int(len(np.unique(spot[has])))
+        rep["looks_per_place"] = spread(np.bincount(np.unique(spot[has], return_inverse=True)[1]))
+        rep["same_place"] = dict(n=int(m.sum()), drcs=spread(d["drcs"][m]), dext=spread(d["dext"][m]), alike=spread(alike(A[idx], B[idx])))
+        rep["by_kind"] = {k: spread(d["drcs"][m & (kind[A] == k)]) for k in sorted(set(kind[has]))}
+    ra = np.flatnonzero(real & np.isfinite(D["fa_true"]))
+    pa, pb = entity_pairs(D, ra, cap=60)
+    d = diffs(D, pa, pb, ["drcs", "dg", "sbw", "spass", "dext", "side"])
+    m = d["sbw"] & (d["dg"] <= 5) & ~d["spass"] & (d["side"] <= 5)
+    idx = RNG.choice(np.flatnonzero(m), min(m.sum(), 6000), replace=False)
+    rep["same_entity_matched"] = dict(n=int(m.sum()), drcs=spread(d["drcs"][m]), dext=spread(d["dext"][m]), alike=spread(alike(pa[idx], pb[idx])))
+    out["repeats"] = rep
+    # Shape of noise against real looks at the same bandwidth and grazing within 5.
+    key = np.searchsorted([1.5e8, 3e8, 6e8], D["bandwidth_hz"]).astype(np.int64)
+    pool = np.r_[RNG.choice(np.flatnonzero(nz), min(nz.sum(), 20000), replace=False),
+                 RNG.choice(np.flatnonzero(real), min(real.sum(), 20000), replace=False)]
+    A, B = [], []
+    for k in np.unique(key[pool]):
+        h = pool[key[pool] == k]
+        h = h[np.argsort(D["grazing_deg"][h])]
+        i, j = window_pairs(D["grazing_deg"][h], 5.0)
+        if len(i) > 600000:
+            s = RNG.choice(len(i), 600000, replace=False)
+            i, j = i[s], j[s]
+        A.append(h[i])
+        B.append(h[j])
+    A, B = np.concatenate(A), np.concatenate(B)
+    # noise first
+    sw = ~nz[A] & nz[B]
+    A[sw], B[sw] = B[sw], A[sw]
+    sh = {}
+    for k in sorted(set(kind[nz])) + ["real"]:
+        m = (kind[A] == k) & real[B] if k != "real" else real[A] & real[B] & (D["entity"][A] != D["entity"][B]) & (D["true_class"][A] == D["true_class"][B])
+        idx = np.flatnonzero(m)
+        if len(idx) < 20:
+            continue
+        idx = RNG.choice(idx, min(len(idx), 4000), replace=False)
+        sh[k if k != "real" else "real, other entity of the class"] = dict(alike=spread(alike(A[idx], B[idx])), drcs=spread(np.abs(D["rcs_dbsm"][A[idx]] - D["rcs_dbsm"][B[idx]])))
+    out["against_real_same_bw_grazing5"] = sh
+    return out, D, kind
+
+
+def noise_plot(D, kind, r, out):
+    kinds = [k for k in ["real", "false_alarm", "sea_spike", "coast_clutter", "land_clutter", "rain_clutter", "wind_turbine", "clutter_discrete"] if np.sum(kind == k) >= 20]
+    fig, axs = plt.subplots(1, 4, figsize=(13, 4.2))
+    for ax, f, lab in [(axs[0], "rcs_dbsm", "RCS (dBsm)"), (axs[1], "extent_m", "extent (m)"), (axs[2], "fill", "share of chip above noise"), (axs[3], "even", "power std / mean over extent")]:
+        data = [D[f][kind == k] for k in kinds]
+        ax.boxplot(data, showfliers=False, orientation="horizontal")
+        ax.set_yticks(range(1, len(kinds) + 1), kinds if ax is axs[0] else [""] * len(kinds), fontsize=8)
+        ax.set_xlabel(lab)
+        if f == "extent_m":
+            ax.set_xscale("symlog", linthresh=1)
+    fig.suptitle(f"Noise kinds against real looks, noise ratio {r}, seed 7 (boxes 25-75 %, whiskers 1.5 IQR)", fontsize=10)
+    fig.tight_layout()
+    fig.savefig(f"{out}/noise-kinds-ratio{r}.png", dpi=110)
+    plt.close(fig)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("-data", default="/home/user/work")
@@ -982,17 +1239,37 @@ def main():
     ap.add_argument("-cache", default=os.environ.get("TMPDIR", "/tmp"))
     ap.add_argument("-train", default="dev3")
     ap.add_argument("-test", default="dev7")
+    ap.add_argument("-noise", default="", help="noise ratios to study instead, as 0.1,1,10: needs n<r>s3.npz and n<r>s7.npz")
     a = ap.parse_args()
+    if a.noise:
+        plt.rcParams.update({"font.size": 10, "axes.grid": True, "grid.alpha": 0.3})
+        R = {}
+        os.makedirs(f"{a.out}/plots/multilook", exist_ok=True)
+        for r in a.noise.split(","):
+            if not (os.path.exists(f"{a.data}/n{r}s3.npz") and os.path.exists(f"{a.data}/n{r}s7.npz")):
+                log("no looks for ratio", r)
+                continue
+            R[r], D, kind = noise_run(a, r)
+            noise_plot(D, kind, r, f"{a.out}/plots/multilook")
+            log("ratio", r, R[r]["logistic_single_look"]["auc"])
+        os.makedirs(f"{a.out}/results", exist_ok=True)
+        with open(f"{a.out}/results/multilook-rcs-noise.json", "w") as f:
+            json.dump(R, f, indent=1, default=float)
+        return
     D3 = derive(load(f"{a.data}/{a.train}.npz", f"{a.cache}/{a.train}-feat.npz"))
     C3 = class_curves(D3)
     D = derive(load(f"{a.data}/{a.test}.npz", f"{a.cache}/{a.test}-feat.npz"))
     D["resid"] = normalise(D, C3, "fa_est")
     D["resid_t"] = normalise(D, C3, "fa_true")
     G = dict(np.load(f"{a.data}/{a.test}-groups.npz").items())
+    global ECLASS, DOMAIN_OF_CLASS
+    ECLASS, DOMAIN_OF_CLASS = D["entity_class"].astype(int), D["class_domain"].astype(int)
     R = {"data": {"train": a.train, "test": a.test}}
     alike = Alike(D)
     P = q1(D, R)
     length_accuracy(D, R, length_scale(D3))
+    individuality(D, R)
+    log("individuality", R["individuality"])
     shape_vs_aspect(D, P, R, alike)
     q2q3(D, P, R, alike)
     groups(D, G, R, alike)
