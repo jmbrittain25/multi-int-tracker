@@ -122,14 +122,14 @@ func TestFitSNR(t *testing.T) {
 		y = append(y, bad)
 	}
 	s := FitSNR(ds, y)
-	if math.Abs(s.Prior()-0.2) > 1e-9 {
-		t.Errorf("prior %g", s.Prior())
+	if g := (&feed.Detection{Mode: "ground"}); math.Abs(s.Prior(g)-0.2) > 1e-9 {
+		t.Errorf("prior %g", s.Prior(g))
 	}
 	weak, strong := s.Prob(&feed.Detection{Mode: "ground", SNR: 13}), s.Prob(&feed.Detection{Mode: "ground", SNR: 25})
 	if weak < 0.5 || strong > 0.05 {
 		t.Errorf("weak echoes %.3f, strong %.3f", weak, strong)
 	}
-	if p := s.Prob(&feed.Detection{Mode: "air", SNR: 13}); p != s.Prior() {
+	if p := s.Prob(&feed.Detection{Mode: "air", SNR: 13}); p != s.Share {
 		t.Errorf("a mode it never saw gets %g, not the prior", p)
 	}
 }

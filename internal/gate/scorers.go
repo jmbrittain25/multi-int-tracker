@@ -52,7 +52,7 @@ func (o *Oracle) probs() (flagged, rest float64) {
 }
 
 // Prior is the share of noise it is calibrated for.
-func (o *Oracle) Prior() float64 { return o.Share }
+func (o *Oracle) Prior(*feed.Detection) float64 { return o.Share }
 
 // Threshold lies between its two answers, so that the gate drops exactly what
 // it calls noise.
@@ -83,11 +83,21 @@ func unit(seed uint64, id string) float64 {
 // in tens of dB and its square, one for each mode.
 type SNR struct {
 	Modes map[string][3]float64 `json:"modes"` // weights of 1, SNR/10 and (SNR/10)²
-	Share float64               `json:"prior"` // of noise in the data it was fitted on
+	// Shares are the shares of noise in the data it was fitted on, by mode, and
+	// Share that of all.
+	Shares map[string]float64 `json:"priors"`
+	Share  float64            `json:"prior"`
 }
 
-func (s *SNR) Name() string   { return "snr" }
-func (s *SNR) Prior() float64 { return s.Share }
+func (s *SNR) Name() string { return "snr" }
+
+// Prior is the share of noise in the mode of d that it was fitted on.
+func (s *SNR) Prior(d *feed.Detection) float64 {
+	if v, ok := s.Shares[d.Mode]; ok {
+		return v
+	}
+	return s.Share
+}
 
 func (s *SNR) Prob(d *feed.Detection) float64 {
 	w, ok := s.Modes[d.Mode]
@@ -100,22 +110,25 @@ func (s *SNR) Prob(d *feed.Detection) float64 {
 
 // FitSNR fits the model on detections with known answers.
 func FitSNR(ds []*feed.Detection, noise []bool) *SNR {
-	s := &SNR{Modes: map[string][3]float64{}}
+	s := &SNR{Modes: map[string][3]float64{}, Shares: map[string]float64{}}
 	xs, ys := map[string][][]float64{}, map[string][]bool{}
-	bad := 0
+	bad := map[string]int{}
 	for i, d := range ds {
 		x := d.SNR / 10
 		xs[d.Mode] = append(xs[d.Mode], []float64{1, x, x * x})
 		ys[d.Mode] = append(ys[d.Mode], noise[i])
 		if noise[i] {
-			bad++
+			bad[d.Mode]++
 		}
 	}
-	s.Share = float64(bad) / float64(max(1, len(ds)))
+	all := 0
 	for m := range xs {
 		w := Logistic(xs[m], ys[m], 1)
 		s.Modes[m] = [3]float64{w[0], w[1], w[2]}
+		s.Shares[m] = float64(bad[m]) / float64(len(xs[m]))
+		all += bad[m]
 	}
+	s.Share = float64(all) / float64(max(1, len(ds)))
 	return s
 }
 

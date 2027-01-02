@@ -86,8 +86,8 @@ type logistic struct {
 	prior float64
 }
 
-func (s *logistic) Name() string   { return "logistic" }
-func (s *logistic) Prior() float64 { return s.prior }
+func (s *logistic) Name() string                  { return "logistic" }
+func (s *logistic) Prior(*feed.Detection) float64 { return s.prior }
 func (s *logistic) Prob(d *feed.Detection) float64 {
 	return s.m.Prob(fusion.GateFeatures(d, fusion.NewHit(d).Water))
 }

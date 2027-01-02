@@ -11,8 +11,8 @@ import (
 
 	"github.com/jmbrittain25/multi-int-tracker/internal/feed"
 	"github.com/jmbrittain25/multi-int-tracker/internal/feedtracker"
-	"github.com/jmbrittain25/multi-int-tracker/internal/geo"
 	"github.com/jmbrittain25/multi-int-tracker/internal/gate"
+	"github.com/jmbrittain25/multi-int-tracker/internal/geo"
 )
 
 type feedPosition = feed.Position

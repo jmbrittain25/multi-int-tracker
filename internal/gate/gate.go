@@ -27,9 +27,11 @@ type Scorer interface {
 	Prob(d *feed.Detection) float64
 }
 
-// Priored is a Scorer that knows the share of noise it was fitted on.
+// Priored is a Scorer that knows the share of noise it was fitted on, for
+// detections like d: a scorer fitted for each search mode on its own has the
+// share of that mode.
 type Priored interface {
-	Prior() float64
+	Prior(d *feed.Detection) float64
 }
 
 // Policies.
@@ -57,7 +59,7 @@ type Gate struct {
 	// (0.99 if not set).
 	Threshold float64
 	// Prior is the share of noise of the data that the scorer was fitted on. If
-	// zero, that of the scorer (Priored), else 0.5.
+	// zero, that of the scorer (Priored) for each detection, else 0.5.
 	Prior float64
 	// Most is the largest size of a ratio either way, in nats: no single look
 	// should decide alone (10 if not set).
@@ -109,12 +111,14 @@ func (g *Gate) threshold() float64 {
 	return 0.5
 }
 
-func (g *Gate) prior() float64 {
+func (g *Gate) prior(d *feed.Detection) float64 {
 	if g.Prior > 0 {
 		return g.Prior
 	}
-	if p, ok := g.Scorer.(Priored); ok && p.Prior() > 0 && p.Prior() < 1 {
-		return p.Prior()
+	if p, ok := g.Scorer.(Priored); ok {
+		if v := p.Prior(d); v > 0 && v < 1 {
+			return v
+		}
 	}
 	return 0.5
 }
@@ -135,7 +139,7 @@ func (g *Gate) Judge(d *feed.Detection) Verdict {
 			if most <= 0 {
 				most = 10
 			}
-			v.LLR = Ratio(p, g.prior(), most)
+			v.LLR = Ratio(p, g.prior(d), most)
 		}
 	}
 	return v
