@@ -1,0 +1,26 @@
+goos: linux
+goarch: amd64
+pkg: github.com/jmbrittain25/multi-int-tracker/internal/hrr
+cpu: Intel(R) Xeon(R) Processor @ 2.30GHz
+BenchmarkLook/prepare/128         	    3000	      3827 ns/op
+BenchmarkLook/extract/128         	    3000	      6034 ns/op
+BenchmarkLook/noise/128           	    3000	        91.89 ns/op
+BenchmarkLook/chip/128            	    3000	      7383 ns/op
+BenchmarkLook/all/128             	    3000	      7266 ns/op
+BenchmarkLook/prepare/256         	    3000	      6325 ns/op
+BenchmarkLook/extract/256         	    3000	      8457 ns/op
+BenchmarkLook/noise/256           	    3000	        93.31 ns/op
+BenchmarkLook/chip/256            	    3000	      3218 ns/op
+BenchmarkLook/all/256             	    3000	     12744 ns/op
+BenchmarkLook/prepare/640         	    3000	      8968 ns/op
+BenchmarkLook/extract/640         	    3000	     18567 ns/op
+BenchmarkLook/noise/640           	    3000	        91.91 ns/op
+BenchmarkLook/chip/640            	    3000	      3669 ns/op
+BenchmarkLook/all/640             	    3000	     27408 ns/op
+BenchmarkLook/prepare/2048        	    3000	     24596 ns/op
+BenchmarkLook/extract/2048        	    3000	     55647 ns/op
+BenchmarkLook/noise/2048          	    3000	      1093 ns/op
+BenchmarkLook/chip/2048           	    3000	      8130 ns/op
+BenchmarkLook/all/2048            	    3000	     68623 ns/op
+PASS
+ok  	github.com/jmbrittain25/multi-int-tracker/internal/hrr	0.863s

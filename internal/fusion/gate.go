@@ -5,6 +5,8 @@ import (
 	"sort"
 
 	"github.com/jmbrittain25/multi-int-tracker/internal/feed"
+	"github.com/jmbrittain25/multi-int-tracker/internal/hrr"
+	"github.com/jmbrittain25/multi-int-tracker/internal/hrr/nn"
 	"github.com/jmbrittain25/multi-int-tracker/internal/wire"
 )
 
@@ -34,9 +36,14 @@ type GateModel struct {
 	Weights []float64 `json:"weights"` // the last one is the offset
 }
 
-var gateNames = []string{"snr", "rcs", "peak over noise", "bins above noise", "share in the strongest bins", "roughness", "speed", "air", "water", "snr squared"}
+var gateNames = []string{"snr", "rcs", "peak over noise", "bins above noise", "share in the strongest bins", "roughness", "speed", "air", "water", "snr squared",
+	"log odds of noise, profile features", "log odds of noise, chip network"}
 
-// GateFeatures are the numbers that the gate looks at.
+// GateFeatures are the numbers that the gate looks at. The last two are what
+// the single-look noise scorers of the hot path say of the profile
+// (docs/hotpath): the logistic regression on its features and the chip network.
+// The network reads what the simpler numbers miss, such as the bright points of
+// a breaking wave, at about 0.3 ms a detection in Go.
 func GateFeatures(d *feed.Detection, water float64) []float64 {
 	noise := math.Pow(10, d.HRR.Noise/10)
 	var strong, total, peak float64
@@ -66,8 +73,20 @@ func GateFeatures(d *feed.Detection, water float64) []float64 {
 		air = 1
 	}
 	s := d.SNR / 10
+	prof, chip := noiseOdds(d)
 	return []float64{s, d.RCS / 10, math.Log(max(peak, 1)), math.Log1p(n), top / max(total, 1), math.Log(max(median, 0.1)),
-		math.Log1p(math.Abs(d.RangeRate)), air, water, s * s}
+		math.Log1p(math.Abs(d.RangeRate)), air, water, s * s, prof, chip}
+}
+
+// noiseOdds is the log odds of noise by the hot path's two scorers, for even
+// odds. A detection without a profile says nothing (0).
+func noiseOdds(d *feed.Detection) (prof, chip float64) {
+	if len(d.HRR.Profile) == 0 {
+		return 0, 0
+	}
+	l := hrr.Prepare(d, math.NaN(), d.Grazing)
+	p := min(max(hrr.NoiseProb(&l), 1e-6), 1-1e-6)
+	return math.Log(p / (1 - p)), float64(nn.Default().Run(hrr.Chip(&l), hrr.Side(&l)).NoiseLogit)
 }
 
 // Prob is the probability of a false alarm.
