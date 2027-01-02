@@ -19,6 +19,6 @@ func hrrDump(fs *flag.FlagSet, args []string) error {
 	if err != nil {
 		return err
 	}
-	fmt.Printf("%d detections with a profile, %d of them noise, by mode %v, in %s\n", o.N, o.Noise, o.Modes, *out)
+	fmt.Printf("%d detections with a profile, %d of them noise, by mode %v, noise by kind %v, in %s\n", o.N, o.Noise, o.Modes, o.Kinds, *out)
 	return nil
 }

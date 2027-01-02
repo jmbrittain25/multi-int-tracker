@@ -47,6 +47,7 @@ def load(dump):
     d = pd.concat([m, d], axis=1)
     d["noise_rules"], d["noise_prob"] = sc[:, 0], sc[:, 1]
     d["L"], d["Lsd"], d["L10"], d["L10sd"] = lt[:, 0], lt[:, 1], lt[:, 2], lt[:, 3]
+    d["snr_low"] = -d.snr  # SNR alone as a score of noise: the lower, the likelier
     d["a90"] = np.where(d.aspect_true > 90, 180 - d.aspect_true, d.aspect_true)
     return d
 
@@ -158,8 +159,8 @@ def noise(d):
         if y.sum() < 10:
             continue
         o["features"][mode] = {f: dict(zip(["auc", "noise_is"], auc(y, u[f].to_numpy(dtype=float)))) for f in SCORE_FEATURES}
-        o["roc"][mode] = {s: curve(y, u[s].to_numpy()) for s in ["noise_rules", "noise_prob"]}
-        o["operating"][mode] = {s: operating(y, u[s].to_numpy()) for s in ["noise_rules", "noise_prob"]}
+        o["roc"][mode] = {s: curve(y, u[s].to_numpy()) for s in ["noise_rules", "noise_prob", "snr_low"]}
+        o["operating"][mode] = {s: operating(y, u[s].to_numpy()) for s in ["noise_rules", "noise_prob", "snr_low"]}
         p = u.noise_prob.to_numpy()
         edges = np.array([0, 0.001, 0.01, 0.05, 0.1, 0.2, 0.35, 0.5, 0.65, 0.8, 0.9, 0.95, 0.99, 1.0001])
         rows = []
@@ -181,8 +182,8 @@ def noise(d):
         y = u.label_noise.to_numpy()
         o["kinds"][kind] = {"n": int(n), "modes": {m: int(v) for m, v in modes.items()},
                             "auc": {f: auc(y, u[f].to_numpy(dtype=float))[0] for f in SCORE_FEATURES},
-                            "roc": {s: curve(y, u[s].to_numpy(), 30) for s in ["noise_rules", "noise_prob"]},
-                            "operating": {s: operating(y, u[s].to_numpy()) for s in ["noise_rules", "noise_prob"]}}
+                            "roc": {s: curve(y, u[s].to_numpy(), 30) for s in ["noise_rules", "noise_prob", "snr_low"]},
+                            "operating": {s: operating(y, u[s].to_numpy()) for s in ["noise_rules", "noise_prob", "snr_low"]}}
     return o
 
 

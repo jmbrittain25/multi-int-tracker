@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/jmbrittain25/multi-int-tracker/internal/hrr"
@@ -22,6 +23,7 @@ import (
 type HRRDump struct {
 	N, Noise int
 	Modes    map[string]int
+	Kinds    map[string]int // of noise
 }
 
 // DumpHRR writes every MTI detection with a profile of a recording to a folder,
@@ -54,7 +56,7 @@ func DumpHRR(path string, part time.Duration, dir string) (*HRRDump, error) {
 	w.Write(MetaColumns)
 	keep := featureColumns()
 	var chips, side, feats, scores, lengths []float32
-	o := &HRRDump{Modes: map[string]int{}}
+	o := &HRRDump{Modes: map[string]int{}, Kinds: map[string]int{}}
 	rnd := rand.New(rand.NewPCG(7, 10))
 	f := func(x float64) string {
 		if math.IsNaN(x) {
@@ -89,9 +91,14 @@ func DumpHRR(path string, part time.Duration, dir string) (*HRRDump, error) {
 		}
 		o.N++
 		o.Modes[d.Mode]++
+		kind, _, _ := strings.Cut(it.Note, " ") // fixed places add " spot:..."
+		if noise == 1 {
+			o.Kinds[kind]++
+		}
 		return w.Write([]string{d.ID, unix(d.Collected), unix(d.Available), d.Mode, d.Sensor, d.Dwell,
-			f(d.SNR), f(d.RCS), f(d.RCSSigma), f(d.Grazing), f(d.LookBearing), f(t.Aspect), strconv.Itoa(noise), it.Note,
-			t.Entity, t.Class, f(t.Length), f(t.Width), f(t.Height), t.Domain, strconv.Itoa(len(it.Entities)), f(t.Speed)})
+			f(d.SNR), f(d.RCS), f(d.RCSSigma), f(d.Grazing), f(d.LookBearing), f(t.Aspect), strconv.Itoa(noise), kind,
+			t.Entity, t.Class, f(t.Length), f(t.Width), f(t.Height), t.Domain, strconv.Itoa(len(it.Entities)), f(t.Speed), it.Note,
+			f(d.RangeRate)})
 	})
 	w.Flush()
 	if err = errors.Join(err, w.Error(), mw.Flush()); err != nil {
@@ -115,10 +122,12 @@ func DumpHRR(path string, part time.Duration, dir string) (*HRRDump, error) {
 // MetaColumns are the columns of meta.csv. Times are Unix seconds; aspect_true
 // is degrees from the true heading, empty if unknown; label_noise is 1 for a
 // detection of no entity, whose kind noise_kind names; the entity's columns are
-// of the first of its entities, empty for noise.
+// of the first of its entities, empty for noise. noise_kind is the first word
+// of the truth's note, note the whole note (fixed places of noise add
+// " spot:..." to it); range_rate is m/s.
 var MetaColumns = []string{"id", "collected", "available", "mode", "sensor", "dwell", "snr", "rcs", "rcs_sigma", "grazing",
 	"look_bearing", "aspect_true", "label_noise", "noise_kind", "entity", "class", "length", "width", "height", "domain",
-	"entities", "speed"}
+	"entities", "speed", "note", "range_rate"}
 
 // featureColumns are the columns of hrr.FeatureNames that need no aspect.
 func featureColumns() []int {

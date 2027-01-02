@@ -63,6 +63,9 @@ type Logistic struct {
 	Modes [4]struct {
 		Mean, Scale, Fill, Coef []float64
 		Intercept               float64
+		// Prior is the share of noise in the looks of the mode that it was
+		// fitted on; see ProbAt to use it where noise is commoner or rarer.
+		Prior float64
 	} `json:"modes"` // by wire.Kind; Unknown uses Ground
 	Fitted string `json:"fitted"` // on what
 }
@@ -106,6 +109,24 @@ func (m *Logistic) Prob(l *Look, f *Features) float64 {
 		}
 		z += c.Coef[i] * (x - c.Mean[i]) / c.Scale[i]
 	}
+	return 1 / (1 + math.Exp(-z))
+}
+
+// ProbAt is Prob where noise makes a share prior of the looks of the mode
+// instead of the share Prior that the model was fitted on: the log odds move
+// by logit(prior) − logit(Prior). With R noise detections for each true one,
+// prior is R/(1+R).
+func (m *Logistic) ProbAt(l *Look, f *Features, prior float64) float64 {
+	p := m.Prob(l, f)
+	k := l.Mode
+	if k == wire.Unknown || int(k) >= len(m.Modes) {
+		k = wire.Ground
+	}
+	fit := m.Modes[k].Prior
+	if fit <= 0 || fit >= 1 || prior <= 0 || prior >= 1 || p <= 0 || p >= 1 {
+		return p
+	}
+	z := math.Log(p/(1-p)) + math.Log(prior/(1-prior)) - math.Log(fit/(1-fit))
 	return 1 / (1 + math.Exp(-z))
 }
 
