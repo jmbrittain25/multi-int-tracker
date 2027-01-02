@@ -16,16 +16,30 @@ import (
 	"github.com/jmbrittain25/multi-int-tracker/internal/hrr/multi"
 )
 
+// The nets: "learned" and "learned-single" were taught on dev3 (today's noise,
+// about 5 %); "learned-noise" and "learned-single-noise" on n0.1s3, with the
+// newer kinds of false alarm (sea, coast, land and rain clutter, discretes,
+// wind turbines). docs/fusion/MULTILOOK-LEARNED.md has what each scores.
 var (
 	//go:embed models/learned.net
 	setFile []byte
 	//go:embed models/learned-single.net
 	singleFile []byte
+	//go:embed models/learned-noise.net
+	setNoiseFile []byte
+	//go:embed models/learned-single-noise.net
+	singleNoiseFile []byte
 )
 
+// Names are the extractors that the package registers.
+var Names = []string{"learned", "learned-single", "learned-noise", "learned-single-noise"}
+
 func init() {
-	multi.Register("learned", func() multi.Extractor { return mustLoad("learned", setFile) })
-	multi.Register("learned-single", func() multi.Extractor { return mustLoad("learned-single", singleFile) })
+	files := [][]byte{setFile, singleFile, setNoiseFile, singleNoiseFile}
+	for i, name := range Names {
+		b := files[i]
+		multi.Register(name, func() multi.Extractor { return mustLoad(name, b) })
+	}
 }
 
 var (

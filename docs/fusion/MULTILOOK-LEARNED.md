@@ -52,7 +52,8 @@ window groups with one false alarm of n0.1s7 added per look (single / set): fals
 alarms in every group, class right on window groups falls to 0.589 (single) and 0.781 (set).
 The nets must be taught with the new noise before they are used with it.
 
-**Taught with the newest noise** (a quick check, not the nets in Go): the set net taught 2000
+**Taught with the newest noise** (in Go as "learned-noise" and "learned-single-noise"; the
+nets of the table above stay "learned" and "learned-single"): the set net taught 2000
 steps more on n0.1s3 (seed 3, ratio 0.1), and the single-look net taught afresh on it (4000
 steps, fewer than the 10,000 of the first, so it is a weaker baseline than above), then tested on
 n0.1s7 with one of its false alarms added per look to every window group:
