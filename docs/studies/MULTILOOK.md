@@ -28,10 +28,13 @@ his doubt about RCS right?
    RCS tells classes, not individuals, even compared only at matched geometry (AUC 0.52). In this
    simulator members of a class differ only by one of six layouts and ±2 % size, so this says
    little about real ships.
-4. **Noise is mostly a one-look problem.** The noise that gets into tracks is flagged at ROC AUC
-   0.99 by nets taught the new noise kinds, one look at a time or as a set (the set adds about
-   0.01). Judging each look against the rest of its set with fixed rules harms when a whole
-   track is made of clutter. Class and size hardly suffer from the noise the tracks take in.
+4. **Noise: the set helps a net, not fixed rules.** At ten false alarms per true detection, four
+   looks in five in the MHT's tracks are noise. The set net taught the new noise kinds flags them
+   at ROC AUC 0.99 at every ratio; keeping 95 % of the real looks, it leaves 5 % of the noise,
+   against 14 % for the same kind of net reading one look at a time and 60 % or more for the
+   fixed rules. Class and size of the real entities hardly suffer (the set model 87 % right at
+   ratio 1, 83 % at 10). But most of that noise should never reach the tracker: drop it on the
+   hot path, and use the set in the fusion to catch what is left.
 5. **In the fusion, end to end**, see below: the classic reader raises the class right (by
    detection) from 75 % to 89 % and cuts the length error from 15 % to 9 %, with identity F1
    unchanged (0.666 and 0.675).
@@ -142,20 +145,55 @@ wind turbines and the old boosted cells), seed 7, at 0.1, 1 and 10 false alarms 
 detection. The true detections are the same at every ratio; the MHT tracks change. The ratio 10
 run covers the first 3 hours only, as the whole 6 hours did not fit in memory beside the rest.
 
-NOISE-TABLES
+| False alarms per true detection | 0.1 | 1 | 10 (3 h) |
+|---|---|---|---|
+| noise looks that tracks took in (share of all noise) | 352 (3.5 %) | 10,175 (10 %) | 161,054 (33 %) |
+| share of the looks in tracks that are noise | 0.4 % | 10 % | 79 % |
+| 30-minute track windows: all / with a true entity | 10,455 / 10,365 | 15,362 / 10,477 | 74,788 / 5,550 |
 
-- **What the tracks take in**: NOISE-IN-TRACKS
-- **Class and size hardly suffer.** The noise in the tracks costs every reader about a point of
-  class at ratio 1. The set model taught only the old noise (learned) holds its class as well
-  as the one taught the new kinds; it just cannot say which looks are noise.
-- **Which looks in a track are noise.** A net taught the new kinds flags them at AUC 0.99,
-  whether it reads one look at a time (0.977 at ratio 1) or the set (0.988). Taught a little more
-  at ratio 1, the set net reaches 0.997 (in Python only; MULTILOOK-LEARNED.md). Wind turbines
-  are the hardest kind (0.79 to 0.92): they are real, fixed reflectors. Nets taught only the old
-  noise fail on the new (0.61). The classic rules judge each look against the rest of its set,
+Class right and median length error on the window groups that hold a true entity:
+
+| Reader | 0.1 | 1 | 10 (3 h) |
+|---|---|---|---|
+| library (taught), look by look | 0.623 / 14.8 % | 0.614 / 15.0 % | 0.590 / 15.9 % |
+| classic multi-look fit | 0.682 / 16.6 % | 0.673 / 17.0 % | 0.657 / 17.9 % |
+| learned, look by look, taught the new noise | 0.800 / 8.9 % | 0.792 / 9.0 % | 0.757 / 9.3 % |
+| learned set model, taught only the old noise | 0.872 / 4.2 % | 0.862 / 4.3 % | 0.824 / 4.6 % |
+| learned set model, taught the new noise | 0.874 / 4.1 % | 0.868 / 4.1 % | 0.831 / 4.4 % |
+
+Which looks in those tracks are noise: ROC AUC, and the share of the noise in tracks that is
+left when the threshold keeps 95 % of the real looks in tracks:
+
+| Reader | 0.1 | 1 | 10 (3 h) |
+|---|---|---|---|
+| classic rules, one look at a time | 0.937 / 41 % | 0.878 / 68 % | 0.877 / 69 % |
+| classic rules, each look against its set | 0.925 / 28 % | 0.817 / 60 % | 0.814 / 63 % |
+| learned, look by look, taught the new noise | 0.990 / 5.1 % | 0.977 / 14 % | 0.975 / 14 % |
+| learned set model, taught only the old noise | 0.878 | 0.610 | 0.580 |
+| learned set model, taught the new noise | 0.995 / 2.8 % | 0.988 / 4.7 % | 0.988 / 4.8 % |
+
+The nets taught the new noise learned it at ratio 0.1 on seed 3 only; the one-look net had fewer
+steps of teaching than the set net (MULTILOOK-LEARNED.md), so part of the gap between them may be
+teaching rather than reading the set.
+
+- **What the tracks take in.** The MHT keeps most noise out of its tracks at low ratios, but at
+  ten false alarms per true detection it makes many tracks of clutter: a third of the noise ends
+  in tracks and four looks in five in tracks are noise. This is why noise must be dropped on the
+  hot path, before the tracker, as the hot-path thread does.
+- **Class and size of the real entities hardly suffer.** From 0.1 to 1 every reader loses about
+  a point of class; at 10 the set model loses 4 points and the library 3, and the length error
+  stays. The set model taught only the old noise holds its class nearly as well as the one taught
+  the new kinds; it just cannot say which looks are noise.
+- **Which looks in a track are noise.** The set net taught the new kinds flags them at AUC 0.99
+  at every ratio, and at a threshold that keeps 95 % of real looks it leaves 5 % of the noise in
+  the tracks, a third of what the same kind of net leaves reading one look at a time (14 %).
+  Taught a little more at ratio 1, the set net reaches AUC 0.997 (in Python only;
+  MULTILOOK-LEARNED.md). Wind turbines are the hardest kind (0.79 to 0.92): they are real, fixed
+  reflectors. Nets taught only the old noise fail on the new (0.58 at ratio 10). The classic
+  rules judge each look against the rest of its set,
   which helps when a few false alarms are mixed into a real track (AUC 0.987 against 0.968 one
   look at a time, with one false alarm added per look on dev7), and harms when the whole track
-  is clutter, as most of the noise in tracks is (0.82 against 0.88 at ratio 1).
+  is clutter, as most of the noise in tracks is (0.81 against 0.88 at ratio 10).
 - **With many false alarms mixed into real tracks** (added at random by `fusion multilook
   -inject`, a harder case than the tracker makes): the set net keeps ships at 97 % right where
   the one-look sum falls to 56 %, and with ten false alarms added per look the classic fit keeps
@@ -165,7 +203,43 @@ NOISE-TABLES
 
 ## End to end, in the fusion behind the MHT
 
-END-TO-END
+`fusion eval` on 6 hours of seed 7 behind the MHT, the reader's weights in the fusion fitted on
+seed 3 with `fusion learn-multi` (docs/fusion/MULTILOOK.md has how it plugs in). "off" is the
+fusion as it is today, with the library alone. Today's noise:
+
+| | off (library) | classic | learned set model |
+|---|---|---|---|
+| weights fitted (class share, join weight, noise share) | | 1, 0.3, 0 | 0.9, 0.6, 0.1 |
+| identity F1 | 0.666 | 0.675 | 0.662 |
+| purity | 0.891 | 0.891 | 0.861 |
+| IDs per entity | 2.78 | 2.69 | 2.70 |
+| class right, by detections | 0.748 | **0.893** | 0.776 |
+| mean log probability of the true class | -1.050 | **-0.364** | -0.674 |
+| median length error | 15.2 % | **8.7 %** | 13.6 % |
+| processor time reading sets, 6 h | | 445 s | 817 s |
+
+At one false alarm per true detection (weights fitted at the same ratio on seed 3):
+
+| | off | classic |
+|---|---|---|
+| identity F1 | 0.634 | 0.632 |
+| purity | 0.900 | 0.887 |
+| class right | 0.750 | 0.896 |
+| median length error | 15.3 % | 8.3 % |
+| noise flags on all detections: precision, recall | 0.991, 0.342 | 0.979, 0.344 |
+
+- **The classic reader is the one to use in the fusion today**: it raises class right by 14
+  points and cuts the length error almost in half, with or without noise, and leaves identity
+  as it was. The fusion's entities pool the looks of all their pieces (up to 64 sets a round),
+  which is where reading together pays.
+- **The learned set model does worse end to end than on the groups.** Its join weight, fitted on
+  seed 3 where the nets were also trained, was too high for seed 7 and cost 3 points of purity;
+  and its class, far better than classic's on groups, gains less in the fusion. LEARNED-WHY
+- **Noise in the fusion is the gate's job for now.** The gate was taught the old noise kinds
+  and flags a third of the new noise; the MHT keeps 94 % of it out of its tracks at ratio 1.
+  The noise weight of the classic reader fits to 0 (it made the truth less likely). The set net
+  taught the new noise (above) was not run end to end.
+TEN-X
 
 ## Running it where there is no internet
 
@@ -197,7 +271,26 @@ END-TO-END
 
 ## What I advise
 
-ADVICE
+1. **Turn on `-multilook classic` in the fusion now.** It gave the biggest gain end to end (class
+   right 75 % to 89 %, length error 15 % to 9 %) at no cost to identity, needs no training beyond
+   tables fitted on labelled simulation, says why it decides as it does, and costs about 6 s of
+   processor time a round. Fit its weights with `fusion learn-multi` on the data it will run on.
+2. **Move to the learned set model for class and size** once it can be taught from labels that
+   the real system has: self reports that agree with radar (ships), classified imagery. It reads
+   the looks far better than any fixed rule, but only as well as its labels. Fit its weights in
+   the fusion on data that it was not trained on, and keep its join weight at 0 (it knows only
+   the class, which the fusion already uses, and over-weighted it cost 3 points of purity).
+3. **Do not join identities on RCS or HRR** within a class. Use them to keep apart tracks of
+   different classes and sizes, which they do well, and let time, place and motion join the rest.
+4. **Reject noise on the hot path, one look at a time** (the hot-path thread's gate), and teach
+   it the noise kinds it will meet. In the fusion, the set net then catches most of what the
+   gate and the tracker let through (it leaves a third of what a one-look net leaves) and
+   revises the flags late. Tracks made wholly of clutter need a
+   judgement of the whole track, which no reader here makes yet: a head of the set net that says
+   whether a track is real is the natural next step.
+5. **Before trusting any identity result, give the simulator real spread within a class**
+   (loads, fittings, hull differences, sea state), and check the readers against real HRR of
+   ships labelled by their self reports.
 
 ## How to run
 
