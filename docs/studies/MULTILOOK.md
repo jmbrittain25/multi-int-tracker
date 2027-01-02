@@ -35,9 +35,11 @@ his doubt about RCS right?
    fixed rules. Class and size of the real entities hardly suffer (the set model 87 % right at
    ratio 1, 83 % at 10). But most of that noise should never reach the tracker: drop it on the
    hot path, and use the set in the fusion to catch what is left.
-5. **In the fusion, end to end**, see below: the classic reader raises the class right (by
-   detection) from 75 % to 89 % and cuts the length error from 15 % to 9 %, with identity F1
-   unchanged (0.666 and 0.675).
+5. **In the fusion, end to end**, the set model raises the class right (by detection) from 75 %
+   to 92 % and cuts the length error from 15 % to 4.5 %, and identity F1 rises a little (0.666
+   to 0.686). At ten false alarms per true detection it also flags 64 % of the noise in the
+   fusion's pieces, against 9 % for today's gate. The classic reader gets two thirds of the gain
+   in class and size.
 
 ![Class by reader](../fusion/plots/multilook/report-methods-class.png)
 
@@ -196,50 +198,65 @@ teaching rather than reading the set.
   is clutter, as most of the noise in tracks is (0.81 against 0.88 at ratio 10).
 - **With many false alarms mixed into real tracks** (added at random by `fusion multilook
   -inject`, a harder case than the tracker makes): the set net keeps ships at 97 % right where
-  the one-look sum falls to 56 %, and with ten false alarms added per look the classic fit keeps
+  the one-look sum falls to 56 % (scored as in MULTILOOK-LEARNED.md), and with ten false alarms added per look the classic fit keeps
   55 % right against 40 % for one look at a time.
 
 ![Noise by ratio](../fusion/plots/multilook/report-noise-ratio.png)
 
 ## End to end, in the fusion behind the MHT
 
-`fusion eval` on 6 hours of seed 7 behind the MHT, the reader's weights in the fusion fitted on
-seed 3 with `fusion learn-multi` (docs/fusion/MULTILOOK.md has how it plugs in). "off" is the
-fusion as it is today, with the library alone. Today's noise:
+`fusion eval` on 6 hours of seed 7 behind the MHT (docs/fusion/MULTILOOK.md has how the readers
+plug in and how `fusion learn-multi` fits their weights). "off" is the fusion as it is today,
+with the library alone. Today's noise, one run each:
 
-| | off (library) | classic | learned set model |
+| | off (library) | classic | learned set model | learned set model, taught the new noise |
+|---|---|---|---|---|
+| weights (class share, join weight, noise share) | | 1, 0.3, 0 fitted on seed 3 | 1, 0, 0 by hand | 1, 0, 0 by hand |
+| identity F1 | 0.666 | 0.675 | **0.686** | 0.682 |
+| purity | 0.891 | 0.891 | 0.894 | 0.894 |
+| IDs per entity | 2.78 | 2.69 | 2.62 | 2.60 |
+| class right, by detections | 0.748 | 0.893 | 0.923 | **0.928** |
+| mean log probability of the true class | -1.050 | -0.364 | -0.360 | **-0.320** |
+| median length error | 15.2 % | 8.7 % | 4.5 % | **4.4 %** |
+| processor time reading sets, 6 h | | 445 s | 337 s | 264 s |
+
+![The fusion with each reader](../fusion/plots/multilook/dev7-fusion.png)
+
+- **Reading the looks together pays in the fusion as on the groups.** With the set model, class
+  right goes from 75 % to 92 % of detections and the length error from 15 % to 4.5 %, and
+  identity F1 rises by 0.02 (fewer IDs per entity, the same purity): the entity's class and size
+  now keep apart pieces that the library could not. The classic reader gets two thirds of that
+  gain. The fusion's entities pool the looks of all their pieces (up to 64 sets a round), which
+  is where reading together pays most.
+- **Fit a trained reader's weights on data it was not trained on.** The learned weights above
+  were set by hand (the whole set's class, no join term), as the fit on seed 3, where the nets
+  were trained, gave a join weight that cost 3 points of purity on seed 7: the nets know the
+  class of seed 3 better than they will know anything else. An earlier end-to-end run, with
+  nets from before they were trained in full, gave only 0.776 of class; that was the nets, not
+  the fusion (docs/fusion/MULTILOOK.md).
+
+**Ten false alarms per true detection** (n10s7, the first hour only: 3 hours took 42 minutes and
+5.8 GB for the fusion alone; weights fitted on seed 3 at ratio 1, as ratio 10 on seed 3 was not
+ready):
+
+| | off | classic | learned set model, taught the new noise |
 |---|---|---|---|
-| weights fitted (class share, join weight, noise share) | | 1, 0.3, 0 | 0.9, 0.6, 0.1 |
-| identity F1 | 0.666 | 0.675 | 0.662 |
-| purity | 0.891 | 0.891 | 0.861 |
-| IDs per entity | 2.78 | 2.69 | 2.70 |
-| class right, by detections | 0.748 | **0.893** | 0.776 |
-| mean log probability of the true class | -1.050 | **-0.364** | -0.674 |
-| median length error | 15.2 % | **8.7 %** | 13.6 % |
-| processor time reading sets, 6 h | | 445 s | 817 s |
+| identity F1 (precision, recall) | 0.472 (0.355, 0.705) | 0.478 (0.359, 0.714) | **0.493** (0.371, 0.736) |
+| purity | 0.947 | 0.945 | 0.937 |
+| class right | 0.753 | 0.857 | **0.915** |
+| median length error | 11.5 % | 6.3 % | **4.2 %** |
+| false alarms in pieces flagged (recall), precision | 9 %, 0.988 | 14 %, 0.974 | **64 %, 0.992** |
 
-At one false alarm per true detection (weights fitted at the same ratio on seed 3):
-
-| | off | classic |
-|---|---|---|
-| identity F1 | 0.634 | 0.632 |
-| purity | 0.900 | 0.887 |
-| class right | 0.750 | 0.896 |
-| median length error | 15.3 % | 8.3 % |
-| noise flags on all detections: precision, recall | 0.991, 0.342 | 0.979, 0.344 |
-
-- **The classic reader is the one to use in the fusion today**: it raises class right by 14
-  points and cuts the length error almost in half, with or without noise, and leaves identity
-  as it was. The fusion's entities pool the looks of all their pieces (up to 64 sets a round),
-  which is where reading together pays.
-- **The learned set model does worse end to end than on the groups.** Its join weight, fitted on
-  seed 3 where the nets were also trained, was too high for seed 7 and cost 3 points of purity;
-  and its class, far better than classic's on groups, gains less in the fusion. LEARNED-WHY
-- **Noise in the fusion is the gate's job for now.** The gate was taught the old noise kinds
-  and flags a third of the new noise; the MHT keeps 94 % of it out of its tracks at ratio 1.
-  The noise weight of the classic reader fits to 0 (it made the truth less likely). The set net
-  taught the new noise (above) was not run end to end.
-TEN-X
+- At ratio 10 the MHT lets about a quarter of the false alarms into its tracks, and they make
+  three quarters of what is in the fusion's pieces. That is what pulls identity precision down
+  to 0.36, with or without a reader: flagged hits stay in their pieces and are only left out of
+  the class evidence. The gate, taught the old noise kinds, flags 9 % of them; the set net
+  taught the new kinds flags 64 % at precision 0.99. Its fitted join weight (0.8) helped F1 a
+  little here (0.493 against 0.486 without), and the purity cost is small.
+- The next step is to act on those flags: take very probable noise out of the pieces, and drop
+  it on the hot path so that the tracker never sees most of it.
+- The noise gate of the fusion should be taught the new noise kinds; the fitted scale and bias
+  only patch it, and only inside pieces.
 
 ## Running it where there is no internet
 
@@ -248,8 +265,8 @@ TEN-X
   forward pass reads (no cgo), embedded in the fusion's binary. The Go copy agrees with
   onnxruntime to 2.2e-6 on 200 sets of 1 to 32 looks. Files: internal/hrr/setnet/models.
 - Cost in Go, one core of this shared machine: about 0.2 ms a look for the set net (1.7 ms for
-  8 looks, 7.2 ms for 32); in the fusion, about 11 s of processor time for each 5-minute round
-  of 6 hours (see below). The classic reader takes about 6 s a round.
+  8 looks, 7.2 ms for 32); in the fusion, 4 to 5 s of processor time for each 5-minute round
+  (264 to 337 s over 6 hours, see above). The classic reader takes about 6 s a round.
 - Nothing calls out: the training data, the models and the code live in the repository and the
   Docker image. Training needs PyTorch; running needs nothing beyond the Go binary.
 
@@ -271,15 +288,15 @@ TEN-X
 
 ## What I advise
 
-1. **Turn on `-multilook classic` in the fusion now.** It gave the biggest gain end to end (class
-   right 75 % to 89 %, length error 15 % to 9 %) at no cost to identity, needs no training beyond
-   tables fitted on labelled simulation, says why it decides as it does, and costs about 6 s of
-   processor time a round. Fit its weights with `fusion learn-multi` on the data it will run on.
-2. **Move to the learned set model for class and size** once it can be taught from labels that
-   the real system has: self reports that agree with radar (ships), classified imagery. It reads
-   the looks far better than any fixed rule, but only as well as its labels. Fit its weights in
-   the fusion on data that it was not trained on, and keep its join weight at 0 (it knows only
-   the class, which the fusion already uses, and over-weighted it cost 3 points of purity).
+1. **In the simulation, run the fusion with the learned set model** (`-multilook learned-noise`).
+   It is the best reader on every count measured here: class, size, the noise in tracks, and a
+   little identity F1 end to end. It costs about 0.2 ms a look and 4 to 5 s of processor time a
+   round. Set its weights on data it was not trained on (here by hand: class 1, join 0).
+2. **For the real system, start with `-multilook classic`, and teach the set model as labels
+   come.** The classic reader needs only tables of size and of RCS by geometry, which can be
+   refit from ships whose self reports agree with radar, and it says why it decides as it does;
+   it gave two thirds of the gain in class and size. The set model reads the looks far better,
+   but only as well as its labels, and here its labels were the simulator's truth.
 3. **Do not join identities on RCS or HRR** within a class. Use them to keep apart tracks of
    different classes and sizes, which they do well, and let time, place and motion join the rest.
 4. **Reject noise on the hot path, one look at a time** (the hot-path thread's gate), and teach

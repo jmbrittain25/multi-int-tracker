@@ -96,7 +96,7 @@ harness (`fusion multilook` on dev7's window groups, `scripts/multilook/score.py
 nets get class right 0.499 on window groups (truth groups 0.530, passes 0.448), flat with
 the number of looks (0.42 at one look, 0.48 at 17 or more): they had not learned the
 class. The new nets, through the same harness and build, get 0.875 (0.960 at 9 to 16
-looks; the 0.903 was measured elsewhere, not checked here). End to end, with the new nets
+looks; the 0.903 kept the class mix of seed 3 as a prior, see docs/studies/MULTILOOK.md). End to end, with the new nets
 and the class from the set alone, class right is 0.923.
 
 So the old nets' 0.776 came from the library and from pooling the pieces of an entity, not

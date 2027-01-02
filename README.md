@@ -18,7 +18,7 @@ To see all three at work, start the map: its README has one command for everythi
 | Program | Reads | Writes | More |
 |---|---|---|---|
 | `tracker feeds` | the radar files of the high-fidelity simulator, in S3 (`-tracker gnn`: all files) | one file per track point, from the best hypothesis of an MHT | [how it works, how good it is](docs/tracker/README.md) |
-| `fusion run` | the same files, and the tracks of a tracker beside it | fused tracks, and a versioned memory of entities | [run it](docs/fusion/README.md), [design and results](docs/fusion/REPORT.md), [bad and late data, radar revisit](docs/studies/ROBUSTNESS.md), [entity IDs, MHT, settings, restarts](docs/studies/ENTITIES.md) |
+| `fusion run` | the same files, and the tracks of a tracker beside it | fused tracks, and a versioned memory of entities | [run it](docs/fusion/README.md), [design and results](docs/fusion/REPORT.md), [bad and late data, radar revisit](docs/studies/ROBUSTNESS.md), [entity IDs, MHT, settings, restarts](docs/studies/ENTITIES.md), [many radar looks read together](docs/studies/MULTILOOK.md) |
 | `tracker live` | plain measurements from Kafka | tracks to Kafka | a simple filter for 5,000 measurements a second |
 | `tracker recording` | the measurements of a recording in S3 | its tracks, beside them | the same filter |
 
