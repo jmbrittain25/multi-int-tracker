@@ -56,3 +56,34 @@ recording (seed 3 in the reports, never the test seed), each on its own:
 the extractor joins the sum of learned numbers in `fusion.json` (only when one is used, so
 the sum of runs without one does not change), and its weights are part of the learned
 numbers, so a restart with another extractor asks for another `-out`, as for another library.
+
+## Results on dev7 (seed 7, test), 6 h behind the MHT
+
+Today's noise (about 5 % false alarms). Weights fitted on dev3 (seed 3) with `fusion
+learn-multi`; the classic and learned extractors were also calibrated or trained on seed 3
+by their own agents. `fusion eval -i dev7.gob.zst -hours 6 -brief -tracker-kind mht
+-multilook <x> -learned learned-<x>.json`, GOMAXPROCS=2, on a machine shared with other
+jobs (load 10 to 25), so wall times compare poorly.
+
+| | off (library) | stub | classic | learned |
+|---|---|---|---|---|
+| weights fitted (class, same, noise) | | 0.1, 0, 0 | 1, 0.3, 0 | 0.9, 0.6, 0.1 |
+| identity F1 | 0.666 | 0.670 | 0.675 | LEARNED_F1 |
+| purity | 0.891 | 0.896 | 0.891 | LEARNED_PUR |
+| IDs per entity | 2.78 | 2.77 | 2.69 | LEARNED_IDS |
+| class right (by detections) | 0.748 | 0.806 | 0.893 | LEARNED_TOP |
+| mean log probability of the true class | -1.050 | -0.938 | -0.364 | LEARNED_LOG |
+| median length error | 15.2 % | 12.9 % | 8.7 % | LEARNED_LEN |
+| noise flags, all detections: precision, recall | 0.948, 0.953 | the same | the same | LEARNED_NOISE |
+| time reading sets, summed over processors | | 3 s * | 445 s | LEARNED_COST |
+
+\* before the power of looks was kept per hit; 14 s after, with the join term on.
+
+On this data only 17 of 92,253 detections in pieces are false alarms: the MHT leaves almost
+all of today's noise out of its tracks, so the noise weights cannot be fitted here and stay
+at 0; the flags are the gate's. The stub with join weight 1 instead of the fitted 0 loses
+F1 (0.658), and with shares 0.5 instead of the fitted ones it loses F1 (0.650) and flags
+twice as many real detections: the fit matters.
+
+Cost of the join term (stub, weight 1): 126 million terms asked in 72 rounds, 1.7 million a
+round; 96.6 % were known already, 4 million calls of Same in all.
