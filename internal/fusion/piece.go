@@ -30,9 +30,10 @@ type Hit struct {
 	bogus    float64 // probability of a false alarm, by the gate
 	noise    float64 // the same, by the gate and the looks of its piece together, if judged
 	judged   bool
-	setNoise float64 // the same, by the looks of its piece together alone
-	said     float64 // the probability of a false alarm last told, if judged
-	left     *Piece  // that it was withdrawn from, until another track names it
+	setNoise float64   // the same, by the looks of its piece together alone
+	power    []float64 // of its profile, while its piece reads its looks together
+	said     float64   // the probability of a false alarm last told, if judged
+	left     *Piece    // that it was withdrawn from, until another track names it
 }
 
 func seconds(t time.Time) float64 { return float64(t.UnixMilli()) / 1000 }
@@ -181,7 +182,7 @@ type Side struct {
 func (p *Piece) release() {
 	p.released = true
 	for _, h := range p.Hits {
-		h.raw, h.look, h.ev = nil, nil, nil
+		h.raw, h.look, h.ev, h.power = nil, nil, nil, nil
 	}
 }
 

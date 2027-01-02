@@ -157,10 +157,30 @@ func keepSides(looks []multi.Look, hits []*Hit, s *multi.Summary) []kept {
 // look is the kept look with its power again.
 func (k *kept) look() multi.Look {
 	l := k.Look
-	l.Power = make([]float64, len(k.DB))
-	for i, v := range k.DB {
-		l.Power[i] = math.Pow(10, float64(v)/10)
+	l.Power = power(k.DB)
+	return l
+}
+
+// power turns decibels into power, ten times faster than math.Pow does.
+func power(db []float32) []float64 {
+	o := make([]float64, len(db))
+	for i, v := range db {
+		o[i] = math.Exp(float64(v) * (math.Ln10 / 10))
 	}
+	return o
+}
+
+// lookAt is the look of a hit whose target heads along courseDeg. Its power is
+// worked out once, while its piece is open, because that is most of the cost of
+// reading a set again; each look gets a copy of its own.
+func (h *Hit) lookAt(courseDeg, sigmaDeg float64) multi.Look {
+	d := *h.raw
+	d.HRR.Profile = nil
+	l := multi.FromDetection(&d, courseDeg, sigmaDeg)
+	if h.power == nil {
+		h.power = power(h.raw.HRR.Profile)
+	}
+	l.Power = slices.Clone(h.power)
 	return l
 }
 
@@ -202,7 +222,7 @@ func (p *Piece) readSet(m *multiLook, c *multiCost) {
 	looks := make([]multi.Look, len(idx))
 	for j, i := range idx {
 		h := p.Hits[i]
-		looks[j] = multi.FromDetection(h.raw, h.course*180/math.Pi, h.look.Doubt)
+		looks[j] = h.lookAt(h.course*180/math.Pi, h.look.Doubt)
 	}
 	s := &setOf{key: key, Sum: m.X.Summarize(looks)}
 	c.sets.Add(1)
