@@ -50,7 +50,24 @@ window groups with one false alarm of n0.1s7 added per look (single / set): fals
 0.999, land clutter 0.918 / 0.963, rain 0.808 / 0.852, sea spikes 0.844 / 0.731, coast 0.721 /
 0.751, discretes 0.817 / 0.685, wind turbines 0.676 / 0.693; all 0.909 / 0.897. With these false
 alarms in every group, class right on window groups falls to 0.589 (single) and 0.781 (set).
-The nets must be taught with the new noise (n1s3 or n10s3) before they are used with it.
+The nets must be taught with the new noise before they are used with it.
+
+**Taught with the newest noise** (a quick check, not the nets in Go): the set net taught 2000
+steps more on n0.1s3 (seed 3, ratio 0.1), and the single-look net taught afresh on it (4000
+steps, fewer than the 10,000 of the first, so it is a weaker baseline than above), then tested on
+n0.1s7 with one of its false alarms added per look to every window group:
+
+| | single looks, summed | set net |
+|---|---|---|
+| noise ROC AUC, all kinds | 0.992 | 0.994 |
+| by kind: sea spike / coast / land / rain / discrete / turbine | 0.983 / 0.998 / 0.998 / 0.987 / 0.962 / 0.796 | 0.990 / 0.998 / 0.998 / 0.992 / 0.965 / 0.843 |
+| noise ROC AUC, the 352 false alarms that tracks took (window groups) | 0.990 | 0.995 |
+| class right, window groups, with the false alarms added | 0.816 | 0.899 |
+| the same without them | 0.851 | 0.904 |
+| median length error, window groups, with them | 0.106 | 0.043 |
+
+At ratio 0.1 the new kinds are easy once taught; wind turbines (50 of them) are the hardest.
+Ratios 1 and 10 were not tried. Results: docs/fusion/results/multilook/learned/taught-n0.1s3/.
 
 **Go**: the summaries and Same of Go agree with those of Python to 6e-6 (test sets of seed
 7), and the nets with onnxruntime to 2.2e-6 (largest difference over the largest
