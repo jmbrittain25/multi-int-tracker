@@ -197,3 +197,22 @@ func TestHotPathGate(t *testing.T) {
 		t.Error("a perfect gate should help and cost less")
 	}
 }
+
+// The scorers of internal/hrr tell the simulator's noise from targets.
+func TestHRRScorers(t *testing.T) {
+	r := levant(t)
+	for _, name := range []string{"rules", "prob", "snr"} {
+		s, _, err := NewScorer(name, r, r, OracleSpec{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		res, err := r.HotPath(HotPath{Gate: &gate.Gate{Scorer: s, Policy: gate.Soft}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Logf("%s: AUC %.3f, gate %.1f µs for each detection", name, res.AUC, res.CPU.Gate.Mean)
+		if res.AUC < 0.8 || res.NoiseKept != res.Noise {
+			t.Errorf("%s: AUC %.3f, kept %d of %d noise", name, res.AUC, res.NoiseKept, res.Noise)
+		}
+	}
+}

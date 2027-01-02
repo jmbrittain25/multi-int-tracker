@@ -28,6 +28,7 @@ func hotpath(fs *flag.FlagSet, args []string) error {
 	threshold := fs.Float64("threshold", 0, "drop what is more likely noise than this (drop: 0.5, hybrid: 0.99, oracle: what it flags)")
 	prior := fs.Float64("prior", 0, "share of noise the scorer was fitted on, for the soft ratio; 0: the scorer's own")
 	most := fs.Float64("most", 10, "largest soft ratio either way, in nats")
+	here := fs.Float64("here", 0, "share of noise where the gate runs: if set, the threshold is a probability of noise at this share, not at the scorer's prior")
 	clutter := fs.String("clutter", "fixed", "density of false alarms for the MHT: fixed (as measured on base), learn (learned as it runs), xK (K times the measured), or learn,xK (learned, from K times)")
 	features := fs.String("features", "none", "features in the MHT's state: "+strings.Join(slices.Sorted(maps.Keys(lab.HotFeatures)), ", "))
 	inject := fs.Float64("inject", 0, "add copies of real noise until there are this many noise detections for each true one (0: none)")
@@ -72,7 +73,7 @@ func hotpath(fs *flag.FlagSet, args []string) error {
 			return err
 		}
 		model = m
-		h.Gate = &noisegate.Gate{Scorer: s, Policy: *policy, Threshold: *threshold, Prior: *prior, Most: *most}
+		h.Gate = &noisegate.Gate{Scorer: s, Policy: *policy, Threshold: *threshold, Prior: *prior, Most: *most, Here: *here}
 	}
 	res, err := r.HotPath(h)
 	if err != nil {

@@ -1,9 +1,11 @@
 package gate
 
 import (
+	"encoding/json"
 	"fmt"
 	"math"
 	"math/rand/v2"
+	"os"
 	"testing"
 
 	"github.com/jmbrittain25/multi-int-tracker/internal/feed"
@@ -133,3 +135,60 @@ func TestFitSNR(t *testing.T) {
 		t.Errorf("a mode it never saw gets %g, not the prior", p)
 	}
 }
+
+// Rebase keeps the ratio and changes the prior.
+func TestRebase(t *testing.T) {
+	if p := Rebase(0.5, 0.5, 0.9); math.Abs(p-0.9) > 1e-9 {
+		t.Errorf("an answer that says nothing takes the prior of here: %g", p)
+	}
+	p := Rebase(0.3, 0.05, 0.9)
+	if math.Abs(Ratio(p, 0.9, 50)-Ratio(0.3, 0.05, 50)) > 1e-9 {
+		t.Error("the ratio changed")
+	}
+	g := Gate{Scorer: fixed{}, Policy: Drop, Here: 0.9, Prior: 0.05}
+	if g.Judge(det(0.3)).Keep {
+		t.Error("where nine in ten are noise, 0.3 at a prior of 0.05 is noise")
+	}
+}
+
+// The priors of hrr's noise model are those of its file.
+func TestProbPriors(t *testing.T) {
+	b, err := os.ReadFile("../hrr/models/noiseprob.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m struct {
+		Modes []struct{ Prior float64 }
+	}
+	if err := json.Unmarshal(b, &m); err != nil {
+		t.Fatal(err)
+	}
+	for k, mode := range []string{"", "ground", "maritime", "air"} {
+		if mode != "" && (m.Modes[k].Prior != probPriors[mode] || m.Modes[k].Prior == 0) {
+			t.Errorf("%s: the file says %g, the gate %g", mode, m.Modes[k].Prior, probPriors[mode])
+		}
+	}
+}
+
+// Calibrate gives each bin its share of noise.
+func TestCalibrate(t *testing.T) {
+	var ds []*feed.Detection
+	var y []bool
+	for i := range 1000 {
+		// A score of 0.9 is noise three times in four, 0.1 once in a hundred.
+		if i < 400 {
+			ds, y = append(ds, &feed.Detection{Mode: "air", RCS: 0.9}), append(y, i%4 != 0)
+		} else {
+			ds, y = append(ds, &feed.Detection{Mode: "air", RCS: 0.1}), append(y, i%100 == 0)
+		}
+	}
+	c := Calibrate(fixed{}, ds, y, 10)
+	if p := c.Prob(det9()); math.Abs(p-0.75) > 0.01 {
+		t.Errorf("0.9 gives %g", p)
+	}
+	if share := c.Prior(det9()); math.Abs(share-(300+6)/1000.0) > 1e-9 {
+		t.Errorf("share %g", share)
+	}
+}
+
+func det9() *feed.Detection { return &feed.Detection{Mode: "air", RCS: 0.9} }

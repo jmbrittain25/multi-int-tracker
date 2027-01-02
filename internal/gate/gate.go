@@ -64,6 +64,10 @@ type Gate struct {
 	// Most is the largest size of a ratio either way, in nats: no single look
 	// should decide alone (10 if not set).
 	Most float64
+	// Here, if set, is the share of noise where the gate runs. What the scorer
+	// says is then brought from its prior to this share before it is held
+	// against the threshold, which is then a probability of noise here.
+	Here float64
 }
 
 // Verdict is what the gate says of one detection.
@@ -127,11 +131,15 @@ func (g *Gate) prior(d *feed.Detection) float64 {
 func (g *Gate) Judge(d *feed.Detection) Verdict {
 	p := g.Scorer.Prob(d)
 	v := Verdict{Prob: p, Keep: true}
+	here := p
+	if g.Here > 0 && g.Here < 1 {
+		here = Rebase(p, g.prior(d), g.Here)
+	}
 	switch g.Policy {
 	case Drop:
-		v.Keep = p <= g.threshold()
+		v.Keep = here <= g.threshold()
 	case Hybrid:
-		v.Keep = p <= g.threshold()
+		v.Keep = here <= g.threshold()
 		fallthrough
 	case Soft:
 		if v.Keep {
@@ -164,6 +172,15 @@ func Ratio(p, prior, most float64) float64 {
 	p = min(max(p, tiny), 1-tiny)
 	l := math.Log((1-p)/p) + math.Log(prior/(1-prior))
 	return min(max(l, -most), most)
+}
+
+// Rebase brings a probability p of noise, calibrated where a share prior was
+// noise, to where a share here is: the same likelihood ratio, another prior.
+func Rebase(p, prior, here float64) float64 {
+	const tiny = 1e-12
+	p = min(max(p, tiny), 1-tiny)
+	odds := p / (1 - p) * here / (1 - here) * (1 - prior) / prior
+	return odds / (1 + odds)
 }
 
 // Name says what the gate is, for results.

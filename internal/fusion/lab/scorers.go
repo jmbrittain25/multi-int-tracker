@@ -17,11 +17,15 @@ import (
 //     (gate.SNR), fitted on a training recording;
 //   - logistic: the fusion's flagging of false alarms (internal/fusion/gate.go):
 //     strength, RCS, the shape of the profile, speed and the map, fitted on a
-//     training recording.
-var GateScorers = []string{"oracle", "snr", "logistic"}
+//     training recording;
+//   - rules: the hand rules of internal/hrr (gate.Rules), calibrated for each
+//     mode on a training recording;
+//   - prob: the logistic regression of internal/hrr on the profile's features
+//     (gate.Prob), fitted on the base recording, as it comes.
+var GateScorers = []string{"oracle", "snr", "logistic", "rules", "prob"}
 
 // Fitted lists the scorers that are fitted on a training recording.
-var Fitted = []string{"snr", "logistic"}
+var Fitted = []string{"snr", "logistic", "rules"}
 
 // OracleSpec is the quality of the oracle.
 type OracleSpec struct {
@@ -63,6 +67,12 @@ func NewScorer(name string, r, train *Recording, o OracleSpec) (gate.Scorer, any
 		}
 		s := &logistic{m: m, prior: float64(bad) / float64(max(1, len(y)))}
 		return s, m, nil
+	case "rules":
+		ds, y := train.labelled()
+		s := gate.Calibrate(gate.Rules{}, ds, y, 12)
+		return s, s, nil
+	case "prob":
+		return gate.Prob{}, nil, nil
 	}
 	return nil, nil, fmt.Errorf("no scorer %q; there are %s", name, strings.Join(GateScorers, ", "))
 }

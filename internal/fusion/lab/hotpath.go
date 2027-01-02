@@ -6,6 +6,7 @@ import (
 	"math"
 	"runtime"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/jmbrittain25/multi-int-tracker/internal/feed"
@@ -361,7 +362,8 @@ func (r *Recording) HotPath(h HotPath) (*HotPathResult, error) {
 		measured[k] = float64(d.Collected.UnixMilli())/1000 - t0
 		kind := "true"
 		if len(it.Entities) == 0 {
-			kind = "noise: " + it.Note
+			kind, _, _ = strings.Cut(it.Note, " ") // fixed places add " spot:..."
+			kind = "noise: " + kind
 			res.Noise++
 		} else {
 			res.True++
