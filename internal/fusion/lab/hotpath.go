@@ -120,6 +120,9 @@ type HotQuality struct {
 	NoiseNamed, NoiseHeld int
 	// TrueNamed, likewise, of the true detections kept by the gate.
 	TrueNamed int
+	// By the kind of noise: detections named by a track, and tracks of noise
+	// by their most common kind.
+	NamedByKind, TracksByKind map[string]int
 }
 
 // HotLoad is what the MHT did and held.
@@ -466,10 +469,19 @@ func (r *Recording) hotQuality(pts []feedtracker.Point, named map[string]bool, w
 	src := Sources(pts)
 	q := HotQuality{Identity: ScoreIdentity(r.Pairs(src)), Changes: r.CountChanges(src)}
 	owner := r.Owner()
+	kindOf := map[string]string{}
+	for i := range r.Items {
+		if it := &r.Items[i]; it.Detection != nil && len(it.Entities) == 0 {
+			k, _, _ := strings.Cut(it.Note, " ")
+			kindOf[it.Detection.ID] = k
+		}
+	}
+	q.NamedByKind, q.TracksByKind = map[string]int{}, map[string]int{}
 	// Tracks: what they ever named, and when they were shown.
 	type life struct {
 		noise, truth int
 		from, to     int64
+		kinds        map[string]int
 	}
 	tracks := map[string]*life{}
 	for _, p := range pts {
@@ -482,6 +494,10 @@ func (r *Recording) hotQuality(pts []feedtracker.Point, named map[string]bool, w
 		for _, s := range p.Sources {
 			if owner[s] == "" {
 				l.noise++
+				if l.kinds == nil {
+					l.kinds = map[string]int{}
+				}
+				l.kinds[kindOf[s]]++
 			} else {
 				l.truth++
 			}
@@ -492,11 +508,19 @@ func (r *Recording) hotQuality(pts []feedtracker.Point, named map[string]bool, w
 		if l.noise > l.truth {
 			q.NoiseTracks++
 			q.NoiseTrackSeconds += float64(l.to-l.from) / 1000
+			best := ""
+			for k, n := range l.kinds {
+				if n > l.kinds[best] || n == l.kinds[best] && k < best {
+					best = k
+				}
+			}
+			q.TracksByKind[best]++
 		}
 	}
 	for id := range named {
 		if owner[id] == "" {
 			q.NoiseNamed++
+			q.NamedByKind[kindOf[id]]++
 		} else {
 			q.TrueNamed++
 		}
