@@ -5,7 +5,9 @@ entities for early stopping. Seed 7 is not read here.
   python3 scripts/multilook/learned_train.py set OUT.pt
 
 Inputs are /home/user/work/learned/dev3-looks.npz (data.py) and
-/home/user/work/dev3-groups.npz (groups.py); LEARNED_DIR and WORK change them.
+/home/user/work/dev3-groups.npz (groups.py); TRAIN names another recording of
+seed 3 (n1s3: /home/user/work/learned/n1s3-looks.npz and so on), LEARNED_DIR
+and WORK other folders.
 
 Class balance: cars and trucks are most looks, so looks and groups are drawn
 with a weight of n^-0.6 for a class seen n times. What the nets then take as the
@@ -37,11 +39,21 @@ BALANCE = -0.6
 VAL_SHARE = 0.15
 
 
-def load(seed=3):
-    d = dict(np.load(f"{DIR}/dev{seed}-looks.npz"))
-    z = np.load(f"{WORK}/dev{seed}.npz")
+TRAIN = os.environ.get("TRAIN", "dev3")  # the recording to learn from: dev3, n1s3, ...
+TEST = os.environ.get("TEST", "dev7")
+
+
+def load(name=None):
+    """The chips of a recording (data.py), its truth and its groups. An int n
+    means the default recording of seed n."""
+    if name is None or name == 3:
+        name = TRAIN
+    elif name == 7:
+        name = TEST
+    d = dict(np.load(f"{DIR}/{name}-looks.npz"))
+    z = np.load(f"{WORK}/{name}.npz")
     d["entity_length_m"], d["entity_width_m"] = z["entity_length_m"], z["entity_width_m"]
-    g = dict(np.load(f"{WORK}/dev{seed}-groups.npz"))
+    g = dict(np.load(f"{WORK}/{name}-groups.npz"))
     return d, g
 
 
@@ -153,8 +165,10 @@ class Pool:
 
 
 def gauss_nll(mu, logvar, y):
+    """Gaussian NLL of log sizes; each set counts for at most 8, so that a few
+    sets far off do not steer the variance (or the choice of the best net)."""
     logvar = logvar.clamp(-8, 6)
-    return 0.5 * (logvar + (y - mu) ** 2 * torch.exp(-logvar))
+    return (0.5 * (logvar + (y - mu) ** 2 * torch.exp(-logvar))).clamp(max=8.0)
 
 
 # ---------------------------------------------------------------- single look

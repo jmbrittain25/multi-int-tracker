@@ -94,8 +94,7 @@ def export_onnx(net, kind, path):
 
 
 def fixtures(m, kind, onnx_path, out, small, nsets=200):
-    d = np.load("/home/user/work/learned/dev7-looks.npz")
-    g = np.load("/home/user/work/dev7-groups.npz")
+    d, g = load_data(7)
     chips, scal = d["chips"], d["scalars"]
     rng = np.random.default_rng(11)
     cand = np.flatnonzero(g["g_kind"] != 1)

@@ -22,7 +22,7 @@ from learned_common import load, pair_features, summarize
 from learned_export import fit_same
 from learned_train import load as load_data
 
-LOOKS7 = "/home/user/work/dev7.npz"
+LOOKS7 = os.environ.get("WORK", "/home/user/work") + "/" + os.environ.get("TEST", "dev7") + ".npz"
 
 
 def natural_prior():
@@ -127,6 +127,63 @@ def by_size(net, kind, prior, d, z, g, lp_nat, sizes=(1, 2, 4, 8, 16), reps=3, s
     return res
 
 
+def weighted_auc(score, label, w):
+    """ROC AUC with a weight on each pair (ties count half)."""
+    o = np.argsort(score, kind="mergesort")
+    s, y, w = score[o], label[o], w[o]
+    neg_below, auc, i = 0.0, 0.0, 0
+    while i < len(s):
+        j = i
+        while j + 1 < len(s) and s[j + 1] == s[i]:
+            j += 1
+        wp, wn = w[i:j + 1][y[i:j + 1]].sum(), w[i:j + 1][~y[i:j + 1]].sum()
+        auc += wp * (neg_below + 0.5 * wn)
+        neg_below += wn
+        i = j + 1
+    return float(auc / (w[label].sum() * w[~label].sum()))
+
+
+def tpr_at(score, label, w, fpr=0.01):
+    neg = ~label
+    o = np.argsort(-score[neg])
+    cw = np.cumsum(w[neg][o]) / w[neg].sum()
+    thr = score[neg][o][np.searchsorted(cw, fpr)]
+    return float(np.mean(score[label] > thr))
+
+
+def identity(pair_same, g, z):
+    """Joins of window groups: against all negatives, against negatives of the
+    positives' class mix (class-balanced), and within one class (only
+    negatives of the same true class). An embedding that only knew the class
+    would score well on the first and near 0.5 on the last two."""
+    a, b, y = g["p_a"], g["p_b"], g["p_same"].astype(bool)
+    ca, cb = z["entity_class"][g["g_entity"][a]], z["entity_class"][g["g_entity"][b]]
+    sc = np.asarray(pair_same, float)
+    ok = np.isfinite(sc)
+    sc, y, ca, cb = sc[ok], y[ok], ca[ok], cb[ok]
+    one = np.ones(len(y))
+    pos = np.bincount(ca[y], minlength=26) / y.sum()
+    neg = np.bincount(ca[~y], minlength=26) / (~y).sum()
+    wb = np.where(y, 1.0, pos[ca] / np.maximum(neg[ca], 1e-12))
+    same_cls = (ca == cb)
+    r = {"pairs": int(len(y)), "same": int(y.sum()),
+         "auc_all": weighted_auc(sc, y, one), "tpr1_all": tpr_at(sc, y, one),
+         "auc_class_balanced": weighted_auc(sc, y, wb), "tpr1_class_balanced": tpr_at(sc, y, wb)}
+    m = same_cls
+    wb2 = np.where(y[m], 1.0, pos[ca[m]] / np.maximum(np.bincount(ca[m][~y[m]], minlength=26)[ca[m]] / (~y[m]).sum(), 1e-12))
+    r["within_class_negatives"] = int((~y[m]).sum())
+    r["auc_within_class"] = weighted_auc(sc[m], y[m], wb2)
+    r["tpr1_within_class"] = tpr_at(sc[m], y[m], wb2)
+    by = {}
+    for dom, nm in enumerate(["ground", "maritime", "air"]):
+        mm = m & (z["class_domain"][ca] == dom)
+        if y[mm].sum() and (~y[mm]).sum():
+            by[nm] = {"auc_within_class": weighted_auc(sc[mm], y[mm], np.ones(mm.sum())), "same": int(y[mm].sum()),
+                      "negatives": int((~y[mm]).sum())}
+    r["within_class_by_domain"] = by
+    return r
+
+
 def main(outdir, single_pt, set_pt):
     os.makedirs(outdir, exist_ok=True)
     d, g = load_data(7)
@@ -134,17 +191,24 @@ def main(outdir, single_pt, set_pt):
     z = {k: z[k] for k in ["t", "noise", "mode", "bearing_to_radar_deg", "track_course_deg", "track_course_sigma_deg",
                            "entity_class", "entity_length_m", "entity_width_m", "class_domain"]}
     lp_nat = np.log(natural_prior())
-    sizes = {}
+    sizes, ids = {}, {}
     for name, pt in (("learned-single", single_pt), ("learned", set_pt)):
         net, kind, prior = load(pt)
         same = fit_same(net, kind, prior)
         out, _ = predict(net, kind, prior, same, d, z, g, lp_nat)
         np.savez(f"{outdir}/{name}.npz", **out)
+        ids[name] = identity(out["pair_same"], g, z)
+        if "g_embedding" in out:  # the embedding alone, without class or size
+            e = out["g_embedding"]
+            ids[name + " (embedding only)"] = identity((e[g["p_a"]] * e[g["p_b"]]).sum(1), g, z)
+        print(name, ids[name], flush=True)
         out, _ = predict(net, kind, prior, same, d, z, g, lp_nat, rate=1.0)
         np.savez(f"{outdir}/{name}-inj1.npz", **out)
         sizes[name] = by_size(net, kind, prior, d, z, g, lp_nat)
     with open(f"{outdir}/sizes.json", "w") as f:
         json.dump(sizes, f, indent=1)
+    with open(f"{outdir}/identity.json", "w") as f:
+        json.dump(ids, f, indent=1)
 
 
 if __name__ == "__main__":
