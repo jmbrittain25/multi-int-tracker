@@ -60,6 +60,8 @@ func main() {
 		err = cellStudy(ctx, fs, os.Args[2:])
 	case "looks":
 		err = looks(fs, os.Args[2:])
+	case "multilook":
+		err = multilook(fs, os.Args[2:])
 	case "trade":
 		err = trade(ctx, fs, os.Args[2:])
 	default:
@@ -73,6 +75,6 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: fusion run|record|library|learn|learn-multi|eval|trade|looks|gate|revisit|checkpoints|cells [flags]")
+	fmt.Fprintln(os.Stderr, "usage: fusion run|record|library|learn|learn-multi|eval|trade|looks|multilook|gate|revisit|checkpoints|cells [flags]")
 	os.Exit(2)
 }
