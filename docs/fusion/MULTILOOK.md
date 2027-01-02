@@ -68,16 +68,21 @@ jobs (load 10 to 25), so wall times compare poorly.
 | | off (library) | stub | classic | learned |
 |---|---|---|---|---|
 | weights fitted (class, same, noise) | | 0.1, 0, 0 | 1, 0.3, 0 | 0.9, 0.6, 0.1 |
-| identity F1 | 0.666 | 0.670 | 0.675 | LEARNED_F1 |
-| purity | 0.891 | 0.896 | 0.891 | LEARNED_PUR |
-| IDs per entity | 2.78 | 2.77 | 2.69 | LEARNED_IDS |
-| class right (by detections) | 0.748 | 0.806 | 0.893 | LEARNED_TOP |
-| mean log probability of the true class | -1.050 | -0.938 | -0.364 | LEARNED_LOG |
-| median length error | 15.2 % | 12.9 % | 8.7 % | LEARNED_LEN |
-| noise flags, all detections: precision, recall | 0.948, 0.953 | the same | the same | LEARNED_NOISE |
-| time reading sets, summed over processors | | 3 s * | 445 s | LEARNED_COST |
+| identity F1 | 0.666 | 0.670 | 0.675 | 0.662 |
+| purity | 0.891 | 0.896 | 0.891 | 0.861 |
+| IDs per entity | 2.78 | 2.77 | 2.69 | 2.70 |
+| class right (by detections) | 0.748 | 0.806 | 0.893 | 0.776 |
+| mean log probability of the true class | -1.050 | -0.938 | -0.364 | -0.674 |
+| median length error | 15.2 % | 12.9 % | 8.7 % | 13.6 % |
+| noise flags, all detections: precision, recall | 0.948, 0.953 | the same | the same | 0.952, 0.953 |
+| time reading sets, summed over processors | | 3 s * | 445 s | 817 s |
 
 \* before the power of looks was kept per hit; 14 s after, with the join term on.
+
+"learned" is the nets as of 2581a75, before they were taught the newest noise (b7c412e).
+Its join weight, fitted on seed 3 where the nets were also trained, is too high for seed 7:
+purity falls by 0.03. Weights of a trained extractor should be fitted on data that it was
+not trained on.
 
 On this data only 17 of 92,253 detections in pieces are false alarms: the MHT leaves almost
 all of today's noise out of its tracks, so the noise weights cannot be fitted here and stay
