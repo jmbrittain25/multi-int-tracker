@@ -68,7 +68,7 @@ def fit(folder, out, seed=1, threads=2):
     models = dict(inputs=inp, groups=groups.names)
 
     t = time.time()
-    lr = LogisticRegression(max_iter=2000, C=1.0)
+    lr = LogisticRegression(max_iter=2000)
     lr.fit(inp.linear(X[tr]), y[tr], sample_weight=balanced(y[tr]))
     models["lr_noise"] = lr
     res["seconds"]["lr_noise"] = time.time() - t
@@ -84,17 +84,17 @@ def fit(folder, out, seed=1, threads=2):
     tt = tr[cls[tr] >= 0]
     vv = va[cls[va] >= 0]
     t = time.time()
-    lrc = LogisticRegression(max_iter=2000, C=1.0)
+    lrc = LogisticRegression(max_iter=2000)
     lrc.fit(inp.linear(X[tt]), cls[tt])
     models["lr_class"] = lrc
     res["seconds"]["lr_class"] = time.time() - t
 
     t = time.time()
-    gbc = HistGradientBoostingClassifier(max_iter=300, learning_rate=0.1, max_leaf_nodes=31, early_stopping=False, random_state=seed)
+    gbc = HistGradientBoostingClassifier(max_iter=200, learning_rate=0.15, max_leaf_nodes=31, early_stopping=False, random_state=seed)
     gbc = best_iter(gbc, X[tt], cls[tt], X[vv], cls[vv])
     models["gbt_class"] = gbc
     res["seconds"]["gbt_class"] = time.time() - t
-    res["gbt_noise_iter"], res["gbt_class_iter"] = int(gb.max_iter), int(gbc.max_iter)
+    res["gbt_noise_iter"], res["gbt_class_iter"] = gb.best, gbc.best
     os.makedirs(out, exist_ok=True)
     pickle.dump(models, open(os.path.join(out, "models.pkl"), "wb"))
     res["total_seconds"] = time.time() - t0
@@ -103,17 +103,28 @@ def fit(folder, out, seed=1, threads=2):
     return models
 
 
+class Staged:
+    """Boosted trees read at the iteration that did best on the validation part
+    (fitted once; later iterations are ignored)."""
+
+    def __init__(self, gb, best):
+        self.gb, self.best = gb, best
+        self.classes_ = gb.classes_
+
+    def predict_proba(self, X):
+        for i, p in enumerate(self.gb.staged_predict_proba(X)):
+            if i + 1 == self.best:
+                return p
+        return p
+
+
 def best_iter(gb, X, y, Xv, yv, w=None, wv=None):
-    """Fits once with max_iter, reads the validation loss after each iteration,
-    and fits again with the best number."""
+    """Fits once with max_iter and keeps the iteration with the least validation loss."""
     from sklearn.metrics import log_loss
     gb.fit(X, y, sample_weight=w)
     labels = gb.classes_
     losses = [log_loss(yv, p, sample_weight=wv, labels=labels) for p in gb.staged_predict_proba(Xv)]
-    best = int(np.argmin(losses)) + 1
-    gb.set_params(max_iter=best)
-    gb.fit(X, y, sample_weight=w)
-    return gb
+    return Staged(gb, int(np.argmin(losses)) + 1)
 
 
 def load(out):
