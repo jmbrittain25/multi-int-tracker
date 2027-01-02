@@ -147,15 +147,19 @@ func (o MultiLook) Run(x multi.Extractor, lt *LookTable, g *Groups) *NPZ {
 	}
 	extra := map[string][]float64{}
 	// Summaries are kept only for groups in pairs.
-	inPair := make([]bool, G)
-	for i := range g.PA {
-		inPair[g.PA[i]], inPair[g.PB[i]] = true, true
-	}
-	sums := make([]*multi.Summary, G)
 	want := map[int]bool{}
 	for _, k := range o.Kinds {
 		want[k] = true
 	}
+	// Pairs are of window groups: read them only if those are read.
+	pairs := len(want) == 0 || want[2]
+	inPair := make([]bool, G)
+	for i := range g.PA {
+		if pairs {
+			inPair[g.PA[i]], inPair[g.PB[i]] = true, true
+		}
+	}
+	sums := make([]*multi.Summary, G)
 	// Noise to inject, by mode.
 	var pool [3][]int
 	if o.Inject > 0 {

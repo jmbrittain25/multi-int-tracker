@@ -25,14 +25,15 @@ func alongBody(l *Look, t *Target, length float64) []float64 {
 	o := make([]float64, layoutBins)
 	g := l.Ground()
 	step := 2 * layoutHalf * length / layoutBins
+	mid := float64(t.First+t.Last) / 2
 	for k := t.First; k <= t.Last; k++ {
 		v := t.Clean[k]
 		if v <= 0 {
 			continue
 		}
-		// Range s from the middle is -x·cos θ (the width is left out).
-		a := -(float64(k) - 0.5 - t.Centroid) * g / c
-		b := -(float64(k) + 0.5 - t.Centroid) * g / c
+		// Range s from the middle of what is seen is -x·cos θ (the width is left out).
+		a := -(float64(k) - 0.5 - mid) * g / c
+		b := -(float64(k) + 0.5 - mid) * g / c
 		lo, hi := min(a, b)/step+layoutBins/2, max(a, b)/step+layoutBins/2
 		for j := max(0, int(math.Floor(lo))); j <= int(hi) && j < layoutBins; j++ {
 			if w := min(hi, float64(j+1)) - max(lo, float64(j)); w > 0 {

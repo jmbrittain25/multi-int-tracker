@@ -18,7 +18,7 @@ const (
 	tomoLeast    = 20.0 // degrees of lines of sight that must be covered
 	tomoLooks    = 3
 	tomoRounds   = 3    // of alignment
-	tomoSupport  = 0.25 // of the peak: cells that hold the target
+	tomoSupport  = 0.45 // of the peak: cells that hold the target (streaks of few looks reach less)
 	tomoScatter  = 0.35 // of the peak: a main scatterer is a local top above it
 	tomoScatters = 6
 )
