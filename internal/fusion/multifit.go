@@ -40,23 +40,44 @@ func FitMulti(l *Learned, name string, runs [][]Labelled, isNoise func(id string
 			truth = append(truth, classIdx[n.Class])
 		}
 	}
+	// score gives, over the labelled pieces, the mean log probability of the true
+	// class, the share where the likeliest class is right, and the mean
+	// probability of the likeliest: well calibrated, the last two agree.
+	classScore := func(s, t float64) (ll, top, sure float64) {
+		for i := range truth {
+			e := slices.Clone(rest[i])
+			e.Add(lib[i], 1-s)
+			e.Add(set[i], s*t)
+			b := e.Beliefs(prior).Class
+			ll += math.Log(max(b[truth[i]], 1e-4))
+			k := 0
+			for j := range b {
+				if b[j] > b[k] {
+					k = j
+				}
+			}
+			sure += b[k]
+			if k == truth[i] {
+				top++
+			}
+		}
+		n := float64(len(truth))
+		return ll / n, top / n, sure / n
+	}
 	if len(truth) > 0 {
 		best, at := math.Inf(-1), w.Class
 		for _, s := range shares {
-			sum := 0.0
-			for i := range truth {
-				e := slices.Clone(rest[i])
-				e.Add(lib[i], 1-s)
-				e.Add(set[i], s)
-				sum += math.Log(max(e.Beliefs(prior).Class[truth[i]], 1e-4))
-			}
-			sum /= float64(len(truth))
-			say("class share %.1f: mean log probability of the true class %.4f over %d pieces", s, sum, len(truth))
-			if sum > best+1e-9 {
-				best, at = sum, s
+			ll, top, sure := classScore(s, 1)
+			say("class share %.1f: mean log probability of the true class %.4f, right %.3f, said %.3f, over %d pieces", s, ll, top, sure, len(truth))
+			if ll > best+1e-9 {
+				best, at = ll, s
 			}
 		}
 		w.Class = at
+		for _, t := range []float64{0.5, 0.25} { // is the set too sure of itself?
+			ll, top, sure := classScore(1, t)
+			say("the set alone, its evidence times %.2f: mean log probability of the true class %.4f, right %.3f, said %.3f", t, ll, top, sure)
+		}
 	}
 
 	// Noise.
