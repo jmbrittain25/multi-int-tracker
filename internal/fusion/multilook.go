@@ -254,11 +254,22 @@ func (p *Piece) readSet(m *multiLook, c *multiCost) {
 	c.nanos.Add(int64(time.Since(t)))
 	p.set = s
 	if len(s.Sum.NoiseProb) == len(idx) {
+		read := make(map[int]bool, len(idx))
 		for j, i := range idx {
 			h := p.Hits[i]
 			h.setNoise = s.Sum.NoiseProb[j]
 			h.noise = m.W.falseProb(h.bogus, h.setNoise)
 			h.judged = true
+			read[i] = true
+		}
+		// Hits that were left out of a long piece are judged by the gate alone,
+		// set right as the others are, so that all of a piece are on one scale.
+		for i, h := range p.Hits {
+			if !read[i] && h.raw != nil {
+				h.setNoise = h.bogus
+				h.noise = m.W.falseProb(h.bogus, h.bogus)
+				h.judged = true
+			}
 		}
 	}
 }
