@@ -137,6 +137,7 @@ type Graph struct {
 	// Library is the ID of the library of radar signatures behind the evidence.
 	Library string
 	ml      *multiLook // nil unless looks are read together
+	mlCost  multiCost
 }
 
 // Uses turns kinds of evidence off, to measure what each brings.

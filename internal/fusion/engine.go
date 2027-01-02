@@ -268,7 +268,7 @@ func (e *Engine) Round() {
 	pieces = e.dropEmpty(pieces)
 	sortPieces(pieces)
 	clear(e.changed)
-	parallel(len(pieces), func(i int) { pieces[i].finish(e.Libs, e.Learned.Tune, e.ml) })
+	parallel(len(pieces), func(i int) { pieces[i].finish(e.Libs, e.Learned.Tune, e.ml, &g.mlCost) })
 	var fresh []*Node
 	for _, p := range pieces {
 		if e.ml != nil {

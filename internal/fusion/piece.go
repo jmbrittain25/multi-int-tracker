@@ -12,26 +12,27 @@ import (
 
 // Hit is one detection, cut down to what the fusion needs of it.
 type Hit struct {
-	ID      string
-	Sensor  string
-	Obs     Obs
-	Mode    wire.Kind // what the radar searched for
-	Dwell   string
-	Alt     float64
-	AltSD   float64
-	Water   float64 // share of its uncertainty that lies on water
-	RCS     float64
-	raw     *feed.Detection // until its look is taken
-	look    *Look
-	course  float64  // when the look was taken
-	ev      Evidence // of the look, once it was used
-	arrived float64
-	next    float64 // when to look for its entity again
-	bogus   float64 // probability of a false alarm, by the gate
-	noise   float64 // the same, by the gate and the looks of its piece together, if judged
-	judged  bool
-	said    float64 // the probability of a false alarm last told, if judged
-	left    *Piece  // that it was withdrawn from, until another track names it
+	ID       string
+	Sensor   string
+	Obs      Obs
+	Mode     wire.Kind // what the radar searched for
+	Dwell    string
+	Alt      float64
+	AltSD    float64
+	Water    float64 // share of its uncertainty that lies on water
+	RCS      float64
+	raw      *feed.Detection // until its look is taken
+	look     *Look
+	course   float64  // when the look was taken
+	ev       Evidence // of the look, once it was used
+	arrived  float64
+	next     float64 // when to look for its entity again
+	bogus    float64 // probability of a false alarm, by the gate
+	noise    float64 // the same, by the gate and the looks of its piece together, if judged
+	judged   bool
+	setNoise float64 // the same, by the looks of its piece together alone
+	said     float64 // the probability of a false alarm last told, if judged
+	left     *Piece  // that it was withdrawn from, until another track names it
 }
 
 func seconds(t time.Time) float64 { return float64(t.UnixMilli()) / 1000 }
@@ -198,8 +199,8 @@ var DefaultTune = Tune{HRRTrust: 0.25, Repeat: 0.5, SideDeg: 10, Across: 0.1}
 const looksPerSide = 3
 
 // weigh gathers the evidence of all hits on class and size. m, if not nil,
-// reads the looks together too.
-func (p *Piece) weigh(libs Libraries, tu Tune, m *multiLook) {
+// reads the looks together too, and counts its cost in c.
+func (p *Piece) weigh(libs Libraries, tu Tune, m *multiLook, c *multiCost) {
 	type side struct {
 		n    int
 		hits []int
@@ -218,7 +219,7 @@ func (p *Piece) weigh(libs Libraries, tu Tune, m *multiLook) {
 		}
 	}
 	if m != nil {
-		p.readSet(m)
+		p.readSet(m, c)
 	}
 	for i, h := range p.Hits {
 		if h.raw == nil || h.judged && h.noise > dropNoise {
@@ -366,15 +367,15 @@ func (p *Piece) lead(i int) {
 
 // Finish brings path and evidence up to date with the hits. Once the profiles
 // are released, only the path is.
-func (p *Piece) Finish(libs Libraries, tu Tune) { p.finish(libs, tu, nil) }
+func (p *Piece) Finish(libs Libraries, tu Tune) { p.finish(libs, tu, nil, nil) }
 
-func (p *Piece) finish(libs Libraries, tu Tune, m *multiLook) {
+func (p *Piece) finish(libs Libraries, tu Tune, m *multiLook, c *multiCost) {
 	if len(p.Hits) == 0 {
 		return
 	}
 	p.follow()
 	if !p.released {
-		p.weigh(libs, tu, m)
+		p.weigh(libs, tu, m, c)
 	}
 }
 

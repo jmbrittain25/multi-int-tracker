@@ -48,10 +48,10 @@ type multiLook struct {
 	Name string
 	X    multi.Extractor
 	W    MultiWeights
-	cost multiCost
 }
 
-// multiCost counts what reading looks together costs.
+// multiCost counts what reading looks together costs. It is kept in the graph,
+// so that a snapshot holds it.
 type multiCost struct {
 	sets, looks, nanos atomic.Int64 // summaries made, looks in them, time in Summarize
 	joins, compared    atomic.Int64 // join terms asked for, and of those not known already
@@ -71,7 +71,7 @@ func (e *Engine) MultiCost() MultiCost {
 	if e.ml == nil {
 		return MultiCost{}
 	}
-	c := &e.ml.cost
+	c := &e.Graph.mlCost
 	n := c.sets.Load()
 	return MultiCost{Sets: n, Looks: float64(c.looks.Load()) / float64(max(1, n)), Seconds: float64(c.nanos.Load()) / 1e9,
 		Joins: c.joins.Load(), Compared: c.compared.Load()}
@@ -103,7 +103,7 @@ type setOf struct {
 
 // readSet reads the looks of the piece together, unless they are the ones read
 // last time. It gives each hit its probability of a false alarm.
-func (p *Piece) readSet(m *multiLook) {
+func (p *Piece) readSet(m *multiLook, c *multiCost) {
 	idx := make([]int, 0, len(p.Hits))
 	for i, h := range p.Hits {
 		if h.raw != nil && h.look != nil {
@@ -142,15 +142,16 @@ func (p *Piece) readSet(m *multiLook) {
 	}
 	t := time.Now()
 	s := &setOf{key: key, Sum: m.X.Summarize(looks)}
-	m.cost.nanos.Add(int64(time.Since(t)))
-	m.cost.sets.Add(1)
-	m.cost.looks.Add(int64(len(looks)))
+	c.nanos.Add(int64(time.Since(t)))
+	c.sets.Add(1)
+	c.looks.Add(int64(len(looks)))
 	s.ev = setEvidence(&s.Sum)
 	p.set = s
 	if len(s.Sum.NoiseProb) == len(idx) {
 		for j, i := range idx {
 			h := p.Hits[i]
-			h.noise = mixOdds(h.bogus, s.Sum.NoiseProb[j], m.W.Noise)
+			h.setNoise = s.Sum.NoiseProb[j]
+			h.noise = mixOdds(h.bogus, h.setNoise, m.W.Noise)
 			h.judged = true
 		}
 	}
@@ -252,11 +253,11 @@ func (g *Graph) setSame(a, b *Node) float64 {
 	if sa == nil || sb == nil {
 		return 0
 	}
-	g.ml.cost.joins.Add(1)
+	g.mlCost.joins.Add(1)
 	if m, ok := b.same[a]; ok && m.a == sa.key && m.b == sb.key {
 		return m.v
 	}
-	g.ml.cost.compared.Add(1)
+	g.mlCost.compared.Add(1)
 	v := clamp(g.ml.X.Same(&sa.Sum, &sb.Sum), -maxFeature, maxFeature)
 	if math.IsNaN(v) {
 		v = 0
@@ -338,3 +339,7 @@ func (e *Engine) Revised() []Verdict {
 
 // GateProb is the probability of a false alarm by the gate alone.
 func (h *Hit) GateProb() float64 { return h.bogus }
+
+// ForgetSetTime sets the time spent reading sets of looks to zero. It is a
+// measurement, not state: two runs of the same differ in it.
+func (e *Engine) ForgetSetTime() { e.Graph.mlCost.nanos.Store(0) }
