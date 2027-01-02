@@ -69,6 +69,9 @@ class Pool:
         self.entity = d["entity"]
         sel = row_val if val else ~row_val
         self.noise_rows = np.flatnonzero(self.noise & sel)
+        # false alarms of each mode: a set only takes those of its own mode
+        self.mode = d["mode"]
+        self.noise_by_mode = [self.noise_rows[self.mode[self.noise_rows] == m] for m in range(3)]
         usable = d["usable"]
         self.sigmas = d["sigma"][usable & np.isfinite(d["sigma"])]
         # groups
@@ -123,7 +126,10 @@ class Pool:
         if self.rng.random() < p and len(rows) < MAXSET:
             k = int(self.rng.integers(1, max(1, len(rows) // 2) + 1))
             k = min(k, MAXSET - len(rows))
-            extra = self.rng.choice(self.noise_rows, k)
+            pool = self.noise_by_mode[int(self.mode[rows[0]])]
+            if len(pool) == 0:
+                return rows, inj
+            extra = self.rng.choice(pool, k)
             pos = np.sort(self.rng.choice(len(rows) + k, k, replace=False))
             out = np.zeros(len(rows) + k, np.int64)
             inj = np.zeros(len(rows) + k, bool)
@@ -249,7 +255,7 @@ class SetBatch:
         for gi in r.choice(p.groups, self.n_gen, p=p.g_p):
             if r.random() < 0.03:
                 k = int(r.integers(1, 9))
-                rows = r.choice(p.noise_rows, k)
+                rows = r.choice(p.noise_by_mode[int(r.integers(0, 3))], k)
                 sets.append((rows, np.ones(k, bool), -1, -1, -1))
                 continue
             rows = p.subset(p.g_rows[gi], 0.5)
@@ -337,7 +343,17 @@ def train_set(out, steps=5000):
     vbatches = [vab.draw() for _ in range(10)]
     seen = np.zeros(NCLASS)
     best, best_state, t0 = 1e9, None, time.time()
-    for step in range(steps):
+    first = 0
+    last = out + ".last"
+    if os.path.exists(last):  # go on from where a stopped run left off
+        ck = torch.load(last, weights_only=False)
+        net.load_state_dict(ck["state"])
+        opt.load_state_dict(ck["opt"])
+        sched.load_state_dict(ck["sched"])
+        rng.bit_generator.state = ck["rng"]
+        seen, best, first = np.asarray(ck["seen"]), ck["best"], ck["step"]
+        print("resumed at step", first, flush=True)
+    for step in range(first, steps):
         net.train()
         bt = trb.draw()
         c = bt["cls"].numpy()
@@ -358,6 +374,8 @@ def train_set(out, steps=5000):
             if vl < best:
                 best, best_state = vl, {k: v.clone() for k, v in net.state_dict().items()}
                 torch.save({"state": best_state, "prior": (seen / seen.sum()).tolist(), "kind": "set", "val_loss": best, "step": step + 1}, out)
+            torch.save({"state": net.state_dict(), "opt": opt.state_dict(), "sched": sched.state_dict(), "rng": rng.bit_generator.state,
+                        "seen": seen.tolist(), "best": best, "step": step + 1}, last)
     print("best val", best)
 
 

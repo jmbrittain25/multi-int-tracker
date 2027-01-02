@@ -133,5 +133,39 @@ def build(src, dst=None):
     return out
 
 
+def fixture(src, dst, n=12, seed=4):
+    """A few looks and their chips as JSON, for the Go test of the same chips
+    (internal/hrr/setnet/chip_test.go): of several classes, and noise."""
+    import json
+    z = np.load(src)
+    rng = np.random.default_rng(seed)
+    usable = (z["track"] >= 0) & np.isfinite(z["est_aspect_deg"])
+    tc = z["true_class"]
+    rows = [int(rng.choice(np.flatnonzero(usable & (tc == c)))) for c in (0, 3, 7, 9, 11, 15, 16, 23)]
+    rows += [int(r) for r in rng.choice(np.flatnonzero(z["noise"]), n - len(rows), replace=False)]
+    ps, prof = z["prof_start"], z["profile"]
+    out = []
+    for i in rows:
+        p = prof[ps[i]:ps[i + 1]]
+        c, e = chip(10.0 ** (p.astype(np.float64) / 10.0), 10.0 ** (float(z["noise_dbsm"][i]) / 10.0), float(z["ref_bin"][i]),
+                    float(z["bin_m"][i]), float(z["resolution_m"][i]))
+        f = lambda k: float(z[k][i])
+        sc = scalars(np.array([f("est_aspect_deg")]), np.array([f("track_course_sigma_deg")]), np.array([f("grazing_deg")]),
+                     np.array([f("bandwidth_hz")]), np.array([f("rcs_dbsm")]), np.array([f("snr_db")]), np.array([f("noise_dbsm")]),
+                     np.array([f("range_rate_mps")]), np.array([int(z["mode"][i])]), np.array([e]))[0]
+        nan = lambda v: None if not np.isfinite(v) else v
+        out.append({"row": i, "profile_db": [float(v) for v in p], "noise_db": f("noise_dbsm"), "ref_bin": f("ref_bin"),
+                    "bin_m": f("bin_m"), "resolution_m": f("resolution_m"), "aspect": nan(f("est_aspect_deg")),
+                    "aspect_sigma": nan(f("track_course_sigma_deg")), "grazing": f("grazing_deg"), "bandwidth": f("bandwidth_hz"),
+                    "rcs": f("rcs_dbsm"), "snr": f("snr_db"), "range_rate": f("range_rate_mps"),
+                    "mode": ["ground", "maritime", "air"][int(z["mode"][i])], "extent": e,
+                    "chip": [float(v) for v in c.ravel()], "scalars": [float(v) for v in sc]})
+    with open(dst, "w") as fh:
+        json.dump(out, fh)
+
+
 if __name__ == "__main__":
-    build(sys.argv[1], sys.argv[2])
+    if sys.argv[1] == "fixture":
+        fixture(sys.argv[2], sys.argv[3])
+    else:
+        build(sys.argv[1], sys.argv[2])
