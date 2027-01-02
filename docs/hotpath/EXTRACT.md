@@ -147,10 +147,18 @@ the 95th percentile of noise and the 5th of targets on the base recording, alike
 ### Probability (`NoiseProb`)
 
 A logistic regression for each search mode: `p = 1 / (1 + e^−z)`, `z = b + Σ β_k (x_k − mean_k) / scale_k`, over
-log(1 + extent), log(1 + AllPeaks), PeakToMean, TopSNR, Inside, Flatness, AboveShare, log(1 + Kurtosis), Symmetry,
-TopShare, Entropy, Fill and the rules' score; NaN inputs take the mean. Coefficients, means and scales are in
-`models/noiseprob.json`. SNR and RCS are left out on purpose: the simulator's receiver noise passes just above the
-threshold, which would make SNR alone decide, and that does not hold for clutter.
+log(1 + Extent), log(1 + AllPeaks), PeakToMean, TopSNR, Inside, Flatness, AboveShare, log(1 + Kurtosis), Symmetry,
+TopShare, Entropy, Fill and the rules' score, plus the squares of log(1 + Extent), TopSNR, PeakToMean,
+log(1 + AllPeaks), TopShare, Flatness and Inside, and the products TopShare·TopSNR, log(1 + Extent)·Flatness,
+log(1 + AllPeaks)·TopSNR and Symmetry·TopSNR; NaN inputs take the mean. The squares and products let the
+regression bend, as noise is either very short (sea spikes, turbines, receiver noise) or very even (coast, land and
+rain clutter) and targets lie between: on held-out hours of the base noise recording they raise the area under the
+ROC from 0.971 to 0.983 and the noise dropped at 1 % of targets lost from 52 to 68 %. Coefficients, means and scales
+are in `models/noiseprob.json`, fitted on `noise-s3-r1` (seed 3, the simulator's seven kinds of noise, one noise
+detection for each true one). SNR, RCS and range rate are left out on purpose: they are not the profile, and the
+simulator's noise was made to differ from targets in them by design (receiver noise just over the threshold, clutter
+at rates just above the least speed), which a real radar's clutter need not follow. With them the area rises only to
+0.984 (clutter discretes gain most: 0.78 to 0.85).
 
 The probability is calibrated for the share of noise it was fitted on (`Prior` per mode in the JSON). Where noise is
 commoner or rarer, move the log odds: `z' = z + logit(π') − logit(π)`, with `π'` the new share; with R noise
