@@ -201,10 +201,23 @@ func compareFloat(a, b float64) int {
 }
 
 // fitLogistic fits p = 1/(1+exp(-(a x + b))) to the truth by Newton's method,
-// and gives a, b and the mean log probability of the truth.
+// with steps halved until they help, and gives a, b and the mean log
+// probability of the truth.
 func fitLogistic(x []float64, y []bool) (a, b, ll float64) {
+	score := func(a, b float64) float64 {
+		s := 0.0
+		for i := range x {
+			p := 1 / (1 + math.Exp(-(a*x[i] + b)))
+			if !y[i] {
+				p = 1 - p
+			}
+			s += math.Log(max(p, 1e-6))
+		}
+		return s / float64(max(1, len(x)))
+	}
 	a = 1
-	for range 30 {
+	ll = score(a, b)
+	for range 50 {
 		var g [2]float64
 		var h [2][2]float64
 		for i := range x {
@@ -213,29 +226,31 @@ func fitLogistic(x []float64, y []bool) (a, b, ll float64) {
 			if y[i] {
 				t = 1
 			}
-			w := max(p*(1-p), 1e-9)
+			w := p * (1 - p)
 			g[0] += (t - p) * x[i]
 			g[1] += t - p
 			h[0][0] += w * x[i] * x[i]
 			h[0][1] += w * x[i]
 			h[1][1] += w
 		}
-		h[0][0] += 1e-6 // a little, so that it can always be solved
-		h[1][1] += 1e-6
+		n := float64(len(x))
+		h[0][0] += 1e-3 * n // a little, so that it can always be solved
+		h[1][1] += 1e-3 * n
 		det := h[0][0]*h[1][1] - h[0][1]*h[0][1]
 		da := (h[1][1]*g[0] - h[0][1]*g[1]) / det
 		db := (h[0][0]*g[1] - h[0][1]*g[0]) / det
-		a, b = clamp(a+da, 0.02, 5), clamp(b+db, -15, 15)
-		if math.Abs(da)+math.Abs(db) < 1e-7 {
+		moved := false
+		for range 30 {
+			na, nb := clamp(a+da, 0.02, 5), clamp(b+db, -15, 15)
+			if v := score(na, nb); v > ll {
+				a, b, ll, moved = na, nb, v, true
+				break
+			}
+			da, db = da/2, db/2
+		}
+		if !moved || math.Abs(da)+math.Abs(db) < 1e-6 {
 			break
 		}
 	}
-	for i := range x {
-		p := 1 / (1 + math.Exp(-(a*x[i] + b)))
-		if !y[i] {
-			p = 1 - p
-		}
-		ll += math.Log(max(p, 1e-6))
-	}
-	return a, b, ll / float64(max(1, len(x)))
+	return a, b, ll
 }

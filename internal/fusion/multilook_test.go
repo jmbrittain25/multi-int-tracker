@@ -272,3 +272,35 @@ func TestFitLogistic(t *testing.T) {
 		t.Errorf("scale %.2f and bias %.2f, not 0.5 and 0.5", a, b)
 	}
 }
+
+func TestFitLogisticWithSureMistakes(t *testing.T) {
+	// A gate that is sure and wrong now and then: the fit must not run away.
+	var x []float64
+	var y []bool
+	for i := range 20000 {
+		switch {
+		case i%20 == 0:
+			x, y = append(x, 9.2), append(y, false)
+		case i%20 == 1:
+			x, y = append(x, -9.2), append(y, true)
+		default:
+			z := float64(i%200)/20 - 7
+			x, y = append(x, z), append(y, float64((i*7919)%1000)/1000 < 1/(1+math.Exp(-z)))
+		}
+	}
+	a, b, ll := fitLogistic(x, y)
+	if a >= 1 || a <= 0.02 || math.Abs(b) > 3 {
+		t.Errorf("scale %.2f and bias %.2f", a, b)
+	}
+	base := 0.0
+	for i := range x {
+		p := 1 / (1 + math.Exp(-x[i]))
+		if !y[i] {
+			p = 1 - p
+		}
+		base += math.Log(max(p, 1e-6))
+	}
+	if base /= float64(len(x)); ll < base {
+		t.Errorf("the fit (%.4f) is worse than no fit (%.4f)", ll, base)
+	}
+}
