@@ -32,7 +32,25 @@ type MultiWeights struct {
 	Class float64 `json:"class"` // share of the class and size evidence of the looks that the set gives
 	Same  float64 `json:"same"`  // weight of Extractor.Same in a join; 0 leaves it out
 	Noise float64 `json:"noise"` // share of the log odds of a false alarm that the set gives
+	// NoiseScale and NoiseBias set the mixed log odds right where the gate is not
+	// (it was taught other noise): scale times the mix, plus bias. A scale of 0
+	// stands for 1.
+	NoiseScale float64 `json:"noise_scale,omitempty"`
+	NoiseBias  float64 `json:"noise_bias,omitempty"`
 }
+
+// falseProb is the probability of a false alarm by the gate and the set.
+func (w *MultiWeights) falseProb(gate, set float64) float64 {
+	k := w.NoiseScale
+	if k == 0 {
+		k = 1
+	}
+	return 1 / (1 + math.Exp(-(k*(1-w.Noise)*odds(gate) + k*w.Noise*odds(set) + w.NoiseBias)))
+}
+
+// odds is the log odds of a probability, kept within four in ten thousand of
+// certainty.
+func odds(p float64) float64 { return logit(clamp(p, 1e-4, 1-1e-4)) }
 
 // DefaultMultiWeights apply to an extractor that nothing was learned for.
 var DefaultMultiWeights = MultiWeights{Class: 0.5, Noise: 0.5}
@@ -239,7 +257,7 @@ func (p *Piece) readSet(m *multiLook, c *multiCost) {
 		for j, i := range idx {
 			h := p.Hits[i]
 			h.setNoise = s.Sum.NoiseProb[j]
-			h.noise = mixOdds(h.bogus, h.setNoise, m.W.Noise)
+			h.noise = m.W.falseProb(h.bogus, h.setNoise)
 			h.judged = true
 		}
 	}
@@ -247,12 +265,8 @@ func (p *Piece) readSet(m *multiLook, c *multiCost) {
 
 // mixOdds mixes two probabilities in log odds: w of b, the rest of a.
 func mixOdds(a, b, w float64) float64 {
-	logit := func(p float64) float64 {
-		p = clamp(p, 1e-4, 1-1e-4)
-		return math.Log(p / (1 - p))
-	}
-	z := (1-w)*logit(a) + w*logit(b)
-	return 1 / (1 + math.Exp(-z))
+	m := MultiWeights{Noise: w}
+	return m.falseProb(a, b)
 }
 
 // FalseProb is the probability that the hit is a false alarm: of the gate, or,

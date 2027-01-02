@@ -81,23 +81,22 @@ func FitMulti(l *Learned, name string, runs [][]Labelled, isNoise func(id string
 				k++
 			}
 		}
-		best, at := math.Inf(-1), w.Noise
-		for _, s := range shares {
-			sum := 0.0
+		best := math.Inf(-1)
+		for _, share := range shares {
+			x := make([]float64, len(bad))
 			for i := range bad {
-				q := mixOdds(gate[i], own[i], s)
-				if !bad[i] {
-					q = 1 - q
-				}
-				sum += math.Log(max(q, 1e-6))
+				x[i] = (1-share)*odds(gate[i]) + share*odds(own[i])
 			}
-			sum /= float64(len(bad))
-			say("noise share %.1f: mean log probability of the truth %.5f over %d hits in pieces, %d of them false alarms", s, sum, len(bad), k)
-			if sum > best+1e-12 {
-				best, at = sum, s
+			scale, bias, ll := fitLogistic(x, bad)
+			say("noise share %.1f: mean log probability of the truth %.5f, scale %.2f, bias %.2f, over %d hits in pieces, %d of them false alarms", share, ll, scale, bias, len(bad), k)
+			if ll > best+1e-9 {
+				best = ll
+				w.Noise, w.NoiseScale, w.NoiseBias = share, math.Round(scale*100)/100, math.Round(bias*100)/100
 			}
 		}
-		w.Noise = at
+		if w.NoiseScale == 1 {
+			w.NoiseScale = 0 // stands for 1
+		}
 	}
 
 	// Joins.
@@ -199,4 +198,44 @@ func compareFloat(a, b float64) int {
 		return 1
 	}
 	return 0
+}
+
+// fitLogistic fits p = 1/(1+exp(-(a x + b))) to the truth by Newton's method,
+// and gives a, b and the mean log probability of the truth.
+func fitLogistic(x []float64, y []bool) (a, b, ll float64) {
+	a = 1
+	for range 30 {
+		var g [2]float64
+		var h [2][2]float64
+		for i := range x {
+			p := 1 / (1 + math.Exp(-(a*x[i] + b)))
+			t := 0.0
+			if y[i] {
+				t = 1
+			}
+			w := max(p*(1-p), 1e-9)
+			g[0] += (t - p) * x[i]
+			g[1] += t - p
+			h[0][0] += w * x[i] * x[i]
+			h[0][1] += w * x[i]
+			h[1][1] += w
+		}
+		h[0][0] += 1e-6 // a little, so that it can always be solved
+		h[1][1] += 1e-6
+		det := h[0][0]*h[1][1] - h[0][1]*h[0][1]
+		da := (h[1][1]*g[0] - h[0][1]*g[1]) / det
+		db := (h[0][0]*g[1] - h[0][1]*g[0]) / det
+		a, b = clamp(a+da, 0.02, 5), clamp(b+db, -15, 15)
+		if math.Abs(da)+math.Abs(db) < 1e-7 {
+			break
+		}
+	}
+	for i := range x {
+		p := 1 / (1 + math.Exp(-(a*x[i] + b)))
+		if !y[i] {
+			p = 1 - p
+		}
+		ll += math.Log(max(p, 1e-6))
+	}
+	return a, b, ll / float64(max(1, len(x)))
 }

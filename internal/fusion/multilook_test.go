@@ -256,3 +256,19 @@ func TestEntityReadsItsPiecesTogether(t *testing.T) {
 		t.Error("a stale reading of the entity was used")
 	}
 }
+
+func TestFitLogistic(t *testing.T) {
+	// Log odds twice what they should be, and off by one: the fit finds both.
+	var x []float64
+	var y []bool
+	for i := range 4000 {
+		z := float64(i%200)/20 - 5 // the true log odds
+		p := 1 / (1 + math.Exp(-z))
+		x = append(x, 2*z-1)
+		y = append(y, float64((i*7919)%1000)/1000 < p)
+	}
+	a, b, _ := fitLogistic(x, y)
+	if math.Abs(a-0.5) > 0.08 || math.Abs(b-0.5) > 0.2 {
+		t.Errorf("scale %.2f and bias %.2f, not 0.5 and 0.5", a, b)
+	}
+}
