@@ -9,7 +9,13 @@ import os
 import numpy as np
 import pandas as pd
 
-# Classes with fewer looks or entities than these in the training part are
+# The classes of internal/class/class.go.
+CLASS_IDS = ["car", "pickup", "box_truck", "tractor_trailer", "bus", "tracked_vehicle", "radar_vehicle",
+             "container_ship", "bulk_carrier", "tanker", "ferry", "fishing_boat", "patrol_boat", "frigate", "fast_boat",
+             "airliner", "widebody", "turboprop", "business_jet", "light_aircraft", "helicopter", "fighter", "transport", "drone",
+             "amphibious_vehicle", "seaplane"]
+
+# Without fixed classes: classes with fewer looks or entities than these in the training part are
 # folded into a group of their domain and size (see Groups).
 LEAST_LOOKS, LEAST_ENTITIES = 150, 4
 
@@ -84,16 +90,20 @@ class Groups:
     its domain and size, such as sea-small, and a group still too small joins one
     for its domain, such as sea-other."""
 
-    def __init__(self, meta, train_idx, least_looks=LEAST_LOOKS, least_entities=LEAST_ENTITIES):
+    def __init__(self, meta, train_idx, least_looks=LEAST_LOOKS, least_entities=LEAST_ENTITIES, fixed=True):
         m = meta.iloc[train_idx]
         m = m[m["label_noise"] == 0]
         looks = m.groupby("class").size()
         ents = m.groupby("class")["entity"].nunique()
         self.keep = sorted(c for c in looks.index if looks[c] >= least_looks and ents[c] >= least_entities)
+        if fixed:
+            # The classes of internal/class, whatever the counts: every model then
+            # says the same classes, in the same order, as the tracker's beliefs.
+            self.keep = sorted(CLASS_IDS)
         self.small = set()
         counts = pd.Series(self.names_of(m)).value_counts()
         self.small = {g for g, n in counts.items() if n < least_looks and g not in self.keep}
-        self.names = sorted(set(self.names_of(m)))
+        self.names = sorted(set(self.names_of(m)) | (set(CLASS_IDS) if fixed else set()))
         self.index = {g: i for i, g in enumerate(self.names)}
 
     def names_of(self, meta):
