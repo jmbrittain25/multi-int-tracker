@@ -1119,6 +1119,7 @@ def noise_run(a, r):
 
     Dtr = derive(load(f"{a.data}/n{r}s3.npz", f"{a.cache}/n{r}s3-feat.npz"))
     D = derive(load(f"{a.data}/n{r}s7.npz", f"{a.cache}/n{r}s7-feat.npz"))
+    D["bearing_to_radar_deg"] = np.load(f"{a.data}/n{r}s7.npz")["bearing_to_radar_deg"]
     ktr, _ = noise_kinds(Dtr)
     kind, spot = noise_kinds(D)
     Xtr, X = look_table(Dtr), look_table(D)
@@ -1168,36 +1169,9 @@ def noise_run(a, r):
         res[f"noise_left_at_{int(keep * 100)}%_real_kept"] = round(float(np.mean(p[nz] >= thr)), 4)
         res[f"by_kind_left_at_{int(keep * 100)}%"] = {k: round(float(np.mean(p[kind == k] >= thr)), 3) for k in sorted(set(kind[nz]))}
     out["boosted_single_look"] = res
-    # Fixed places that repeat: the same place in other passes, same bandwidth,
-    # grazing within 5 degrees, against one real entity at matched geometry.
+    kept = p >= np.quantile(p[real], 0.05)  # what the trees keep with 95 % of real looks
     alike = Alike(D)
-    has = np.flatnonzero(spot != "")
-    rep = {}
-    if len(has):
-        order = has[np.argsort(spot[has], kind="stable")]
-        cuts = np.flatnonzero(spot[order][1:] != spot[order][:-1]) + 1
-        A, B = [], []
-        for g in np.split(order, cuts):
-            if len(g) > 30:
-                g = RNG.choice(g, 30, replace=False)
-            i, j = np.triu_indices(len(g), 1)
-            A.append(g[i])
-            B.append(g[j])
-        A, B = np.concatenate(A), np.concatenate(B)
-        d = diffs(D, A, B, ["drcs", "dg", "sbw", "spass", "dext"])
-        m = d["sbw"] & (d["dg"] <= 5) & ~d["spass"]
-        idx = RNG.choice(np.flatnonzero(m), min(m.sum(), 6000), replace=False)
-        rep["places"] = int(len(np.unique(spot[has])))
-        rep["looks_per_place"] = spread(np.bincount(np.unique(spot[has], return_inverse=True)[1]))
-        rep["same_place"] = dict(n=int(m.sum()), drcs=spread(d["drcs"][m]), dext=spread(d["dext"][m]), alike=spread(alike(A[idx], B[idx])))
-        rep["by_kind"] = {k: spread(d["drcs"][m & (kind[A] == k)]) for k in sorted(set(kind[has]))}
-    ra = np.flatnonzero(real & np.isfinite(D["fa_true"]))
-    pa, pb = entity_pairs(D, ra, cap=60)
-    d = diffs(D, pa, pb, ["drcs", "dg", "sbw", "spass", "dext", "side"])
-    m = d["sbw"] & (d["dg"] <= 5) & ~d["spass"] & (d["side"] <= 5)
-    idx = RNG.choice(np.flatnonzero(m), min(m.sum(), 6000), replace=False)
-    rep["same_entity_matched"] = dict(n=int(m.sum()), drcs=spread(d["drcs"][m]), dext=spread(d["dext"][m]), alike=spread(alike(pa[idx], pb[idx])))
-    out["repeats"] = rep
+    out["repeats"] = repeats(D, kind, spot, real, kept, alike)
     # Shape of noise against real looks at the same bandwidth and grazing within 5.
     key = np.searchsorted([1.5e8, 3e8, 6e8], D["bandwidth_hz"]).astype(np.int64)
     pool = np.r_[RNG.choice(np.flatnonzero(nz), min(nz.sum(), 20000), replace=False),
@@ -1228,6 +1202,77 @@ def noise_run(a, r):
         sh[k] = dict(alike=spread(alike(A[idx], B[idx])), drcs=spread(np.abs(D["rcs_dbsm"][A[idx]] - D["rcs_dbsm"][B[idx]])))
     out["against_real_same_bw_grazing5"] = sh
     return out, D, kind
+
+
+def repeats(D, kind, spot, real, kept, alike):
+    """Fixed places seen again, against real entities seen again: pairs of looks
+    of one place (or one entity) in other passes, the same bandwidth and grazing
+    within 5 degrees, by how far the view turned between them. A place keeps its
+    shape whatever the view; a target's profile changes with its aspect."""
+    rep = {}
+    has = np.flatnonzero(spot != "")
+    if len(has) == 0:
+        return rep
+    names, inv = np.unique(spot[has], return_inverse=True)
+    passes = np.array([len(np.unique(D["pass"][has[inv == k]])) for k in range(len(names))])
+    rep["places"], rep["looks_at_places"] = int(len(names)), int(len(has))
+    rep["looks_per_place"] = spread(np.bincount(inv))
+    rep["places_in_2_or_more_passes"] = round(float(np.mean(passes >= 2)), 3)
+    rep["looks_at_places_by_kind"] = {k: int(np.sum(kind[has] == k)) for k in sorted(set(kind[has]))}
+    rep["looks_at_places_kept_by_trees"] = round(float(kept[has].mean()), 3)
+
+    def pairs_of(groups, cap):
+        order = groups[0]
+        cuts = np.flatnonzero(groups[1][order][1:] != groups[1][order][:-1]) + 1
+        A, B = [], []
+        for g in np.split(order, cuts):
+            if len(g) > cap:
+                g = RNG.choice(g, cap, replace=False)
+            i, j = np.triu_indices(len(g), 1)
+            A.append(g[i])
+            B.append(g[j])
+        return np.concatenate(A), np.concatenate(B)
+
+    order = has[np.argsort(spot[has], kind="stable")]
+    sa, sb = pairs_of((order, spot), 30)
+    ra_ = np.flatnonzero(real & np.isfinite(D["fa_true"]))
+    ra_ = ra_[np.argsort(D["entity"][ra_], kind="stable")]
+    ea, eb = pairs_of((ra_, D["entity"]), 40)
+    ds = diffs(D, sa, sb, ["drcs", "dg", "sbw", "spass", "dext"])
+    de = diffs(D, ea, eb, ["drcs", "dg", "sbw", "spass", "dext", "side"])
+    ms = ds["sbw"] & (ds["dg"] <= 5) & ~ds["spass"]
+    me = de["sbw"] & (de["dg"] <= 5) & ~de["spass"]
+    view_s = turn(D["bearing_to_radar_deg"][sa], D["bearing_to_radar_deg"][sb])
+    view_e = de["side"]  # the change of true aspect
+    edges = [0, 10, 30, 90, 181]
+    rows = []
+    for lo, hi in zip(edges[:-1], edges[1:]):
+        row = {"lo": lo, "hi": hi}
+        for name, m, a_, b_, d_, v in [("place", ms, sa, sb, ds, view_s), ("entity", me, ea, eb, de, view_e)]:
+            idx = np.flatnonzero(m & (v >= lo) & (v < hi))
+            sub = RNG.choice(idx, min(len(idx), 4000), replace=False) if len(idx) else idx
+            al = alike(a_[sub], b_[sub]) if len(sub) else np.array([])
+            row[name] = dict(n=int(len(idx)), alike=spread(al), drcs=spread(d_["drcs"][idx]), dext=spread(d_["dext"][idx]))
+            row[name + "_scores"] = (al, d_["drcs"][sub], d_["dext"][sub], kept[a_[sub]] & kept[b_[sub]], D["entity"][a_[sub]] if name == "entity" else None)
+        # How well each score tells a pair of one place from a pair of one entity.
+        ps, pe = row.pop("place_scores"), row.pop("entity_scores")
+        if len(ps[0]) >= 20 and len(pe[0]) >= 20:
+            y = np.r_[np.ones(len(ps[0]), bool), np.zeros(len(pe[0]), bool)]
+            row["auc_place_vs_entity"] = {
+                "alike": round(float(roc_auc_score(y, np.r_[ps[0], pe[0]])), 3),
+                "-drcs": round(float(roc_auc_score(y, -np.r_[ps[1], pe[1]])), 3),
+                "-dext": round(float(roc_auc_score(y, -np.r_[ps[2], pe[2]])), 3)}
+            kp, ke = ps[3], pe[3]
+            if kp.sum() >= 20 and ke.sum() >= 20:
+                y = np.r_[np.ones(kp.sum(), bool), np.zeros(ke.sum(), bool)]
+                row["auc_place_vs_entity_both_kept_by_trees"] = dict(
+                    pairs_place=int(kp.sum()), pairs_entity=int(ke.sum()),
+                    alike=round(float(roc_auc_score(y, np.r_[ps[0][kp], pe[0][ke]])), 3),
+                    **{"-drcs": round(float(roc_auc_score(y, -np.r_[ps[1][kp], pe[1][ke]])), 3)})
+        rows.append(row)
+    rep["by_change_of_view"] = rows
+    rep["place_pairs_by_kind"] = {k: int(np.sum(ms & (kind[sa] == k))) for k in sorted(set(kind[has]))}
+    return rep
 
 
 def noise_plot(D, kind, r, out):

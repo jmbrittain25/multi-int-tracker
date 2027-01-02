@@ -35,6 +35,12 @@ for RCS, shape and length, at every gate): the tracks that break are of things t
 across a break the tracker's aspect is too poor for the shape to match. Against any entity of the domain the groups' RCS and
 length give AUC 0.64 to 0.70, which is the class and size.
 
+**The new noise is told from real looks by the shape of one profile, not by RCS.** Spread
+clutter is too even, spikes and turbines too peaked. Boosted trees on eight profile features
+(seed 3) leave 2.2 % of noise when 95 % of real looks are kept, at ratio 0.1 and at 1; what stays
+is look-alike clutter and turbines. Fixed places seen again are less like themselves than
+targets are (RCS jumps 5 to 6 dB against 1.6 to 2.3), but few repeat.
+
 **Matched looks are common enough.** In 30 minutes an entity shows 4 to 5 sides 10° apart
 (median), and 51 to 68 % of windows hold two looks from different passes within 10°. Of pairs of
 window groups, 52 % have at least one pair of looks at matched geometry with 10°, 38 % with 5°;
@@ -51,7 +57,10 @@ What I advise:
    for ships. An AUC of 0.62 to 0.68 is a weak cue: a small term, never one that decides alone.
 4. **Grazing matters as much as aspect.** A gate on aspect without one on grazing lets in most of
    the spread (see below). Different bandwidths should not be compared at all for shape.
-5. **Measure identity features with the classes balanced.** Without it, my first pass found AUC
+5. **Drop noise by the shape of one profile, with a model that is not a line**: evenness, the
+   strongest bin's share and extent against strength. Repeats of a place add a second check for
+   what is left, where a place was seen before.
+6. **Measure identity features with the classes balanced.** Without it, my first pass found AUC
    0.57 for RCS and 0.67 for length at 10°: ships have many pairs and small differences, vehicles
    the opposite, so a score wins by telling a ship's pair from a car's pair.
 
@@ -211,35 +220,67 @@ which gives 0 against any real look.
 
 ![Noise looks](plots/multilook/noise-looks.png)
 
-**The new noise** (seven kinds, fixed places; `rcs_study.py -noise 0.1,1,10`, results in
-[results/multilook-rcs-noise.json](results/multilook-rcs-noise.json)). Seed 3 sets the direction
-of each feature and trains two models of one look on eight features of the profile (RCS, SNR,
-extent, RCS per metre of extent, the strongest bin's share, bins over 6 times the noise, the share
-of the chip above the noise, and how even the power is over the extent); seed 7 measures them.
-The real looks are the same at every ratio. At ratio 0.1 (seed 7: 10,125 noise looks, 3.5 % of
-them in a track), medians:
+**The new noise** (seven kinds, fixed places; `rcs_study.py -noise 0.1,1`, results in
+[results/multilook-rcs-noise.json](results/multilook-rcs-noise.json); the runs at 10 were not ready).
+Seed 3 sets the direction of each feature and trains two models of one look on eight features
+of the profile: RCS, SNR, extent, RCS per metre of extent, the strongest bin's share, bins over 6
+times the noise, the share of the chip above the noise, and how even the power is over the extent
+(std/mean). Seed 7 measures them. The real looks are the same at every ratio (103,317). At ratio 1
+(seed 7: 100,669 noise looks, 10 % of them in a track), medians, and in brackets the share left
+by each model when 95 % of real looks are kept:
 
-| | looks | RCS (dBsm) | extent (m) | strongest bin's share | share of chip above noise | std/mean over extent | left at 95 % of real kept: line / trees | Alike with a real look |
+| | looks | RCS (dBsm) | extent (m) | strongest bin's share | chip above noise | std/mean | left: line / trees | Alike with a real look |
 |---|---|---|---|---|---|---|---|---|
 | real | 103,317 | 17.5 | 8.0 | 0.12 | 0.12 | 1.31 | | 0.56 (another entity) |
-| false_alarm | 4,535 | 3.9 | 0.2 | 0.06 | 0.01 | 0.00 | 7 % / 0.4 % | 0.00 |
-| sea_spike | 2,006 | 14.8 | 3.3 | 0.30 | 0.03 | 0.54 | 47 % / 1.2 % | 0.40 |
-| coast_clutter | 1,058 | 17.3 | 35.6 | 0.02 | 0.14 | 0.77 | 31 % / 0.2 % | 0.39 |
-| land_clutter | 1,726 | 9.5 | 4.3 | 0.03 | 0.04 | 0.65 | 40 % / 2.0 % | 0.35 |
-| rain_clutter | 502 | 17.0 | 18.8 | 0.03 | 0.14 | 0.72 | 18 % / 0.2 % | 0.37 |
-| wind_turbine | 50 | 15.3 | 0.8 | 0.43 | 0.04 | 0.81 | 100 % / 64 % | 0.58 |
-| clutter_discrete | 248 | 12.8 | 4.9 | 0.22 | 0.05 | 1.39 | 94 % / 46 % | 0.43 |
+| false_alarm | 41,400 | 3.1 | 0.2 | 0.07 | 0.01 | 0.00 | 6 % / 0.5 % | 0.00 |
+| sea_spike | 20,468 | 14.9 | 3.3 | 0.29 | 0.03 | 0.55 | 47 % / 1.3 % | 0.41 |
+| coast_clutter | 11,483 | 17.3 | 33.7 | 0.02 | 0.14 | 0.77 | 28 % / 0.2 % | 0.39 |
+| land_clutter | 18,565 | 9.3 | 4.3 | 0.03 | 0.04 | 0.65 | 41 % / 1.8 % | 0.37 |
+| rain_clutter | 5,462 | 17.3 | 19.3 | 0.03 | 0.13 | 0.72 | 17 % / 0.1 % | 0.38 |
+| wind_turbine | 647 | 15.8 | 0.8 | 0.41 | 0.04 | 0.74 | 99 % / 54 % | 0.54 |
+| clutter_discrete | 2,644 | 12.9 | 5.3 | 0.22 | 0.05 | 1.47 | 91 % / 41 % | 0.44 |
 
-RCS alone separates little (AUC 0.80 over all noise): clutter is as strong as small targets. What
-separates is the shape: spread clutter is too even (std/mean 0.5 to 0.8 against 1.3) and its
-strongest bin holds too little; spikes, turbines and the look-alikes are too peaked and too short.
-Noise lies on both sides of real looks, so a linear model of one look leaves much (AUC 0.947, 26
-% of noise left when 95 % of real looks are kept), and boosted trees on the same eight features
-leave little (AUC 0.993, 2.2 % left; 16 % when 99 % of real looks are kept). What stays is the
-look-alike clutter and the turbines, as the simulator intends. Fixed places hardly repeat at this
-ratio (809 places, almost all seen once).
+Ratio 0.1 gives the same to within a point or two (AUC of the trees 0.993, line 0.947): the
+kinds look the same whatever their number.
 
-![Noise kinds](plots/multilook/noise-kinds-ratio0.1.png)
+- **RCS alone separates little** (AUC 0.79 over all noise): clutter is as strong as small
+  targets. Extent alone gives 0.74, SNR 0.81.
+- **The shape separates.** Spread clutter (coast, land, rain) is too even: std/mean 0.65 to 0.77
+  against 1.31, and its strongest bin holds 2 to 3 % of the power against 12 %. Sea spikes and
+  turbines are the opposite: too peaked (29 to 41 %) and too short for their strength.
+- **Noise lies on both sides of real looks**, so a line over the features leaves much (AUC 0.945;
+  27 % of noise left when 95 % of real looks are kept, 64 % at 99 %). Boosted trees over the same
+  eight features leave little (AUC 0.994; 2.2 % left at 95 %, 16 % at 99 %). What stays is mostly
+  the look-alike clutter (41 %) and turbines (54 %), as the simulator intends.
+
+![Noise kinds](plots/multilook/noise-kinds-ratio1.png)
+
+**Do repeats at matched geometry tell the fixed places from targets?** Yes, where there are
+any, and in the other direction from the worry: a fixed place seen again is less like itself
+than a target is. Pairs of looks at one place (`spot:` notes) from different passes, with the
+same bandwidth and grazing within 5°, against pairs of one real entity the same way, at ratio 1,
+by how far the view turned (the bearing for places, the true aspect for entities):
+
+| View turned | pairs of one place | its Alike / |ΔRCS| / |Δextent| | pairs of one entity | its Alike / |ΔRCS| / |Δextent| | AUC of place against entity, by Alike / |ΔRCS| |
+|---|---|---|---|---|---|
+| under 10° | 118 | 0.25 / 6.2 dB / 8.2 m | 19,697 | 0.79 / 1.6 dB / 3.0 m | 0.89 / 0.78 |
+| 10-30° | 132 | 0.33 / 5.1 dB / 7.0 m | 35,409 | 0.70 / 1.8 dB / 6.7 m | 0.84 / 0.75 |
+| 30-90° | 243 | 0.31 / 6.1 dB / 8.0 m | 78,828 | 0.63 / 2.3 dB / 5.0 m | 0.76 / 0.72 |
+| 90-180° | 299 | 0.33 / 5.9 dB / 8.5 m | 121,949 | 0.63 / 2.3 dB / 4.8 m | 0.78 / 0.72 |
+
+(AUC here is for telling a pair of one place from a pair of one entity, a low likeness pointing to
+the place.) The strength of a place is drawn anew each time, so its RCS jumps by 5 to 6 dB, where a
+target's stays within 2 dB at matched geometry; spread clutter gets fresh speckle in every bin,
+so Alike is low. The exception is the wind turbine, one point that looks alike every time (Alike
+0.82, 24 pairs), though its RCS jumps as well (6 dB). By kind: land clutter Alike 0.00 (345
+pairs), coast 0.40 (389), look-alike discretes 0.27 (34).
+
+But repeats are rare and matter only for the noise that one look leaves: at ratio 1 there are
+6,246 places, 30 % of them seen in two passes or more, 792 pairs at matched bandwidth and grazing;
+only 7 % of the looks at places survive the trees at 95 %, and too few pairs of two surviving
+looks (under 20) are left to measure. Repeats are a second check for turbines and look-alikes
+near a place seen before, not a filter of their own. How the simulator redraws the strength of a
+place is what makes RCS work here; real fixed clutter may be steadier.
 
 ## Aspect coverage
 
@@ -268,5 +309,6 @@ in the most passes. The tracker's aspect is off by 5.8° for vehicles (median; 9
 - Only pairs were scored. A learned comparison of whole groups (the other agents' work) may find
   more than pairs do, but the split halves above say that little is there to find in RCS and
   length.
-- The noise part covers today's noise only, until the new recordings are in.
+- The noise part covers today's noise and the new noise at ratios 0.1 and 1; the runs at 10 were
+  not ready. The noise models only read one look; kinematics (range rate, place) are left out.
 - Length uses no width: with |cos aspect| > 0.5 the error of leaving it out stays under 1.7 W/L.
