@@ -343,7 +343,10 @@ def train_set(out, steps=5000):
         pl.entity_length, pl.entity_width = d["entity_length_m"], d["entity_width_m"]
     net = SetNet()
     init = os.environ.get("INIT")
-    if init:  # the encoder of a trained single-look net, to start from
+    full = os.environ.get("INIT_FULL")
+    if full:  # a whole set net to go on teaching, as on a noisier recording
+        net.load_state_dict(torch.load(full, weights_only=False)["state"])
+    elif init:  # the encoder of a trained single-look net, to start from
         st = torch.load(init, weights_only=False)["state"]
         net.enc.load_state_dict({k[4:]: v for k, v in st.items() if k.startswith("enc.")})
     else:

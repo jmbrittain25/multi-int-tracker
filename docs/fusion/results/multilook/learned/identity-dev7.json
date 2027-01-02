@@ -1,0 +1,86 @@
+{
+ "learned-single": {
+  "pairs": 121403,
+  "same": 15678,
+  "auc_all": 0.8176904045898162,
+  "tpr1_all": 0.04790151805077178,
+  "auc_class_balanced": 0.7627474557201036,
+  "tpr1_class_balanced": 0.07245822171195306,
+  "within_class_negatives": 28286,
+  "auc_within_class": 0.5134933511168319,
+  "tpr1_within_class": 0.008993494068120934,
+  "within_class_by_domain": {
+   "ground": {
+    "auc_within_class": 0.5051548084078505,
+    "same": 13787,
+    "negatives": 16101
+   },
+   "maritime": {
+    "auc_within_class": 0.778094025924504,
+    "same": 578,
+    "negatives": 6715
+   },
+   "air": {
+    "auc_within_class": 0.540232605738425,
+    "same": 1313,
+    "negatives": 5470
+   }
+  }
+ },
+ "learned": {
+  "pairs": 121403,
+  "same": 15678,
+  "auc_all": 0.8348683983059281,
+  "tpr1_all": 0.017349151677509885,
+  "auc_class_balanced": 0.8063372181916713,
+  "tpr1_class_balanced": 0.045796657736956244,
+  "within_class_negatives": 28286,
+  "auc_within_class": 0.5163286479651924,
+  "tpr1_within_class": 0.01077943615257048,
+  "within_class_by_domain": {
+   "ground": {
+    "auc_within_class": 0.49227291274637586,
+    "same": 13787,
+    "negatives": 16101
+   },
+   "maritime": {
+    "auc_within_class": 0.5484709901655901,
+    "same": 578,
+    "negatives": 6715
+   },
+   "air": {
+    "auc_within_class": 0.48126901425904084,
+    "same": 1313,
+    "negatives": 5470
+   }
+  }
+ },
+ "learned (embedding only)": {
+  "pairs": 121403,
+  "same": 15678,
+  "auc_all": 0.8339272886345869,
+  "tpr1_all": 0.033677765021048606,
+  "auc_class_balanced": 0.7884287770858431,
+  "tpr1_class_balanced": 0.040056129608368414,
+  "within_class_negatives": 28286,
+  "auc_within_class": 0.5213768906288461,
+  "tpr1_within_class": 0.013266998341625208,
+  "within_class_by_domain": {
+   "ground": {
+    "auc_within_class": 0.49333622804011523,
+    "same": 13787,
+    "negatives": 16101
+   },
+   "maritime": {
+    "auc_within_class": 0.5685805161712533,
+    "same": 578,
+    "negatives": 6715
+   },
+   "air": {
+    "auc_within_class": 0.48429096741765304,
+    "same": 1313,
+    "negatives": 5470
+   }
+  }
+ }
+}

@@ -94,10 +94,17 @@ func (e *Extractor) Summarize(looks []multi.Look) multi.Summary {
 	if len(looks) == 0 {
 		return s
 	}
-	s.Span, s.Sides = cover(looks)
 	chips, scal := Inputs(looks)
+	s = e.summarize(chips, scal)
+	s.Span, s.Sides = cover(looks)
+	return s
+}
+
+// summarize is Summarize from the chips and numbers of the looks.
+func (e *Extractor) summarize(chips, scal [][]float32) multi.Summary {
+	s := multi.Empty(len(chips))
 	o := e.net.Forward(chips, scal)
-	s.NoiseProb = make([]float64, len(looks))
+	s.NoiseProb = make([]float64, len(chips))
 	for i, v := range o.Noise {
 		s.NoiseProb[i] = sigmoid(float64(v))
 	}
