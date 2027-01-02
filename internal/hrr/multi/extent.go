@@ -54,27 +54,33 @@ func (f *fit) predictSigma(l *Look) float64 {
 	return math.Sqrt(max(0, a*a*f.cov[0]+2*a*b*f.cov[1]+b*b*f.cov[2]))
 }
 
-// aspectVar is the variance of the extent that the doubt of a look's aspect gives.
+// aspectVar is the variance of the logarithm of the extent that the doubt of a
+// look's aspect gives.
 func (f *fit) aspectVar(l *Look) float64 {
 	sa := math.Hypot(min(l.AspectSigma, 90), aspectLeast)
 	if math.IsNaN(sa) {
 		sa = 90
 	}
-	e0 := f.predict(l)
-	xs := [5]float64{-2.857, -1.356, 0, 1.356, 2.857}
-	ws := [5]float64{0.0113, 0.2221, 0.5333, 0.2221, 0.0113}
+	e0 := max(f.predict(l), 1e-3)
 	v := 0.0
 	m := *l
-	for k, x := range xs {
+	for k, x := range ghX {
 		m.Aspect = l.Aspect + x*sa
-		v += ws[k] * sq(f.predict(&m)-e0)
+		v += ghW[k] * sq(math.Log(max(f.predict(&m), 1e-3)/e0))
 	}
 	return v
 }
 
-// FitExtent fits length and width to the extents of looks, robustly (Huber),
-// with each look's doubt of aspect. Length is at least the width on the ground
-// and at sea; aircraft may be wider than long. prior weighs down looks, 1 for all.
+// logVar is the variance of the logarithm of a look's extent about the fit.
+func (f *fit) logVar(l *Look, t *Target) float64 {
+	p := max(f.predict(l), 1e-3)
+	return sq(t.LogSigma) + sq(t.Floor/max(p, t.Floor)) + f.aspectVar(l) + sq(modelShare)
+}
+
+// fitExtent fits length and width to the extents of looks, robustly (Huber) and
+// in logarithms, as errors of extents are shares, with each look's doubt of
+// aspect. Length is at least the width on the ground and at sea; aircraft may be
+// wider than long. keep weighs looks (nil: all alike).
 func fitExtent(looks []Look, ts []Target, keep []float64) fit {
 	f := fit{dom: domainOf(looks)}
 	if f.dom < 0 {
@@ -90,7 +96,7 @@ func fitExtent(looks []Look, ts []Target, keep []float64) fit {
 	if f.n == 0 {
 		return f
 	}
-	// Start from the inverse-variance mean of lengths of single looks.
+	// Start from the mean of lengths of single looks.
 	var lens, sds []float64
 	for _, i := range idx {
 		l, s := OneLength(&looks[i], &ts[i])
@@ -100,76 +106,106 @@ func fitExtent(looks []Look, ts []Target, keep []float64) fit {
 	if math.IsNaN(L0) {
 		L0 = ts[idx[0]].Extent
 	}
-	// Extents are all small for small things; keep the prior from naming nothing.
-	L0 = max(L0, 1)
-	f.L, f.W = L0, widthShare[f.dom]*L0
+	L0 = max(L0, 0.5)
 	rho := widthShare[f.dom]
 	air := f.dom == 2
+	f.L, f.W = L0, rho*L0
 	f.weight = make([]float64, len(looks))
-	for iter := range 8 {
-		// Normal equations with a loose prior of W near rho·L and of L near L0.
-		var A [3]float64 // aa, ab, bb
-		var B [2]float64
-		tau := widthDoubt * max(f.L, L0*0.5, 1)
-		pw := 1 / sq(tau)
-		A[0] += pw * rho * rho
-		A[1] += -pw * rho
-		A[2] += pw
-		lw := 1 / sq(3*L0)
-		A[0] += lw
-		B[0] += lw * L0
-		chi, dof := 0.0, 0.0
+	// cost is the robust sum of squares with the priors, and the normal equations.
+	type normal struct {
+		A    [3]float64
+		B    [2]float64
+		cost float64
+		chi  float64
+	}
+	eval := func(L, W float64, huber bool) normal {
+		var o normal
+		g := f
+		g.L, g.W = L, W
 		for _, i := range idx {
 			l, t := &looks[i], &ts[i]
-			a, b := f.coeffs(l)
-			v := sq(t.ExtentSigma) + f.aspectVar(l) + sq(modelShare*max(t.Extent, f.predict(l)))
+			a, b := g.coeffs(l)
+			p := max(g.predict(l), 1e-3)
+			v := g.logVar(l, t)
+			r := math.Log(t.Extent) - math.Log(p)
+			u := r / math.Sqrt(v)
 			w := 1.0
-			if iter > 0 {
-				u := (t.Extent - f.predict(l)) / math.Sqrt(v)
-				if math.Abs(u) > huberK {
-					w = huberK / math.Abs(u)
-				}
-				chi += w * u * u
-				dof++
+			if huber && math.Abs(u) > huberK {
+				w = huberK / math.Abs(u)
 			}
 			if keep != nil {
 				w *= keep[i]
 			}
 			f.weight[i] = w
+			o.chi += w * u * u
+			if math.Abs(u) > huberK && huber {
+				o.cost += huberK * (2*math.Abs(u) - huberK)
+			} else {
+				o.cost += u * u
+			}
+			ja, jb := a/p, b/p
 			w /= v
-			A[0] += w * a * a
-			A[1] += w * a * b
-			A[2] += w * b * b
-			B[0] += w * a * t.Extent
-			B[1] += w * b * t.Extent
+			o.A[0] += w * ja * ja
+			o.A[1] += w * ja * jb
+			o.A[2] += w * jb * jb
+			o.B[0] += w * ja * r
+			o.B[1] += w * jb * r
 		}
-		det := A[0]*A[2] - A[1]*A[1]
+		// Priors: W near rho·L, and L not far from the start.
+		tau := widthDoubt * max(L, 0.5)
+		s0 := 3 * L0
+		pm := [3]float64{rho*rho/(tau*tau) + 1/(s0*s0), -rho / (tau * tau), 1 / (tau * tau)}
+		o.A[0] += pm[0]
+		o.A[1] += pm[1]
+		o.A[2] += pm[2]
+		o.B[0] -= pm[0]*L + pm[1]*W - L0/(s0*s0)
+		o.B[1] -= pm[1]*L + pm[2]*W
+		o.cost += sq(W-rho*L)/(tau*tau) + sq(L-L0)/(s0*s0)
+		return o
+	}
+	limit := func(L, W float64) (float64, float64) {
+		W = max(W, 0.01)
+		L = max(L, 0.1)
+		if !air && L < W {
+			m := (L + W) / 2
+			L, W = m, m
+		}
+		return L, W
+	}
+	var n normal
+	for iter := range 20 {
+		n = eval(f.L, f.W, iter > 0)
+		det := n.A[0]*n.A[2] - n.A[1]*n.A[1]
 		if !(det > 0) {
 			return f
 		}
-		L := (A[2]*B[0] - A[1]*B[1]) / det
-		W := (A[0]*B[1] - A[1]*B[0]) / det
-		// Keep to L ≥ W ≥ 0 (W ≥ 0 only, for aircraft).
-		if W < 0 {
-			W = 0
-			L = B[0] / A[0]
+		dL := (n.A[2]*n.B[0] - n.A[1]*n.B[1]) / det
+		dW := (n.A[0]*n.B[1] - n.A[1]*n.B[0]) / det
+		step := 1.0
+		for range 8 {
+			L, W := limit(f.L+step*dL, f.W+step*dW)
+			if m := eval(L, W, iter > 0); m.cost <= n.cost+1e-9 {
+				f.L, f.W = L, W
+				break
+			}
+			step /= 2
 		}
-		if !air && L < W {
-			// Along the line L = W.
-			s := A[0] + 2*A[1] + A[2]
-			L = (B[0] + B[1]) / s
-			W = L
-		}
-		L = max(L, 0)
-		f.L, f.W = L, W
-		f.cov = [3]float64{A[2] / det, -A[1] / det, A[0] / det}
-		if dof > 2 {
-			f.chi2 = chi / (dof - 2)
+		if math.Abs(step*dL) < 1e-3*f.L && math.Abs(step*dW) < 1e-3*max(f.W, 0.1) {
+			break
 		}
 	}
-	if f.chi2 > 1 {
-		for k := range f.cov {
-			f.cov[k] *= f.chi2
+	n = eval(f.L, f.W, true)
+	det := n.A[0]*n.A[2] - n.A[1]*n.A[1]
+	if !(det > 0) {
+		return f
+	}
+	f.cov = [3]float64{n.A[2] / det, -n.A[1] / det, n.A[0] / det}
+	if f.n > 2 {
+		f.chi2 = n.chi / float64(f.n-2)
+		if f.chi2 > 1 {
+			for k := range f.cov {
+				f.cov[k] *= f.chi2
+			}
 		}
 	}
 	f.ok = true

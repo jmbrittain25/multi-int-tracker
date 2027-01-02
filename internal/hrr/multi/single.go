@@ -16,8 +16,9 @@ const aspectLeast = 2.0
 
 // OneLength is the length that one look gives alone: its extent over the share
 // of the length that lies on the line of sight, as if the width were nothing.
-// The sigma is honest about the width, the aspect and the course.
-func OneLength(l *Look, t *Target) (length, sigma float64) {
+// Errors are as shares: logSigma is one sigma of the logarithm, honest about the
+// extent, the width, the aspect and the course.
+func OneLength(l *Look, t *Target) (length, logSigma float64) {
 	if !t.OK || math.IsNaN(l.Aspect) {
 		return math.NaN(), math.NaN()
 	}
@@ -30,35 +31,42 @@ func OneLength(l *Look, t *Target) (length, sigma float64) {
 	if math.IsNaN(sa) {
 		sa = 90
 	}
-	// The spread of 1/den over the doubt of the aspect, by Gauss-Hermite.
-	xs := [5]float64{-2.857, -1.356, 0, 1.356, 2.857}
-	ws := [5]float64{0.0113, 0.2221, 0.5333, 0.2221, 0.0113}
+	// The spread of log den over the doubt of the aspect, by Gauss-Hermite.
 	va := 0.0
-	for k, x := range xs {
-		va += ws[k] * sq(e/den(l.Aspect+x*sa)-length)
+	for k, x := range ghX {
+		va += ghW[k] * sq(math.Log(den(l.Aspect+x*sa)/den(l.Aspect)))
 	}
 	// What the width and height add to the extent, taken as a share of the length.
 	sin := math.Abs(math.Sin(l.Aspect * math.Pi / 180))
-	wh := length * (0.25*sin*ce + 0.2*se) / den(l.Aspect)
-	sigma = math.Sqrt(sq(t.ExtentSigma/den(l.Aspect)) + va + sq(wh))
-	return length, sigma
+	wh := (0.25*sin*ce + 0.2*se) / den(l.Aspect)
+	floor := t.Floor / max(e, t.Floor)
+	return length, math.Sqrt(sq(t.LogSigma) + sq(floor) + va + sq(math.Log1p(wh)))
 }
 
-// Combined is the inverse-variance mean of lengths, and its sigma.
-func Combined(v, sd []float64) (mean, sigma float64) {
+// Nodes and weights of Gauss-Hermite for a normal of unit sigma.
+var (
+	ghX = [5]float64{-2.857, -1.356, 0, 1.356, 2.857}
+	ghW = [5]float64{0.0113, 0.2221, 0.5333, 0.2221, 0.0113}
+)
+
+// Combined is the mean of lengths weighted by the inverse variance of their
+// logarithms, and one sigma of it in metres. Means of logarithms do not favour
+// the looks that saw least, as a mean of metres with sigmas in shares would.
+func Combined(v, logSD []float64) (mean, sigma float64) {
 	var w, m float64
 	for i := range v {
-		if math.IsNaN(v[i]) || !(sd[i] > 0) {
+		if math.IsNaN(v[i]) || !(v[i] > 0) || !(logSD[i] > 0) {
 			continue
 		}
-		k := 1 / sq(sd[i])
+		k := 1 / sq(logSD[i])
 		w += k
-		m += k * v[i]
+		m += k * math.Log(v[i])
 	}
 	if w == 0 {
 		return math.NaN(), math.NaN()
 	}
-	return m / w, 1 / math.Sqrt(w)
+	mean = math.Exp(m / w)
+	return mean, mean / math.Sqrt(w)
 }
 
 // sizeModel is how far from its class a member, and an estimate, may be.

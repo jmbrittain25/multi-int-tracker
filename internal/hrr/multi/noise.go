@@ -106,9 +106,9 @@ func together(looks []Look, ts []Target, i int, f *fit, prof [][]float64) []floa
 	l, t := &looks[i], &ts[i]
 	ez := 0.0
 	if t.OK && f != nil && f.ok {
-		e := f.predict(l)
-		s := math.Hypot(t.ExtentSigma, f.predictSigma(l))
-		ez = min(math.Abs(t.Extent-e)/max(s, 0.1), 8)
+		e := max(f.predict(l), 1e-3)
+		s := math.Sqrt(f.logVar(l, t) + sq(f.predictSigma(l)/e))
+		ez = min(math.Abs(math.Log(t.Extent/e))/s, 8)
 	} else if !t.OK {
 		ez = 8
 	}

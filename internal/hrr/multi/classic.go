@@ -110,6 +110,14 @@ func (c Classic) Summarize(looks []Look) Summary {
 	}
 	addLL(s.ClassLL, rcsClassLL(real, rt))
 	s.NoiseProb = r.noise
+	// The width that is reported is the one measured, joined with the width of
+	// the classes that the set is like: few looks see the beam of a ship well.
+	if r.f.ok {
+		s.Extra["fit_width"], s.Extra["fit_width_sigma"] = s.Width, s.WidthSigma
+		cw, csd := widthOfClass(s.ClassLL, looks)
+		a, b := 1/sq(max(s.WidthSigma, 0.05)), 1/sq(max(csd, 0.05))
+		s.Width, s.WidthSigma = (a*s.Width+b*cw)/(a+b), 1/math.Sqrt(a+b)
+	}
 
 	img := r.img.embed(s.Length, s.Width)
 	rcs := geoRCS(real, rt)
