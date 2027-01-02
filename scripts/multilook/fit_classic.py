@@ -93,20 +93,27 @@ def rcs(looks, out):
           f"other entity of the class: sd {o['OtherSD']} dB over {len(other)} (plain std {other.std():.2f})")
 
 
-def logit(X, y, names, note, C=1.0):
+def logit(X, y, names, note, C=0.1):
+    """Logistic regression on standardised features, L2 of 1/C: today's false
+    alarms are separable, and without it the weights grow without end."""
     from sklearn.linear_model import LogisticRegression
     X = np.where(np.isfinite(X), X, 0)
     mu, sc = X.mean(0), X.std(0)
     sc = np.where(sc > 1e-9, sc, 1)
-    m = LogisticRegression(C=C, max_iter=2000).fit((X - mu) / sc, y)
+    try:
+        m = LogisticRegression(alpha=1 / C, max_iter=2000)
+    except TypeError:
+        m = LogisticRegression(C=C, max_iter=2000)
+    m.fit((X - mu) / sc, y)
     return {"names": names, "mean": mu.round(5).tolist(), "scale": sc.round(5).tolist(),
             "coef": m.coef_[0].round(5).tolist(), "bias": round(float(m.intercept_[0]), 5),
             "prior": round(float(y.mean()), 5), "fit": note}
 
 
 NOISE_NAMES = {"single": ["peak_snr", "log_inside", "flat", "log_outside", "log_extent_res", "peak_share", "snr"]}
+NOISE_NAMES["single_shares"] = NOISE_NAMES["single"]
 NOISE_NAMES["classic"] = NOISE_NAMES["single"] + ["extent_z", "profile_corr", "has_profile", "rcs_z", "has_rcs", "log_n"]
-PAIR_NAMES = {"single": ["length_agree", "class_overlap", "one"],
+PAIR_NAMES = {"single": ["length_agree", "class_overlap", "one"], "single_shares": ["length_agree", "class_overlap", "one"],
               "classic": ["length_agree", "width_agree", "layout_corr", "has_layout", "image_corr", "has_image",
                           "rcs_llr", "rcs_shared", "class_overlap", "log_n", "layout_looks"]}
 

@@ -11,6 +11,7 @@ type Classic struct{}
 func init() {
 	Register("classic", func() Extractor { return Classic{} })
 	Register("single", func() Extractor { return Single{} })
+	Register("single_shares", func() Extractor { return Single{Shares: true} })
 }
 
 func (Classic) Name() string { return "classic" }
@@ -52,7 +53,7 @@ func (Classic) read(looks []Look) read {
 				tg = []float64{0, 0, 0, 0, 0, 0}
 			}
 			r.feats[i] = append(a, tg...)
-			r.noise[i] = noiseClassic.prob(r.feats[i])
+			r.noise[i] = model("noise_classic", "").prob(r.feats[i])
 			r.keep[i] = 1 - r.noise[i]
 		}
 		if round == 0 && n > 2 {
@@ -197,7 +198,7 @@ func (Classic) PairFeatures(a, b *Summary) []float64 {
 	return o
 }
 
-func (c Classic) Same(a, b *Summary) float64 { return sameClassic.llr(c.PairFeatures(a, b)) }
+func (c Classic) Same(a, b *Summary) float64 { return model("same_classic", "").llr(c.PairFeatures(a, b)) }
 
 func (c Classic) LookFeatures(looks []Look, s *Summary) [][]float64 {
 	return c.read(looks).feats

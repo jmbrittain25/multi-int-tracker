@@ -18,13 +18,24 @@ const aspectLeast = 2.0
 // of the length that lies on the line of sight, as if the width were nothing.
 // Errors are as shares: logSigma is one sigma of the logarithm, honest about the
 // extent, the width, the aspect and the course.
-func OneLength(l *Look, t *Target) (length, logSigma float64) {
+func OneLength(l *Look, t *Target) (length, logSigma float64) { return oneLength(l, t, -1) }
+
+// oneLength is OneLength, or if dom is a domain (0 ground, 1 maritime, 2 air),
+// with the width and height taken as the shares of the length typical of it.
+func oneLength(l *Look, t *Target, dom int) (length, logSigma float64) {
 	if !t.OK || math.IsNaN(l.Aspect) {
 		return math.NaN(), math.NaN()
 	}
 	ce := math.Cos(clamp(l.Grazing, 0, 89) * math.Pi / 180)
 	se := math.Sin(clamp(l.Grazing, 0, 89) * math.Pi / 180)
-	den := func(a float64) float64 { return max(math.Abs(math.Cos(a*math.Pi/180))*ce, floorCos) }
+	rho, eta := 0.0, 0.0
+	if dom >= 0 && dom < 3 {
+		rho, eta = widthShare[dom], heightShare[dom]
+	}
+	den := func(a float64) float64 {
+		s, c := math.Sincos(a * math.Pi / 180)
+		return max((math.Abs(c)+rho*math.Abs(s))*ce+eta*se, floorCos)
+	}
 	e := t.Extent
 	length = e / den(l.Aspect)
 	sa := math.Hypot(min(l.AspectSigma, 90), aspectLeast)
@@ -39,6 +50,10 @@ func OneLength(l *Look, t *Target) (length, logSigma float64) {
 	// What the width and height add to the extent, taken as a share of the length.
 	sin := math.Abs(math.Sin(l.Aspect * math.Pi / 180))
 	wh := (0.25*sin*ce + 0.2*se) / den(l.Aspect)
+	if dom >= 0 {
+		// Then only the doubt of the shares is left.
+		wh = (widthDoubt*rho*sin*ce + 0.5*eta*se) / den(l.Aspect)
+	}
 	floor := t.Floor / max(e, t.Floor)
 	return length, math.Sqrt(sq(t.LogSigma) + sq(floor) + va + sq(math.Log1p(wh)))
 }
@@ -101,12 +116,19 @@ func SizeLL(length, lsd, width, wsd float64) []float64 {
 }
 
 // Single reads every look alone and then combines what they say: the baseline
-// that reading looks together must beat.
-type Single struct{}
+// that reading looks together must beat. With Shares, each look takes the width
+// and height as the shares of the length typical of its domain, as the fit of
+// many looks does when they do not tell.
+type Single struct{ Shares bool }
 
-func (Single) Name() string { return "single" }
+func (x Single) Name() string {
+	if x.Shares {
+		return "single_shares"
+	}
+	return "single"
+}
 
-func (Single) Summarize(looks []Look) Summary {
+func (x Single) Summarize(looks []Look) Summary {
 	s := Empty(len(looks))
 	s.Extra = map[string]float64{}
 	n := len(looks)
@@ -114,7 +136,11 @@ func (Single) Summarize(looks []Look) Summary {
 	ts := make([]Target, n)
 	for i := range looks {
 		ts[i] = Prepare(&looks[i])
-		lens[i], sds[i] = OneLength(&looks[i], &ts[i])
+		dom := -1
+		if x.Shares {
+			dom = max(0, domainOf(looks))
+		}
+		lens[i], sds[i] = oneLength(&looks[i], &ts[i], dom)
 	}
 	s.Span, s.Sides = spanSides(looks)
 	s.Length, s.LengthSigma = Combined(lens, sds)
@@ -123,15 +149,15 @@ func (Single) Summarize(looks []Look) Summary {
 	s.Width, s.WidthSigma = widthOfClass(s.ClassLL, looks)
 	s.NoiseProb = make([]float64, n)
 	for i := range looks {
-		s.NoiseProb[i] = noiseSingle.prob(aloneFeatures(&looks[i], &ts[i]))
+		s.NoiseProb[i] = model("noise_"+x.Name(), "noise_single").prob(aloneFeatures(&looks[i], &ts[i]))
 	}
 	s.Embedding = []float32{float32(s.Length), float32(s.LengthSigma), float32(s.Width), float32(s.WidthSigma)}
 	s.Embedding = append(s.Embedding, classEmbed(s.ClassLL, looks)...)
 	return s
 }
 
-func (Single) Same(a, b *Summary) float64 {
-	return sameSingle.llr(singlePair(a, b))
+func (x Single) Same(a, b *Summary) float64 {
+	return model("same_"+x.Name(), "same_single").llr(singlePair(a, b))
 }
 
 func (Single) LookFeatures(looks []Look, s *Summary) [][]float64 {

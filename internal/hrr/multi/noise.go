@@ -48,29 +48,30 @@ func (m *logit) llr(f []float64) float64 {
 	return m.score(f) - math.Log(p/(1-p))
 }
 
-// models holds what was fit on seed 3; see calib/README.
-type models struct {
-	NoiseSingle  logit `json:"noise_single"`
-	NoiseClassic logit `json:"noise_classic"`
-	SameSingle   logit `json:"same_single"`
-	SameClassic  logit `json:"same_classic"`
-}
-
-var (
-	noiseSingle, noiseClassic, sameSingle, sameClassic logit
-)
+// models holds what was fit on seed 3, by names such as noise_classic and
+// same_single (scripts/multilook/fit_classic.py).
+var models = map[string]*logit{}
 
 func init() {
-	var m models
+	var m map[string]*logit
 	if err := json.Unmarshal(calibModels, &m); err != nil {
 		panic("multi: calib/models.json: " + err.Error())
 	}
-	noiseSingle, noiseClassic, sameSingle, sameClassic = m.NoiseSingle, m.NoiseClassic, m.SameSingle, m.SameClassic
-	for _, p := range []*logit{&noiseSingle, &noiseClassic} {
-		if len(p.Coef) == 0 {
-			p.Bias = -3 // not fit: about one in twenty
-		}
+	for k, v := range m {
+		models[k] = v
 	}
+}
+
+// model is the model of a name, or else of the second name, or one that says
+// one in twenty of everything if neither was fit.
+func model(name, or string) *logit {
+	if m := models[name]; m != nil {
+		return m
+	}
+	if m := models[or]; m != nil {
+		return m
+	}
+	return &logit{Bias: -3, Prior: 0.05}
 }
 
 // aloneFeatures are what one look says of being noise, by itself.
