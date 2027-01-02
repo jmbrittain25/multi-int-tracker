@@ -30,6 +30,9 @@ func (tr *Tracker) process(s *scan) {
 	tr.seq++
 	s.seq = tr.seq
 	tr.Stats.Scans++
+	if tr.clutter != nil {
+		tr.clutter.look(s.mode, tr.now)
+	}
 	slices.SortFunc(s.dets, func(a, b *det) int { return strings.Compare(a.d.ID, b.d.ID) })
 	box := [4]float64{180, 90, -180, -90}
 	reach := 0.0
@@ -38,8 +41,16 @@ func (tr *Tracker) process(s *scan) {
 		x.t, x.seq = x.obs.T(), s.seq
 		var sigma float64
 		x.lon, x.lat, sigma = x.obs.Place()
-		x.fa = falseDensity(s.mode, x.obs)
+		x.fa = tr.falseDensity(s.mode, x.obs)
+		if tr.clutter != nil && tr.clutter.cells != nil {
+			x.fa += tr.clutter.local(s.mode, x.lon, x.lat, tr.now)
+			tr.clutter.seen(s.mode, x.lon, x.lat, tr.now)
+		}
 		x.newGain = feedtracker.Background(x.obs, tr.first, tr.now) - x.fa
+		if tr.cfg.Noise != nil {
+			x.noise = tr.cfg.Noise(x.d)
+			x.newGain += x.noise
+		}
 		box = [4]float64{min(box[0], x.lon), min(box[1], x.lat), max(box[2], x.lon), max(box[3], x.lat)}
 		reach = max(reach, 5*sigma)
 	}
@@ -182,6 +193,9 @@ func (tr *Tracker) consider(s *scan, l *node, reach float64) *work {
 			continue
 		}
 		gain := logL + math.Log(pd[s.mode]) - x.fa
+		if tr.cfg.Noise != nil {
+			gain += x.noise
+		}
 		if tr.cfg.Scorer != nil || l.feat != nil {
 			course, wide, _ := f.Course()
 			if tr.cfg.Scorer != nil {
@@ -329,6 +343,12 @@ func (tr *Tracker) expand(c *cluster, s *scan, rows []int, works []*work) {
 		g.k = newKbest(cost)
 		gens = append(gens, g)
 	}
+	defer func() {
+		tr.Stats.Problems += len(gens)
+		for _, g := range gens {
+			tr.Stats.Assignments += g.k.solved
+		}
+	}()
 	roots := map[*det]*node{}
 	var kids []*hyp
 	for len(kids) < tr.cfg.Hypotheses {

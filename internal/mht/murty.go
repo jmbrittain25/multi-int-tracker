@@ -15,7 +15,8 @@ const never = 1e9
 // increasing cost"). Every row must be assigned; a pairing of cost never is not
 // allowed.
 type kbest struct {
-	q problems
+	q      problems
+	solved int // assignment problems solved
 }
 
 type problem struct {
@@ -44,7 +45,7 @@ func (q *problems) Pop() any {
 }
 
 func newKbest(cost [][]float64) *kbest {
-	k := &kbest{}
+	k := &kbest{solved: 1}
 	free := make([]int, len(cost))
 	for i := range free {
 		free[i] = i
@@ -88,6 +89,7 @@ func (k *kbest) next() ([]int, float64) {
 	for i, r := range p.free {
 		c := clone(cost)
 		c[r][p.sol[r]] = never
+		k.solved++
 		if q := solve(c, p.free[i:]); q != nil {
 			heap.Push(&k.q, q)
 		}

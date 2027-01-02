@@ -61,6 +61,27 @@ type Config struct {
 	// Features, if set, puts a feature state into every leaf. Its states must
 	// implement Branching, as every branch needs a copy of its own.
 	Features feedtracker.Features
+
+	// Noise, if set, is the log likelihood ratio that a detection is of a target
+	// rather than noise, from the detection alone, as a gate in front of the
+	// tracker says (internal/gate). It adds to the score of every use of the
+	// detection: taken by a track, or starting one. In this tracker a false alarm
+	// is a tree that never confirms, so what it changes is which trees confirm,
+	// and how soon; which track takes a detection it cannot change, as the ratio
+	// is the same for every track.
+	Noise func(d *feed.Detection) float64
+	// Clutter multiplies the density of false alarms that was measured on the
+	// base run (0: 1, as measured).
+	Clutter float64
+	// LearnClutter learns the density of false alarms of each search mode from
+	// what the tracker itself calls false: detections that end in no confirmed
+	// track. It starts from the density measured on the base run (times
+	// Clutter), and forgets slowly (see clutter.go).
+	LearnClutter bool
+	// ClutterMap, with LearnClutter, also learns where false alarms come from:
+	// in cells of about a kilometre, the share of detections that the tracker
+	// called false, held against that of the whole search mode (clutter.go).
+	ClutterMap bool
 }
 
 // Branching is a feature state that can be copied.
@@ -106,6 +127,9 @@ func (c Config) withDefaults() Config {
 	if c.PointEvery == 0 {
 		c.PointEvery = d.PointEvery
 	}
+	if c.Clutter <= 0 {
+		c.Clutter = 1
+	}
 	return c
 }
 
@@ -118,6 +142,18 @@ func (c Config) String() string {
 	}
 	if c.Scorer != nil {
 		s += " scorer"
+	}
+	if c.Noise != nil {
+		s += " noise"
+	}
+	if c.Clutter != 1 {
+		s += fmt.Sprintf(" clutter=%g", c.Clutter)
+	}
+	if c.LearnClutter {
+		s += " learn_clutter"
+	}
+	if c.LearnClutter && c.ClutterMap {
+		s += " clutter_map"
 	}
 	return s
 }
@@ -142,10 +178,13 @@ type Tracker struct {
 	nextID     int // of clusters
 	seq        int // scans processed
 	out        []feedtracker.Point
+	clutter    *clutterLearner // if it is learned
 	// Stats counts what happened, for measurements.
 	Stats Stats
 	// Trace, if set, hears why tracks give up detections.
 	Trace func(string)
+	// Sample, if set, hears what the tracker holds, every simulated minute.
+	Sample func(Load)
 }
 
 // Stats counts what the tracker did.
@@ -162,6 +201,26 @@ type Stats struct {
 	Hypotheses        [16]int // clusters after an update, by number of hypotheses
 	Largest           int     // trees in the largest cluster
 	nodes             int
+	// Problems is the assignment problems ranked by Murty's method, one for
+	// each hypothesis and look, and Assignments those solved to rank them:
+	// the bulk of the work.
+	Problems, Assignments int
+	// Most is the most that the tracker held at once, of what Load counts: of
+	// the samples every simulated minute if Sample is set, else zero.
+	Most Load
+}
+
+// Load is what the tracker holds at one moment.
+type Load struct {
+	T          float64 // seconds since 1970
+	Leaves     int     // histories that some hypothesis holds
+	Trees      int
+	Clusters   int
+	Hypotheses int // of all clusters
+	Largest    int // trees in the largest cluster
+	// Clutter is the density of false alarms in use for each search mode, as
+	// false alarms for each look.
+	Clutter map[string]float64 `json:",omitempty"`
 }
 
 // New makes a tracker.
@@ -172,7 +231,14 @@ func New(c Config) (*Tracker, error) {
 			return nil, fmt.Errorf("mht: the feature states of %T can not be copied (Clone), which every branch needs", c.Features)
 		}
 	}
-	return &Tracker{cfg: c, prune: -math.Log(c.Ratio), done: map[string]float64{}}, nil
+	tr := &Tracker{cfg: c, prune: -math.Log(c.Ratio), done: map[string]float64{}}
+	if c.LearnClutter {
+		tr.clutter = newClutterLearner(c.Clutter)
+		if c.ClutterMap {
+			tr.clutter.cells = map[cellKey]*clutterCell{}
+		}
+	}
+	return tr, nil
 }
 
 // Clock is the availability of the newest file.
@@ -307,6 +373,9 @@ func (tr *Tracker) sweep() {
 		}
 	}
 	if math.Mod(tr.next, 60) == 0 {
+		if tr.Sample != nil {
+			tr.sample()
+		}
 		keep := tr.clusters[:0]
 		for _, c := range tr.clusters {
 			if !c.dead {
@@ -319,6 +388,9 @@ func (tr *Tracker) sweep() {
 			if t < tr.now-600 {
 				delete(tr.done, k)
 			}
+		}
+		if tr.clutter != nil && math.Mod(tr.next, 3600) == 0 {
+			tr.clutter.prune(tr.now)
 		}
 	}
 }
@@ -347,10 +419,15 @@ const footprint = math.Pi * 15e3 * 15e3
 // falseDensity is the log density of false alarms where o was seen: over the
 // place, and over the speed towards the radar, which is uniform between the
 // smallest and the largest that the mode detects.
-func falseDensity(mode string, o *feedtracker.Observation) float64 {
+func (tr *Tracker) falseDensity(mode string, o *feedtracker.Observation) float64 {
 	c, ok := clutter[mode]
 	if !ok {
 		c = clutter["ground"]
+	}
+	if tr.clutter != nil {
+		c = tr.clutter.density(mode)
+	} else if tr.cfg.Clutter != 1 {
+		c *= tr.cfg.Clutter
 	}
 	l := math.Log(c)
 	if o.Rows() > 3 { // the place and the speed towards the radar

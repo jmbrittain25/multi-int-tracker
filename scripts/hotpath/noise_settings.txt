@@ -1,0 +1,25 @@
+# name flags (fusion hotpath). Learned scorers are fitted, and thresholds chosen
+# (-keep-true: the share of true detections of the training hours that pass), on
+# training hours given to noise_sweep.sh.
+none-fixed       -clutter fixed
+none-learn       -clutter learn
+none-map         -clutter map
+snr-drop         -gate snr -policy drop -keep-true 0.99 -clutter learn
+oracle-100-0     -gate oracle -catch 1 -lose 0 -policy drop -clutter learn
+oracle-90-1      -gate oracle -catch 0.9 -lose 0.01 -policy drop -clutter learn
+oracle-99-1      -gate oracle -catch 0.99 -lose 0.01 -policy drop -clutter learn
+oracle-999-1     -gate oracle -catch 0.999 -lose 0.01 -policy drop -clutter learn
+oracle-90-5      -gate oracle -catch 0.9 -lose 0.05 -policy drop -clutter learn
+oracle-99-5      -gate oracle -catch 0.99 -lose 0.05 -policy drop -clutter learn
+oracle-999-5     -gate oracle -catch 0.999 -lose 0.05 -policy drop -clutter learn
+oracle-99-1-soft -gate oracle -catch 0.99 -lose 0.01 -policy soft -clutter learn
+rules-drop       -gate rules -policy drop -keep-true 0.99 -clutter learn
+rules-soft       -gate rules -policy soft -clutter learn
+prob-drop        -gate prob -policy drop -keep-true 0.99 -clutter learn
+prob-soft        -gate prob -policy soft -clutter learn
+prob-hybrid      -gate prob -policy hybrid -keep-true 0.999 -clutter learn
+prob-drop-fixed  -gate prob -policy drop -keep-true 0.99 -clutter fixed
+prob-drop-map    -gate prob -policy drop -keep-true 0.99 -clutter map
+cnn-drop         -gate cnn -policy drop -keep-true 0.99 -clutter learn
+cnn-soft         -gate cnn -policy soft -clutter learn
+cnn-hybrid       -gate cnn -policy hybrid -keep-true 0.999 -clutter learn
