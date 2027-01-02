@@ -27,6 +27,13 @@ track, 30 minutes), the set net against the single-look net summed naively:
 | the same, only negatives of the same class | 0.513 | 0.516 |
 | true joins at 1 % false joins (all / class-balanced / same class) | 0.048 / 0.072 / 0.009 | 0.017 / 0.046 / 0.011 |
 
+*Class right in this file keeps the class mix of seed 3 as the prior of the nets' posterior. With
+every class of the domain as likely as the next, as the library and the classic readers are
+scored and as the fusion reads `ClassLL`, the Go readers on the same window groups give: single
+looks summed 0.837 (0.782 / 0.957 / 0.853), set net 0.875 (0.830 / 0.959 / 0.913); pass groups
+0.772 and 0.799; truth groups 0.886 and 0.915. Sizes are the same either way. See
+docs/studies/MULTILOOK.md.*
+
 - **Size**: the set net's length error is 40 % lower than the naive sum's, and it keeps falling
   with more looks (0.054 with one look, 0.032 with 16, on random subsets of big truth groups),
   where the naive sum stops at 0.048: it cannot tell which looks see the target end on.
