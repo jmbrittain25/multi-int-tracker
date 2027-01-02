@@ -11,6 +11,7 @@ import (
 	"github.com/jmbrittain25/multi-int-tracker/internal/feed"
 	"github.com/jmbrittain25/multi-int-tracker/internal/feedtracker"
 	"github.com/jmbrittain25/multi-int-tracker/internal/fusion"
+	"github.com/jmbrittain25/multi-int-tracker/internal/hotstate"
 	"github.com/jmbrittain25/multi-int-tracker/internal/mht"
 )
 
@@ -156,6 +157,14 @@ func (r *Recording) Run(ctx context.Context, e *fusion.Engine, h Hot, each func(
 			states = &counted{f: fusion.NewTrackFeatures(h.Learned, h.Libs), c: c}
 		case HotAttributes:
 			states = &counted{f: fusion.NewAttributes(), c: c}
+		default:
+			if hotstate.Has(h.Way) {
+				f, err := hotstate.New(h.Way)
+				if err != nil {
+					panic(err)
+				}
+				states = &counted{f: f, c: c}
+			}
 		}
 		if states != nil {
 			t.Mode, t.Features = feedtracker.StateFeatures, states

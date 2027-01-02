@@ -17,6 +17,7 @@ import (
 	"github.com/jmbrittain25/multi-int-tracker/internal/feedtracker"
 	"github.com/jmbrittain25/multi-int-tracker/internal/fusion"
 	"github.com/jmbrittain25/multi-int-tracker/internal/fusion/lab"
+	"github.com/jmbrittain25/multi-int-tracker/internal/hotstate"
 	"github.com/jmbrittain25/multi-int-tracker/internal/mht"
 )
 
@@ -57,6 +58,8 @@ func eval(ctx context.Context, fs *flag.FlagSet, args []string) error {
 	teachLooks := fs.String("teach-looks", "", "write here the looks that were taught while the fusion ran, for fusion library -teach")
 	examples := fs.String("examples", "", "write here what happened to some entities that the tracker lost often")
 	hook := fs.Bool("hook", false, "let the tracker ask for scores")
+	harsh := fs.String("rcs-harsh", "", "make RCS harsher before tracker and fusion see it: none, mild, harsh, or aspect=4,corr=3,grazing=5,sat=2,dof=4,seed=1 (docs/hotpath/RCS.md)")
+	fromHours := fs.Float64("from", 0, "leave out what came in the first hours, to replay a later window")
 	hot := fs.String("hot", "", "for the trade study, put features on the hot path in one of these ways: "+strings.Join(lab.HotWays, ", "))
 	tracker := fs.String("tracker", feedtracker.NoFeatures, "what the tracker compares besides place and speed: "+strings.Join(feedtracker.Modes, ", "))
 	kind := fs.String("tracker-kind", lab.GNN, "the tracker that the fusion runs behind: gnn (global nearest neighbour) or mht (multiple hypotheses, best hypothesis only; own features mean none)")
@@ -163,6 +166,17 @@ func eval(ctx context.Context, fs *flag.FlagSet, args []string) error {
 	r, err := lab.LoadBox(*in, time.Duration(*hours*float64(time.Hour)), area)
 	if err != nil {
 		return err
+	}
+	if *fromHours > 0 {
+		r.DropBefore(time.Duration(*fromHours * float64(time.Hour)))
+	}
+	if h, err := hotstate.Harshness(*harsh); err != nil {
+		return err
+	} else if h != nil {
+		fmt.Fprintf(os.Stderr, "harsh RCS %q adds %.2f dB, one sigma\n", h.Name, r.Harshen(h))
+		if _, ok := hotstate.GateTuned[h.Name]; ok {
+			hotstate.GateSetting = h.Name // as tuned on the base run with the same RCS
+		}
 	}
 	began := time.Now()
 	var rounds, work [3]int
