@@ -10,6 +10,8 @@ them to a folder of its own. The tracker does not have to change.
 - [LIBRARY.md](LIBRARY.md): the library of radar signatures, its file, its versions, how it learns, and how
   optimistic the results with the simulator's own library were.
 - [TRADE.md](TRADE.md): the trade study of features on the hot path of the tracker.
+- [MULTILOOK.md](MULTILOOK.md): readers of many radar looks at once, where they plug into the fusion, their
+  weights and what they cost.
 - [../studies/ENTITIES.md](../studies/ENTITIES.md): report on the MHT, stable entity IDs, settings, restarts and
   scaling, the library and trust, measured each on its own and as a whole.
 - This page: how to run it and what comes out.
