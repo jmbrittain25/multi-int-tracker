@@ -43,11 +43,11 @@ type Harsh struct {
 	Looks float64
 }
 
-// Harshness is a setting of Harsh by name: none, mild or harsh. A setting can
+// Harshness is a setting of Harsh by name: none (or normal), mild or harsh. A setting can
 // also be written out as aspect=3,corr=3,grazing=5,sat=1.5,dof=4,seed=1.
 func Harshness(s string) (*Harsh, error) {
 	switch s {
-	case "", "none":
+	case "", "none", "normal":
 		return nil, nil
 	case "mild":
 		return &Harsh{Name: s, Seed: 1, Aspect: 2, AspectCorr: 5, GrazingCorr: 8, Satellite: 1, Looks: 8}, nil
