@@ -14,7 +14,9 @@
 //   - length: the length from internal/hrr, as a belief over a grid of lengths
 //     that takes the doubt of the aspect into account (Length);
 //   - length-shape: that, and a few numbers of the shape of the profile;
-//   - length-gated: that length, and RCS gated as in rcs-gated.
+//   - length-gated: that length, and RCS gated as in rcs-gated;
+//   - learned: the embedding and class of a small network on the chip
+//     (Learned, internal/hrr/nn).
 //
 // No way needs a library, and none calls out: everything is in the track.
 package hotstate
@@ -36,10 +38,11 @@ const (
 	LengthOnly  = "length"
 	LengthShape = "length-shape"
 	LengthGated = "length-gated"
+	LearnedWay  = "learned"
 )
 
 // Ways lists them, in the order of the study.
-var Ways = []string{RCSOff, RCSOn, RCSGated, LengthOnly, LengthShape, LengthGated}
+var Ways = []string{RCSOff, RCSOn, RCSGated, LengthOnly, LengthShape, LengthGated, LearnedWay}
 
 // New makes the Features of a way.
 func New(way string) (feedtracker.Features, error) {
@@ -56,6 +59,8 @@ func New(way string) (feedtracker.Features, error) {
 		return NewLength(true, false), nil
 	case LengthGated:
 		return NewLength(false, true), nil
+	case LearnedWay:
+		return NewLearned()
 	}
 	return nil, fmt.Errorf("hotstate: no way %q; there are %v", way, Ways)
 }

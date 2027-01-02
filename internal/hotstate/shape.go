@@ -1,11 +1,13 @@
 package hotstate
 
 import (
+	"fmt"
 	"math"
 	"slices"
 
 	"github.com/jmbrittain25/multi-int-tracker/internal/feed"
 	"github.com/jmbrittain25/multi-int-tracker/internal/hrr"
+	"github.com/jmbrittain25/multi-int-tracker/internal/hrr/nn"
 )
 
 // Shape is a few numbers of one profile that do not depend on its strength, so
@@ -170,5 +172,46 @@ func Columns() ([]string, func(d *feed.Detection, course, aspect float64) []floa
 		return append(o, f.Extent, math.Sqrt(f.ExtentVar), f.Gain, f.Spread, f.Length, math.Sqrt(f.LengthVar), f.MinLength,
 			float64(f.Peaks), float64(f.AllPeaks), f.Spacing, f.TopShare, f.Fill, f.Skew, f.Kurtosis, f.Entropy, f.Symmetry,
 			hrr.Default.Projection(l.Mode, aspect, d.Grazing))
+	}
+}
+
+// LearnedColumns are what the network of internal/hrr/nn says of a look: the
+// embedding, the class probabilities and the log length with its variance.
+func LearnedColumns() ([]string, func(d *feed.Detection, course, aspect float64) []float64) {
+	m := nn.Default()
+	var names []string
+	for i := range m.EmbedLen {
+		names = append(names, fmt.Sprintf("e%d", i))
+	}
+	for _, c := range m.Classes {
+		names = append(names, "p_"+c)
+	}
+	names = append(names, "nn_loglen", "nn_loglen_var", "nn_noise_logit")
+	return names, func(d *feed.Detection, course, aspect float64) []float64 {
+		o := make([]float64, 0, len(names))
+		l := hrr.Prepare(d, math.NaN(), d.Grazing)
+		if l.Empty() {
+			for range names {
+				o = append(o, math.NaN())
+			}
+			return o
+		}
+		r := m.Run(hrr.Chip(&l), hrr.Side(&l))
+		for _, v := range r.Embedding {
+			o = append(o, float64(v))
+		}
+		for _, v := range r.Classes {
+			o = append(o, float64(v))
+		}
+		return append(o, float64(r.LogLength), float64(r.LogLengthVar), float64(r.NoiseLogit))
+	}
+}
+
+// Both are Columns and LearnedColumns.
+func Both() ([]string, func(d *feed.Detection, course, aspect float64) []float64) {
+	a, f := Columns()
+	b, g := LearnedColumns()
+	return append(a, b...), func(d *feed.Detection, course, aspect float64) []float64 {
+		return append(f(d, course, aspect), g(d, course, aspect)...)
 	}
 }

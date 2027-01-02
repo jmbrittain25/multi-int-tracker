@@ -18,6 +18,7 @@ func rcsLooks(fs *flag.FlagSet, args []string) error {
 	hours := fs.Float64("hours", 0, "use only the first hours")
 	harsh := fs.String("harsh", "", "make RCS harsher first: none, mild, harsh, or aspect=4,corr=3,grazing=5,sat=2,dof=4,seed=1")
 	out := fs.String("o", "looks.csv.gz", "file to write, gzipped CSV")
+	learned := fs.Bool("learned", false, "add what the network of internal/hrr/nn says of each look")
 	fs.Parse(args)
 	h, err := hotstate.Harshness(*harsh)
 	if err != nil {
@@ -30,7 +31,11 @@ func rcsLooks(fs *flag.FlagSet, args []string) error {
 	if h != nil {
 		fmt.Fprintf(os.Stderr, "harsh RCS %q added %.2f dB (one sigma)\n", h.Name, r.Harshen(h))
 	}
-	n, err := r.WriteLooks(*out, hotstate.Columns)
+	cols := hotstate.Columns
+	if *learned {
+		cols = hotstate.Both
+	}
+	n, err := r.WriteLooks(*out, cols)
 	fmt.Fprintf(os.Stderr, "%d looks of entities written to %s\n", n, *out)
 	return err
 }
