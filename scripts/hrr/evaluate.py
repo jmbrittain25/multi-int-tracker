@@ -52,6 +52,7 @@ def parse():
     p.add_argument("-o", required=True)
     p.add_argument("-seed", type=int, default=5)
     p.add_argument("-threads", type=int, default=2)
+    p.add_argument("-skip-noise", default="", help="models whose noise output is not judged, name,...")
     return p.parse_args()
 
 
@@ -301,7 +302,8 @@ def main():
             side_va = np.concatenate([side_va, data.tracker_aspect(train.meta["aspect_true"].to_numpy(float)[va], np.random.default_rng(12))], 1)
         o = run_net(net, test.chips, side)
         ov = run_net(net, train.chips[va], side_va)
-        scores[name], scores_va[name] = o["noise_logit"], ov["noise_logit"]
+        if name not in a.skip_noise.split(","):
+            scores[name], scores_va[name] = o["noise_logit"], ov["noise_logit"]
         classes[name] = o["class_prob"]
         nets[name] = (net, info, o)
         print(f"{name}: ran in {time.time() - t0:.0f} s", flush=True)
@@ -311,11 +313,17 @@ def main():
         baselines.fit(a.train, bfolder)
     bm = baselines.load(bfolder)
     assert bm["groups"] == names, (bm["groups"], names)
-    bp = baselines.predict(bm, test)
-    bpv_full = baselines.predict(bm, train)
+    groups = data.Groups(train.meta, train.time_split(0.75)[0])
+    assert groups.names == names
+    lab = groups.labels(tm)
+    crows = np.where(lab >= 0)[0]
+    bp = baselines.predict(bm, test, class_rows=crows)
+    bpv_full = baselines.predict(bm, train, rows=va)
     for k in ("gbt", "lr"):
-        scores[k], scores_va[k] = bp[k]["noise"], bpv_full[k]["noise"][va]
-        classes[k] = bp[k]["cls"]
+        scores[k], scores_va[k] = bp[k]["noise"], bpv_full[k]["noise"]
+        full = np.zeros((len(tm), len(names)))
+        full[crows] = bp[k]["cls"]
+        classes[k] = full
     scores["snr"], scores_va["snr"] = -tm["snr"].to_numpy(float), -train.meta["snr"].to_numpy(float)[va]
     sc = os.path.join(a.test, "scores.npy")
     if os.path.exists(sc):
@@ -347,14 +355,11 @@ def main():
         nz["honest"][k] = rows
     shift = float(np.log(max(y.mean(), 1e-9) / max(1 - y.mean(), 1e-9)))
     nz["reliability"] = {}
-    for k in nets:
+    for k in [k for k in nets if k in scores]:
         nz["reliability"][k] = dict(at_test_mix=reliability(scores[k], y.astype(float), shift), at_even_odds=reliability(scores[k], y.astype(float), 0.0))
     res["noise"] = nz
 
     # Classes.
-    groups = data.Groups(train.meta, train.time_split(0.75)[0])
-    assert groups.names == names
-    lab = groups.labels(tm)
     res["class"] = dict(names=names, models={k: class_block(p, lab, names, modes) for k, p in classes.items()})
 
     # Length.

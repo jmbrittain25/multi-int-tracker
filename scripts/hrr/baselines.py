@@ -131,20 +131,22 @@ def load(out):
     return pickle.load(open(os.path.join(out, "models.pkl"), "rb"))
 
 
-def predict(models, d):
-    """Noise probability (at even odds) and class probabilities of each model."""
+def predict(models, d, rows=None, class_rows=None):
+    """Noise probability (at even odds) on rows, and class probabilities on
+    class_rows (none if None), of each model."""
     X = matrix(d)
-    Z = models["inputs"].linear(X)
+    rows = np.arange(len(X)) if rows is None else rows
     o = {}
-    o["lr"] = dict(noise=models["lr_noise"].predict_proba(Z)[:, 1], cls=models["lr_class"].predict_proba(Z))
-    o["gbt"] = dict(noise=models["gbt_noise"].predict_proba(X)[:, 1], cls=models["gbt_class"].predict_proba(X))
-    # Classes a model never saw get probability 0.
-    n = len(models["groups"])
-    for k in o:
-        m = models[f"{k}_class"]
-        full = np.zeros((len(X), n))
-        full[:, m.classes_] = o[k]["cls"]
-        o[k]["cls"] = full
+    for k in ("lr", "gbt"):
+        Xk = models["inputs"].linear(X[rows]) if k == "lr" else X[rows]
+        o[k] = dict(noise=models[f"{k}_noise"].predict_proba(Xk)[:, 1])
+        if class_rows is not None:
+            m = models[f"{k}_class"]
+            Xc = models["inputs"].linear(X[class_rows]) if k == "lr" else X[class_rows]
+            # Classes a model never saw get probability 0.
+            full = np.zeros((len(class_rows), len(models["groups"])))
+            full[:, m.classes_] = m.predict_proba(Xc)
+            o[k]["cls"] = full
     return o
 
 
