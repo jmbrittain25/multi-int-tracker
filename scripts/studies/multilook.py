@@ -11,8 +11,9 @@ For each recording, in this order:
 
   1. fusion looks: the looks as arrays, and how long the MHT took;
   2. scripts/multilook/groups.py: groups of looks and pairs of groups;
-  3. fusion multilook, the harness that scores extractors on those groups, if
-     the fusion tool has it (--harness says how it is called);
+  3. fusion multilook, the harness, for each reader, and scripts/multilook/score.py
+     over what they said, if the fusion tool has it (--harness says how it is
+     called);
   4. fusion eval -tracker-kind mht -multilook <x> for each reader named.
 
 With --fit, the weights of each reader are fitted (fusion learn-multi) on the
@@ -96,9 +97,11 @@ def main():
     p.add_argument("--multilook", default="off,stub", help="readers to use in the fusion, separated by commas; off for none")
     p.add_argument("--fit", action="store_true", help="fit the weights of each reader on seed 3 at the same rate of noise")
     p.add_argument("--hours", type=float, default=6, help="hours of each recording to use")
-    p.add_argument("--harness", default="multilook -looks {looks} -groups {groups} -o {out}",
-                   help="how the harness of the fusion tool is called; {looks}, {groups} and {out} are filled in")
-    p.add_argument("--groups-script", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "multilook", "groups.py"))
+    here = os.path.dirname(os.path.abspath(__file__))
+    p.add_argument("--harness", default="multilook -looks {looks} -groups {groups} -x {x} -o {out}",
+                   help="how the harness of the fusion tool is called; {looks}, {groups}, {x} and {out} are filled in")
+    p.add_argument("--groups-script", default=os.path.join(here, "..", "multilook", "groups.py"))
+    p.add_argument("--score-script", default=os.path.join(here, "..", "multilook", "score.py"))
     p.add_argument("--procs", default="2", help="GOMAXPROCS for the fusion tool")
     p.add_argument("--only-eval", action="store_true", help="skip the arrays, groups and harness")
     a = p.parse_args()
@@ -146,14 +149,24 @@ def main():
                     t = run([sys.executable, a.groups_script, looks, groups], w(f"{name}-groups.log"))
                     say(f"{name}: groups in {t:.0f} s")
                 if harness:
-                    out = w("results", f"{name}-harness.json")
-                    if not os.path.exists(out):
-                        cmd = [a.fusion] + a.harness.format(looks=looks, groups=groups, out=out + ".part").split()
-                        t = run(cmd, w(f"{name}-harness.log"), env)
-                        os.replace(out + ".part", out)
-                        say(f"{name}: harness in {t:.0f} s")
-                    with open(out) as f:
-                        s["harness"] = json.load(f)
+                    preds = []
+                    for x in readers:
+                        if x == "off":
+                            continue
+                        out = w("results", f"{name}-harness-{x}.npz")
+                        if not os.path.exists(out):
+                            cmd = [a.fusion] + a.harness.format(looks=looks, groups=groups, x=x, out=out + ".part.npz").split()
+                            t = run(cmd, w(f"{name}-harness-{x}.log"), env)
+                            os.replace(out + ".part.npz", out)
+                            s.setdefault("harness_seconds", {})[x] = t
+                            say(f"{name}: harness with {x} in {t:.0f} s")
+                        preds.append(f"{x}={out}")
+                    scored = w("results", f"{name}-harness", "score.json")
+                    if preds and not os.path.exists(scored):
+                        run([sys.executable, a.score_script, looks, groups, os.path.dirname(scored)] + preds, w(f"{name}-score.log"))
+                    if os.path.exists(scored):
+                        with open(scored) as f:
+                            s["harness"] = json.load(f)
             for x in readers:
                 out, log = w("results", f"{name}-{x}.json"), w(f"{name}-{x}.log")
                 extra = []

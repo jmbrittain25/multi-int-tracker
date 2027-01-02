@@ -40,23 +40,44 @@ func FitMulti(l *Learned, name string, runs [][]Labelled, isNoise func(id string
 			truth = append(truth, classIdx[n.Class])
 		}
 	}
+	// score gives, over the labelled pieces, the mean log probability of the true
+	// class, the share where the likeliest class is right, and the mean
+	// probability of the likeliest: well calibrated, the last two agree.
+	classScore := func(s, t float64) (ll, top, sure float64) {
+		for i := range truth {
+			e := slices.Clone(rest[i])
+			e.Add(lib[i], 1-s)
+			e.Add(set[i], s*t)
+			b := e.Beliefs(prior).Class
+			ll += math.Log(max(b[truth[i]], 1e-4))
+			k := 0
+			for j := range b {
+				if b[j] > b[k] {
+					k = j
+				}
+			}
+			sure += b[k]
+			if k == truth[i] {
+				top++
+			}
+		}
+		n := float64(len(truth))
+		return ll / n, top / n, sure / n
+	}
 	if len(truth) > 0 {
 		best, at := math.Inf(-1), w.Class
 		for _, s := range shares {
-			sum := 0.0
-			for i := range truth {
-				e := slices.Clone(rest[i])
-				e.Add(lib[i], 1-s)
-				e.Add(set[i], s)
-				sum += math.Log(max(e.Beliefs(prior).Class[truth[i]], 1e-4))
-			}
-			sum /= float64(len(truth))
-			say("class share %.1f: mean log probability of the true class %.4f over %d pieces", s, sum, len(truth))
-			if sum > best+1e-9 {
-				best, at = sum, s
+			ll, top, sure := classScore(s, 1)
+			say("class share %.1f: mean log probability of the true class %.4f, right %.3f, said %.3f, over %d pieces", s, ll, top, sure, len(truth))
+			if ll > best+1e-9 {
+				best, at = ll, s
 			}
 		}
 		w.Class = at
+		for _, t := range []float64{0.5, 0.25} { // is the set too sure of itself?
+			ll, top, sure := classScore(1, t)
+			say("the set alone, its evidence times %.2f: mean log probability of the true class %.4f, right %.3f, said %.3f", t, ll, top, sure)
+		}
 	}
 
 	// Noise.
@@ -81,23 +102,22 @@ func FitMulti(l *Learned, name string, runs [][]Labelled, isNoise func(id string
 				k++
 			}
 		}
-		best, at := math.Inf(-1), w.Noise
-		for _, s := range shares {
-			sum := 0.0
+		best := math.Inf(-1)
+		for _, share := range shares {
+			x := make([]float64, len(bad))
 			for i := range bad {
-				q := mixOdds(gate[i], own[i], s)
-				if !bad[i] {
-					q = 1 - q
-				}
-				sum += math.Log(max(q, 1e-6))
+				x[i] = (1-share)*odds(gate[i]) + share*odds(own[i])
 			}
-			sum /= float64(len(bad))
-			say("noise share %.1f: mean log probability of the truth %.5f over %d hits in pieces, %d of them false alarms", s, sum, len(bad), k)
-			if sum > best+1e-12 {
-				best, at = sum, s
+			scale, bias, ll := fitLogistic(x, bad)
+			say("noise share %.1f: mean log probability of the truth %.5f, scale %.2f, bias %.2f, over %d hits in pieces, %d of them false alarms", share, ll, scale, bias, len(bad), k)
+			if ll > best+1e-9 {
+				best = ll
+				w.Noise, w.NoiseScale, w.NoiseBias = share, math.Round(scale*100)/100, math.Round(bias*100)/100
 			}
 		}
-		w.Noise = at
+		if w.NoiseScale == 1 {
+			w.NoiseScale = 0 // stands for 1
+		}
 	}
 
 	// Joins.
@@ -199,4 +219,59 @@ func compareFloat(a, b float64) int {
 		return 1
 	}
 	return 0
+}
+
+// fitLogistic fits p = 1/(1+exp(-(a x + b))) to the truth by Newton's method,
+// with steps halved until they help, and gives a, b and the mean log
+// probability of the truth.
+func fitLogistic(x []float64, y []bool) (a, b, ll float64) {
+	score := func(a, b float64) float64 {
+		s := 0.0
+		for i := range x {
+			p := 1 / (1 + math.Exp(-(a*x[i] + b)))
+			if !y[i] {
+				p = 1 - p
+			}
+			s += math.Log(max(p, 1e-6))
+		}
+		return s / float64(max(1, len(x)))
+	}
+	a = 1
+	ll = score(a, b)
+	for range 50 {
+		var g [2]float64
+		var h [2][2]float64
+		for i := range x {
+			p := 1 / (1 + math.Exp(-(a*x[i] + b)))
+			t := 0.0
+			if y[i] {
+				t = 1
+			}
+			w := p * (1 - p)
+			g[0] += (t - p) * x[i]
+			g[1] += t - p
+			h[0][0] += w * x[i] * x[i]
+			h[0][1] += w * x[i]
+			h[1][1] += w
+		}
+		n := float64(len(x))
+		h[0][0] += 1e-3 * n // a little, so that it can always be solved
+		h[1][1] += 1e-3 * n
+		det := h[0][0]*h[1][1] - h[0][1]*h[0][1]
+		da := (h[1][1]*g[0] - h[0][1]*g[1]) / det
+		db := (h[0][0]*g[1] - h[0][1]*g[0]) / det
+		moved := false
+		for range 30 {
+			na, nb := clamp(a+da, 0.02, 5), clamp(b+db, -15, 15)
+			if v := score(na, nb); v > ll {
+				a, b, ll, moved = na, nb, v, true
+				break
+			}
+			da, db = da/2, db/2
+		}
+		if !moved || math.Abs(da)+math.Abs(db) < 1e-6 {
+			break
+		}
+	}
+	return a, b, ll
 }

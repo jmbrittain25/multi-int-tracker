@@ -256,3 +256,75 @@ func TestEntityReadsItsPiecesTogether(t *testing.T) {
 		t.Error("a stale reading of the entity was used")
 	}
 }
+
+func TestFitLogistic(t *testing.T) {
+	// Log odds twice what they should be, and off by one: the fit finds both.
+	var x []float64
+	var y []bool
+	for i := range 4000 {
+		z := float64(i%200)/20 - 5 // the true log odds
+		p := 1 / (1 + math.Exp(-z))
+		x = append(x, 2*z-1)
+		y = append(y, float64((i*7919)%1000)/1000 < p)
+	}
+	a, b, _ := fitLogistic(x, y)
+	if math.Abs(a-0.5) > 0.08 || math.Abs(b-0.5) > 0.2 {
+		t.Errorf("scale %.2f and bias %.2f, not 0.5 and 0.5", a, b)
+	}
+}
+
+func TestFitLogisticWithSureMistakes(t *testing.T) {
+	// A gate that is sure and wrong now and then: the fit must not run away.
+	var x []float64
+	var y []bool
+	for i := range 20000 {
+		switch {
+		case i%20 == 0:
+			x, y = append(x, 9.2), append(y, false)
+		case i%20 == 1:
+			x, y = append(x, -9.2), append(y, true)
+		default:
+			z := float64(i%200)/20 - 7
+			x, y = append(x, z), append(y, float64((i*7919)%1000)/1000 < 1/(1+math.Exp(-z)))
+		}
+	}
+	a, b, ll := fitLogistic(x, y)
+	if a >= 1 || a <= 0.02 || math.Abs(b) > 3 {
+		t.Errorf("scale %.2f and bias %.2f", a, b)
+	}
+	base := 0.0
+	for i := range x {
+		p := 1 / (1 + math.Exp(-x[i]))
+		if !y[i] {
+			p = 1 - p
+		}
+		base += math.Log(max(p, 1e-6))
+	}
+	if base /= float64(len(x)); ll < base {
+		t.Errorf("the fit (%.4f) is worse than no fit (%.4f)", ll, base)
+	}
+}
+
+func TestHitsWithoutLooksAreOnTheSameScale(t *testing.T) {
+	// A hit with no profile is judged by the gate alone, set right by the same
+	// scale and bias as the hits that the set read.
+	l := Untrained()
+	l.Multi = map[string]MultiWeights{"stub": {Class: 0.5, Noise: 0.5, NoiseScale: 0.4, NoiseBias: 0.5}}
+	m, err := newMultiLook("stub", l)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := looked("a", 6, 12)
+	p.Hits[2].raw = nil // its profile was let go: no set reads it
+	p.Hits[2].bogus = 0.9
+	var c multiCost
+	p.weigh(Physics(), DefaultTune, m, &c)
+	h := p.Hits[2]
+	want := m.W.falseProb(0.9, 0.9)
+	if !h.judged || math.Abs(h.FalseProb()-want) > 1e-12 {
+		t.Fatalf("a hit no set read is a false alarm with %.3f, not %.3f", h.FalseProb(), want)
+	}
+	if want > 0.85 {
+		t.Fatalf("the scale did not set the gate right: %.3f", want)
+	}
+}
