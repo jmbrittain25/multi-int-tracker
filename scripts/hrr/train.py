@@ -153,7 +153,7 @@ def fit_temperature(logits, y, w=None, kind="binary"):
         return loss
 
     opt.step(closure)
-    return float(torch.exp(lt))
+    return float(torch.exp(lt).detach())
 
 
 @torch.no_grad()
