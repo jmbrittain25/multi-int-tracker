@@ -32,9 +32,15 @@ FEATURES = {
     "length": ("log_len", "log"),  # extent over the share that the line of sight sees at the true course
     "length_fixed": ("log_len_fixed", "log"),  # the same, in a way that cannot go past 1/0.2
     "true_extent": ("log_true_ext", "log"),  # from the truth's box: what a perfect profile would give
-    "peaks": ("s_peaks", "count"),
-    "width": ("log_width", "log"),
-    "top": ("s_top", "share"),
+    "span_length": ("log_span_len", "log"),  # the stretch around the strongest bin, over the share seen
+    "hrr_extent": ("log_h_extent", "log"),  # internal/hrr, along the line of sight
+    "hrr_length": ("log_h_length", "log"),  # internal/hrr, at the true aspect
+    "hrr_min_length": ("log_h_min_length", "log"),  # internal/hrr, no aspect needed
+    "peaks": ("h_peaks", "count"),
+    "top_share": ("h_top_share", "share"),
+    "entropy": ("h_entropy", "share"),
+    "kurtosis": ("log_h_kurtosis", "log"),
+    "symmetry": ("h_symmetry", "share"),
 }
 
 DT = [0.5, 60, 300, 900, 1800, 3600, 10800]  # seconds
@@ -51,7 +57,12 @@ def prepare(path):
     # broadside is mostly the width.
     d["log_len_fixed"] = np.log(d.ext / np.maximum(d.seen, 0.35))
     d["log_true_ext"] = np.log(d.true_extent)
-    d["log_width"] = np.log(d.s_width)
+    d["log_span_len"] = np.log(d.s_span / d.seen)
+    floor = d.res / 2
+    d["log_h_extent"] = np.log(np.maximum(d.h_extent, floor))
+    d["log_h_length"] = np.log(np.maximum(d.h_length, floor))
+    d["log_h_min_length"] = np.log(np.maximum(d.h_min_length, floor))
+    d["log_h_kurtosis"] = np.log(d.h_kurtosis)
     d["az360"] = np.where(d.side > 0, d.aspect, 360 - d.aspect)
     d = d.sort_values("t").reset_index(drop=True)
     return d
@@ -187,7 +198,9 @@ class Ratio:
         return self.llr[k]
 
 
-RANGES = {"rcs": (0, 30), "extent": (0, 3), "length": (0, 3), "length_fixed": (0, 3), "true_extent": (0, 3), "peaks": (0, 60), "width": (0, 3), "top": (0, 1)}
+RANGES = {"rcs": (0, 30), "extent": (0, 3), "length": (0, 3), "length_fixed": (0, 3), "true_extent": (0, 3), "span_length": (0, 3),
+          "hrr_extent": (0, 3), "hrr_length": (0, 3), "hrr_min_length": (0, 3), "peaks": (0, 30), "top_share": (0, 1),
+          "entropy": (0, 1), "kurtosis": (0, 3), "symmetry": (0, 1)}
 
 
 def geometry_bin(q):

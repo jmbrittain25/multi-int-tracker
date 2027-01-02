@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"github.com/jmbrittain25/multi-int-tracker/internal/feed"
+	"github.com/jmbrittain25/multi-int-tracker/internal/hrr"
 )
 
 // Shape is a few numbers of one profile that do not depend on its strength, so
@@ -148,18 +149,26 @@ func median(v []float64) float64 {
 	return (w[len(w)/2-1] + w[len(w)/2]) / 2
 }
 
-// Columns are the shape numbers of a look, for lab.Recording.WriteLooks.
+// Columns are the shape numbers of a look, for lab.Recording.WriteLooks: those
+// of ShapeOf (s_), then those of internal/hrr (h_), with the length at the true
+// aspect.
 func Columns() ([]string, func(d *feed.Detection, course, aspect float64) []float64) {
-	names := []string{"s_extent", "s_span", "s_peaks", "s_spacing", "s_top", "s_width", "s_spread", "s_skew"}
+	names := []string{"s_extent", "s_span", "s_peaks", "s_spacing", "s_top", "s_width", "s_spread", "s_skew",
+		"h_extent", "h_extent_sd", "h_gain", "h_spread", "h_length", "h_length_sd", "h_min_length", "h_peaks", "h_all_peaks",
+		"h_spacing", "h_top_share", "h_fill", "h_skew", "h_kurtosis", "h_entropy", "h_symmetry", "h_proj"}
 	return names, func(d *feed.Detection, course, aspect float64) []float64 {
-		s := ShapeOf(d)
-		if !s.OK {
-			o := make([]float64, len(names))
-			for i := range o {
-				o[i] = math.NaN()
+		o := make([]float64, 0, len(names))
+		if s := ShapeOf(d); s.OK {
+			o = append(o, s.Extent, s.Span, float64(s.Peaks), s.Spacing, s.Top, s.Width, s.Spread, s.Skew)
+		} else {
+			for range 8 {
+				o = append(o, math.NaN())
 			}
-			return o
 		}
-		return []float64{s.Extent, s.Span, float64(s.Peaks), s.Spacing, s.Top, s.Width, s.Spread, s.Skew}
+		l := hrr.Prepare(d, aspect, d.Grazing)
+		f := hrr.Extract(&l)
+		return append(o, f.Extent, math.Sqrt(f.ExtentVar), f.Gain, f.Spread, f.Length, math.Sqrt(f.LengthVar), f.MinLength,
+			float64(f.Peaks), float64(f.AllPeaks), f.Spacing, f.TopShare, f.Fill, f.Skew, f.Kurtosis, f.Entropy, f.Symmetry,
+			hrr.Default.Projection(l.Mode, aspect, d.Grazing))
 	}
 }
