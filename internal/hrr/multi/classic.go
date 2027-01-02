@@ -35,30 +35,36 @@ type read struct {
 func (Classic) read(looks []Look) read {
 	n := len(looks)
 	r := read{ts: make([]Target, n), keep: make([]float64, n), noise: make([]float64, n)}
+	alone := make([][]float64, n)
+	// First what each look says alone, as a gate would: the rest that each look
+	// is judged against are the looks that pass it. When noise outnumbers the
+	// target ten to one, the rest would otherwise be mostly noise.
+	gate := model("noise_single", "")
+	real := make([]bool, n)
 	for i := range looks {
 		r.ts[i] = Prepare(&looks[i])
-		r.keep[i] = 1
+		alone[i] = aloneFeatures(&looks[i], &r.ts[i])
+		r.keep[i] = 1 - gate.prob(alone[i])
+		real[i] = r.keep[i] >= 0.5
 	}
-	r.f = fitExtent(looks, r.ts, nil)
+	r.f = fitExtent(looks, r.ts, r.keep)
 	r.prof = profiles(looks, r.ts)
 	// Judge each look against the rest, then fit again without what looks like noise.
-	for round := range 2 {
-		r.feats = make([][]float64, n)
-		for i := range looks {
-			a := aloneFeatures(&looks[i], &r.ts[i])
-			var tg []float64
-			if n > 1 {
-				tg = together(looks, r.ts, i, &r.f, r.prof)
-			} else {
-				tg = []float64{0, 0, 0, 0, 0, 0}
-			}
-			r.feats[i] = append(a, tg...)
-			r.noise[i] = model("noise_classic", "").prob(r.feats[i])
-			r.keep[i] = 1 - r.noise[i]
+	m := model("noise_classic", "")
+	r.feats = make([][]float64, n)
+	for i := range looks {
+		var tg []float64
+		if n > 1 {
+			tg = together(looks, r.ts, i, &r.f, r.prof, real)
+		} else {
+			tg = []float64{0, 0, 0, 0, 0, 0}
 		}
-		if round == 0 && n > 2 {
-			r.f = fitExtent(looks, r.ts, r.keep)
-		}
+		r.feats[i] = append(append([]float64(nil), alone[i]...), tg...)
+		r.noise[i] = m.prob(r.feats[i])
+		r.keep[i] = 1 - r.noise[i]
+	}
+	if n > 1 {
+		r.f = fitExtent(looks, r.ts, r.keep)
 	}
 	L := r.f.L
 	if !r.f.ok {
