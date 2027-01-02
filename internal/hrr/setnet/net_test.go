@@ -117,7 +117,7 @@ func checkFixture(t *testing.T, name, path string) {
 // TestAsONNX checks the Go nets against onnxruntime on the small fixtures, and
 // on the 200 sets of seed 7 if SETNET_FIXTURES names their folder.
 func TestAsONNX(t *testing.T) {
-	for _, name := range []string{"learned", "learned-single"} {
+	for _, name := range Names {
 		checkFixture(t, name, "testdata/"+name+"-fixture.bin")
 		if dir := os.Getenv("SETNET_FIXTURES"); dir != "" {
 			checkFixture(t, name, filepath.Join(dir, name+"-fixture.bin"))
@@ -133,7 +133,7 @@ func TestSummarize(t *testing.T) {
 			looks = append(looks, c.look())
 		}
 	}
-	for _, name := range []string{"learned", "learned-single"} {
+	for _, name := range Names {
 		e, _ := multi.Lookup(name)
 		s := e.Summarize(looks[:1])
 		if s.N != 1 || len(s.ClassLL) != len(multi.Classes()) || len(s.NoiseProb) != 1 || math.IsNaN(s.Length) || math.IsNaN(s.Width) {
@@ -190,7 +190,7 @@ func BenchmarkChip(b *testing.B) {
 // TestSummaryAsPython checks that the sums after the nets (class less the
 // prior, sizes, noise, and Same) are those of learned_common.py.
 func TestSummaryAsPython(t *testing.T) {
-	for _, name := range []string{"learned", "learned-single"} {
+	for _, name := range Names {
 		x, _ := multi.Lookup(name)
 		e := x.(*Extractor)
 		_, sets := readFixture(t, "testdata/"+name+"-fixture.bin")

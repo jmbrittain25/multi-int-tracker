@@ -52,7 +52,8 @@ window groups with one false alarm of n0.1s7 added per look (single / set): fals
 alarms in every group, class right on window groups falls to 0.589 (single) and 0.781 (set).
 The nets must be taught with the new noise before they are used with it.
 
-**Taught with the newest noise** (a quick check, not the nets in Go): the set net taught 2000
+**Taught with the newest noise** (in Go as "learned-noise" and "learned-single-noise"; the
+nets of the table above stay "learned" and "learned-single"): the set net taught 2000
 steps more on n0.1s3 (seed 3, ratio 0.1), and the single-look net taught afresh on it (4000
 steps, fewer than the 10,000 of the first, so it is a weaker baseline than above), then tested on
 n0.1s7 with one of its false alarms added per look to every window group:
@@ -67,7 +68,28 @@ n0.1s7 with one of its false alarms added per look to every window group:
 | median length error, window groups, with them | 0.106 | 0.043 |
 
 At ratio 0.1 the new kinds are easy once taught; wind turbines (50 of them) are the hardest.
-Ratios 1 and 10 were not tried. Results: docs/fusion/results/multilook/learned/taught-n0.1s3/.
+Results: docs/fusion/results/multilook/learned/taught-n0.1s3/.
+
+**Ratio 1** (a short check; not in Go): the set net of n0.1s3 taught 1000 steps more on n1s3,
+tested on n1s7, where the tracks take 10,175 false alarms into window groups (one look in ten).
+Noise ROC AUC of those tracked looks, by kind (single of n0.1s3 / set of n0.1s3 / set after
+n1s3):
+
+| kind (tracked) | looks | single, n0.1s3 | set, n0.1s3 | set, n1s3 |
+|---|---|---|---|---|
+| all | 10,175 | 0.977 | 0.988 | **0.997** |
+| sea spike | 4,391 | 0.963 | 0.984 | 0.997 |
+| coast clutter | 3,019 | 0.994 | 0.997 | 0.999 |
+| boosted cell | 1,647 | 0.995 | 0.997 | 0.998 |
+| rain | 457 | 0.977 | 0.993 | 0.999 |
+| discretes | 406 | 0.913 | 0.919 | 0.979 |
+| land clutter | 249 | 0.995 | 0.997 | 0.999 |
+| wind turbine | 6 | 0.758 | 0.882 | 0.920 |
+
+With one more false alarm added per look (67,273 in all) the set net of n1s3 gives 0.996 (wind
+turbines 0.787 on 394). Class right on window groups stays 0.904 (0.897 with the added false
+alarms), length error 0.041; the single-look net summed gives 0.848 (0.807). Ratio 10 was not
+tried. Results: docs/fusion/results/multilook/learned/taught-n1s3/.
 
 **Go**: the summaries and Same of Go agree with those of Python to 6e-6 (test sets of seed
 7), and the nets with onnxruntime to 2.2e-6 (largest difference over the largest
