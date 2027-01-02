@@ -55,7 +55,7 @@ type multiLook struct {
 // multiCost counts what reading looks together costs. It is kept in the graph,
 // so that a snapshot holds it.
 type multiCost struct {
-	sets, looks, nanos atomic.Int64 // summaries of pieces made, looks in them, time in Summarize
+	sets, looks, nanos atomic.Int64 // summaries of pieces made, looks in them, time in reading sets
 	entities           atomic.Int64 // summaries of entities made
 	joins, compared    atomic.Int64 // join terms asked for, and of those not known already
 }
@@ -65,7 +65,7 @@ type MultiCost struct {
 	Sets     int64   // summaries of pieces made
 	Looks    float64 // in a summary of a piece, on average
 	Entities int64   // summaries of entities made
-	Seconds  float64 // in Summarize, summed over all processors
+	Seconds  float64 // in reading sets: making looks, Summarize and evidence, summed over all processors
 	Joins    int64   // join terms that the sampler asked for
 	Compared int64   // of those, how many called Same; the others were known
 }
@@ -195,14 +195,13 @@ func (p *Piece) readSet(m *multiLook, c *multiCost) {
 	if p.set != nil && p.set.key == key {
 		return
 	}
+	t := time.Now()
 	looks := make([]multi.Look, len(idx))
 	for j, i := range idx {
 		h := p.Hits[i]
 		looks[j] = multi.FromDetection(h.raw, h.course*180/math.Pi, h.look.Doubt)
 	}
-	t := time.Now()
 	s := &setOf{key: key, Sum: m.X.Summarize(looks)}
-	c.nanos.Add(int64(time.Since(t)))
 	c.sets.Add(1)
 	c.looks.Add(int64(len(looks)))
 	s.ev = setEvidence(&s.Sum)
@@ -211,6 +210,7 @@ func (p *Piece) readSet(m *multiLook, c *multiCost) {
 		hits[j] = p.Hits[i]
 	}
 	s.kept = keepSides(looks, hits, &s.Sum)
+	c.nanos.Add(int64(time.Since(t)))
 	p.set = s
 	if len(s.Sum.NoiseProb) == len(idx) {
 		for j, i := range idx {
@@ -466,15 +466,15 @@ func (e *Engine) readEntities() {
 			}
 			ks = o
 		}
+		t := time.Now()
 		looks := make([]multi.Look, len(ks))
 		for j, k := range ks {
 			looks[j] = k.look()
 		}
-		t := time.Now()
 		s := &setOf{key: keys[i], Sum: e.ml.X.Summarize(looks)}
+		s.ev = setEvidence(&s.Sum)
 		g.mlCost.nanos.Add(int64(time.Since(t)))
 		g.mlCost.entities.Add(1)
-		s.ev = setEvidence(&s.Sum)
 		x.looks = s
 	})
 }

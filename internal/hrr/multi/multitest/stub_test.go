@@ -52,3 +52,21 @@ func TestStub(t *testing.T) {
 		t.Error("nothing was read as", e.Length)
 	}
 }
+
+func BenchmarkSummarize(b *testing.B) {
+	looks := make([]multi.Look, 26) // as many as a piece has on average
+	for i := range looks {
+		looks[i] = look(float64(7*i), 20)
+	}
+	for b.Loop() {
+		Stub{}.Summarize(looks)
+	}
+}
+
+func BenchmarkSame(b *testing.B) {
+	x := Stub{}.Summarize([]multi.Look{look(0, 30)})
+	y := Stub{}.Summarize([]multi.Look{look(0, 40)})
+	for b.Loop() {
+		Stub{}.Same(&x, &y)
+	}
+}
