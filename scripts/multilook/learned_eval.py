@@ -211,5 +211,57 @@ def main(outdir, single_pt, set_pt):
         json.dump(ids, f, indent=1)
 
 
+def noise_kinds(row_noise, z, rows):
+    """ROC AUC of the noise score of each kind of false alarm against real
+    looks, over the rows given."""
+    names = [n.decode() if isinstance(n, bytes) else str(n) for n in z["note_names"]]
+    kind = np.array([n.split(" ")[0] if n else "" for n in names])
+    s = row_noise[rows]
+    ok = np.isfinite(s)
+    rows, s = rows[ok], s[ok]
+    nz = z["noise"][rows]
+    k = kind[z["note"][rows]]
+    one = np.ones(len(rows))
+    out = {"all": {"noise": int(nz.sum()), "real": int((~nz).sum()), "auc": weighted_auc(s, nz, one) if nz.any() and (~nz).any() else float("nan")}}
+    for nm in np.unique(k[nz]):
+        m = (~nz) | (k == nm)
+        y = nz[m]
+        out[str(nm)] = {"noise": int(y.sum()), "auc": weighted_auc(s[m], y, np.ones(m.sum()))}
+    return out
+
+
+def noise_main(outdir, single_pt, set_pt):
+    """The noise heads on another recording (TEST), without teaching them
+    anything of it: in the groups as the tracker made them, and with false
+    alarms of that recording added to every group (one for each look)."""
+    os.makedirs(outdir, exist_ok=True)
+    d, g = load_data(7)
+    zz = np.load(LOOKS7)
+    z = {k: zz[k] for k in ["t", "noise", "mode", "bearing_to_radar_deg", "track_course_deg", "track_course_sigma_deg",
+                            "entity_class", "entity_length_m", "entity_width_m", "class_domain", "note", "note_names"]}
+    lp_nat = np.log(natural_prior())
+    res = {}
+    gs, grow = g["g_start"], g["g_rows"]
+    for name, pt in (("learned-single", single_pt), ("learned", set_pt)):
+        net, kind, prior = load(pt)
+        same = fit_same(net, kind, prior)
+        r = {}
+        for tag, rate in (("tracked", 0.0), ("inj1", 1.0)):
+            out, _ = predict(net, kind, prior, same, d, z, g, lp_nat, rate=rate)
+            np.savez(f"{outdir}/{name}{'' if rate == 0 else '-inj1'}.npz", **out)
+            for k, kn in enumerate(["truth", "pass", "window"]):
+                if k == 0:
+                    continue  # truth groups hold no false alarms
+                rows = np.flatnonzero(np.isfinite(out[f"row_noise_{k}"]))
+                r[f"{tag}_{kn}"] = noise_kinds(out[f"row_noise_{k}"], z, rows)
+            print(name, tag, json.dumps(r[f"{tag}_window"]), flush=True)
+        res[name] = r
+    with open(f"{outdir}/noise_kinds.json", "w") as f:
+        json.dump(res, f, indent=1)
+
+
 if __name__ == "__main__":
-    main(*sys.argv[1:4])
+    if sys.argv[1] == "noise":
+        noise_main(*sys.argv[2:5])
+    else:
+        main(*sys.argv[1:4])

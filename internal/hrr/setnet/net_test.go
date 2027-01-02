@@ -186,3 +186,62 @@ func BenchmarkChip(b *testing.B) {
 		_ = c
 	}
 }
+
+// TestSummaryAsPython checks that the sums after the nets (class less the
+// prior, sizes, noise, and Same) are those of learned_common.py.
+func TestSummaryAsPython(t *testing.T) {
+	for _, name := range []string{"learned", "learned-single"} {
+		x, _ := multi.Lookup(name)
+		e := x.(*Extractor)
+		_, sets := readFixture(t, "testdata/"+name+"-fixture.bin")
+		b, err := os.ReadFile("testdata/" + name + "-summary.json")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var want []struct {
+			ClassLL      []float64 `json:"class_ll"`
+			LogLength    float64   `json:"log_length"`
+			LogLengthVar float64   `json:"log_length_var"`
+			LogWidth     float64   `json:"log_width"`
+			LogWidthVar  float64   `json:"log_width_var"`
+			Noise        []float64 `json:"noise"`
+			Embedding    []float64 `json:"embedding"`
+			SameNext     *float64  `json:"same_next"`
+		}
+		if err := json.Unmarshal(b, &want); err != nil {
+			t.Fatal(err)
+		}
+		if len(want) != len(sets) {
+			t.Fatalf("%s: %d summaries for %d sets", name, len(want), len(sets))
+		}
+		sums := make([]multi.Summary, len(sets))
+		worst := 0.0
+		near := func(got, w float64) {
+			worst = max(worst, math.Abs(got-w)/max(1, math.Abs(w)))
+		}
+		for i, s := range sets {
+			sums[i] = e.summarize(s.chips, s.scal)
+			g, w := &sums[i], want[i]
+			for c := range w.ClassLL {
+				near(g.ClassLL[c], w.ClassLL[c])
+			}
+			near(g.Extra["log_length"], w.LogLength)
+			near(g.Extra["log_length_var"], w.LogLengthVar)
+			near(g.Extra["log_width"], w.LogWidth)
+			near(g.Extra["log_width_var"], w.LogWidthVar)
+			for j := range w.Noise {
+				near(g.NoiseProb[j], w.Noise[j])
+			}
+			for j := range w.Embedding {
+				near(float64(g.Embedding[j]), w.Embedding[j])
+			}
+		}
+		for i := range len(sets) - 1 {
+			near(e.Same(&sums[i], &sums[i+1]), *want[i].SameNext)
+		}
+		t.Logf("%s: worst difference from python %.2e", name, worst)
+		if worst > 1e-4 {
+			t.Errorf("%s: summaries differ from python by %.2e", name, worst)
+		}
+	}
+}
