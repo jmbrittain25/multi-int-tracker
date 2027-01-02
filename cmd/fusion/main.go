@@ -56,6 +56,8 @@ func main() {
 		err = checkpointStudy(ctx, fs, os.Args[2:])
 	case "cells":
 		err = cellStudy(ctx, fs, os.Args[2:])
+	case "looks":
+		err = looks(fs, os.Args[2:])
 	case "trade":
 		err = trade(ctx, fs, os.Args[2:])
 	default:
@@ -69,6 +71,6 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: fusion run|record|library|learn|eval|trade|gate|revisit|checkpoints|cells [flags]")
+	fmt.Fprintln(os.Stderr, "usage: fusion run|record|library|learn|eval|trade|looks|gate|revisit|checkpoints|cells [flags]")
 	os.Exit(2)
 }
