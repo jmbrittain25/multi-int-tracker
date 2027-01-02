@@ -46,6 +46,8 @@ func main() {
 		err = liveRun(ctx, fs, os.Args[2:])
 	case "learn":
 		err = learn(ctx, fs, os.Args[2:])
+	case "learn-multi":
+		err = learnMulti(ctx, fs, os.Args[2:])
 	case "gate":
 		err = gate(fs, os.Args[2:])
 	case "revisit":
@@ -73,6 +75,6 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: fusion run|record|library|learn|eval|trade|looks|multilook|gate|revisit|checkpoints|cells [flags]")
+	fmt.Fprintln(os.Stderr, "usage: fusion run|record|library|learn|learn-multi|eval|trade|looks|multilook|gate|revisit|checkpoints|cells [flags]")
 	os.Exit(2)
 }

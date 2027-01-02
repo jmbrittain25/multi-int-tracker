@@ -56,6 +56,8 @@ func liveRun(ctx context.Context, fs *flag.FlagSet, args []string) error {
 	metrics := fs.String("metrics", env("FUSION_METRICS_ADDR", ":9090"), "address for /metrics, /backlog, /healthz and /readyz; empty: none")
 	library := fs.String("library", env("FUSION_LIBRARY", "default"), "library of radar signatures: a file, or one that comes with the program (default, taught, simulator, generic)")
 	teach := fs.Bool("teach", env("FUSION_TEACH", "on") != "off", "gather looks at entities that say what they are, for the next library")
+	var mw multiFlags
+	mw.flags(fs)
 	fs.Parse(args)
 	o := live.Options{In: strings.Trim(*in, "/"), Tracks: strings.Trim(*tracks, "/"), Out: strings.Trim(*out, "/"),
 		Feeds: feedtracker.Feeds, Config: fusion.DefaultConfig(), Model: fusion.Trained(), Libs: fusion.Physics()}
@@ -84,6 +86,9 @@ func liveRun(ctx context.Context, fs *flag.FlagSet, args []string) error {
 		if o.Model, err = fusion.ReadLearned(*model); err != nil {
 			return err
 		}
+	}
+	if err := mw.apply(&o.Config, o.Model); err != nil {
+		return err
 	}
 	s, err := objstore.Open(objstore.FromEnv())
 	if err != nil {
