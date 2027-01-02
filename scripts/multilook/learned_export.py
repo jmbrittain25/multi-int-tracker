@@ -139,7 +139,7 @@ def main(model, name, outdir):
     net, kind, prior = load(model)
     same = fit_same(net, kind, prior)
     os.makedirs(outdir, exist_ok=True)
-    note = "trained on seed 3 (entities not held out); " + ("set of looks with attention" if kind == "set" else "each look alone")
+    note = f"trained on {os.environ.get('TRAIN', 'dev3')} (entities not held out); " + ("set of looks with attention" if kind == "set" else "each look alone")
     write_net(net, kind, prior, same, f"{outdir}/{name}.net", note)
     onnx_path = f"{outdir}/{name}.onnx"
     m = export_onnx(net, kind, onnx_path)

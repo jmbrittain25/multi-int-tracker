@@ -1,0 +1,2051 @@
+{
+ "single": {
+  "truth": {
+   "groups": 8933,
+   "class_coverage": 1.0,
+   "class_top1": 0.6715549087652525,
+   "class_top1_by_domain": {
+    "ground": 0.5581668625146886,
+    "maritime": 0.9200150206533985,
+    "air": 0.6005154639175257
+   },
+   "length_coverage": 0.9654091570580992,
+   "length_rel_err_median": 0.361738594450297,
+   "width_coverage": 1.0,
+   "width_rel_err_median": 0.042975058996908566,
+   "noise_looks": 97571,
+   "noise_positives": 5043,
+   "noise_auc": 0.9682614780053909,
+   "by_n": {
+    "1": {
+     "groups": 0,
+     "noise_looks": 0,
+     "noise_positives": 0,
+     "noise_auc": NaN
+    },
+    "2": {
+     "groups": 343,
+     "class_coverage": 1.0,
+     "class_top1": 0.4752186588921283,
+     "class_top1_by_domain": {
+      "ground": 0.5161290322580645,
+      "maritime": 0.3389830508474576,
+      "air": 0.4166666666666667
+     },
+     "length_coverage": 0.5860058309037901,
+     "length_rel_err_median": 0.6224335122644444,
+     "width_coverage": 1.0,
+     "width_rel_err_median": 0.35417719771012485,
+     "noise_looks": 343,
+     "noise_positives": 0,
+     "noise_auc": NaN
+    },
+    "3-4": {
+     "groups": 365,
+     "class_coverage": 1.0,
+     "class_top1": 0.4547945205479452,
+     "class_top1_by_domain": {
+      "ground": 0.4357142857142857,
+      "maritime": 0.5306122448979592,
+      "air": 0.5
+     },
+     "length_coverage": 0.8,
+     "length_rel_err_median": 0.6003688819549244,
+     "width_coverage": 1.0,
+     "width_rel_err_median": 0.25726815249403157,
+     "noise_looks": 730,
+     "noise_positives": 0,
+     "noise_auc": NaN
+    },
+    "5-8": {
+     "groups": 898,
+     "class_coverage": 1.0,
+     "class_top1": 0.48552338530066813,
+     "class_top1_by_domain": {
+      "ground": 0.4493464052287582,
+      "maritime": 0.65625,
+      "air": 0.4873417721518987
+     },
+     "length_coverage": 0.9253897550111359,
+     "length_rel_err_median": 0.5041391938088198,
+     "width_coverage": 1.0,
+     "width_rel_err_median": 0.19644951044535963,
+     "noise_looks": 3149,
+     "noise_positives": 0,
+     "noise_auc": NaN
+    },
+    "9-16": {
+     "groups": 1914,
+     "class_coverage": 1.0,
+     "class_top1": 0.6076280041797283,
+     "class_top1_by_domain": {
+      "ground": 0.5330645161290323,
+      "maritime": 0.8668555240793201,
+      "air": 0.6105919003115264
+     },
+     "length_coverage": 0.9869383490073145,
+     "length_rel_err_median": 0.4231684155417283,
+     "width_coverage": 1.0,
+     "width_rel_err_median": 0.0865079333566659,
+     "noise_looks": 12626,
+     "noise_positives": 0,
+     "noise_auc": NaN
+    },
+    "17+": {
+     "groups": 5413,
+     "class_coverage": 1.0,
+     "class_top1": 0.7520783299464253,
+     "class_top1_by_domain": {
+      "ground": 0.6104181951577403,
+      "maritime": 0.9710703953712633,
+      "air": 0.6411092985318108
+     },
+     "length_coverage": 0.9996305191206355,
+     "length_rel_err_median": 0.2988844130607595,
+     "width_coverage": 1.0,
+     "width_rel_err_median": 0.02713468194331651,
+     "noise_looks": 75680,
+     "noise_positives": 0,
+     "noise_auc": NaN
+    }
+   },
+   "by_span": {
+    "0-10": {
+     "groups": 47,
+     "class_coverage": 1.0,
+     "class_top1": 0.425531914893617,
+     "class_top1_by_domain": {
+      "ground": 0.5454545454545454,
+      "maritime": 0.125,
+      "air": 0.16666666666666666
+     },
+     "length_coverage": 0.5957446808510638,
+     "length_rel_err_median": 0.5829510082324365,
+     "width_coverage": 1.0,
+     "width_rel_err_median": 0.36195856884298416,
+     "noise_looks": 48,
+     "noise_positives": 0,
+     "noise_auc": NaN
+    },
+    "10-30": {
+     "groups": 89,
+     "class_coverage": 1.0,
+     "class_top1": 0.4157303370786517,
+     "class_top1_by_domain": {
+      "ground": 0.42424242424242425,
+      "maritime": 0.2857142857142857,
+      "air": 0.5555555555555556
+     },
+     "length_coverage": 0.6067415730337079,
+     "length_rel_err_median": 0.6512244804914307,
+     "width_coverage": 1.0,
+     "width_rel_err_median": 0.379374462214405,
+     "noise_looks": 111,
+     "noise_positives": 0,
+     "noise_auc": NaN
+    },
+    "30-60": {
+     "groups": 139,
+     "class_coverage": 1.0,
+     "class_top1": 0.49640287769784175,
+     "class_top1_by_domain": {
+      "ground": 0.5,
+      "maritime": 0.6,
+      "air": 0.3125
+     },
+     "length_coverage": 0.7482014388489209,
+     "length_rel_err_median": 0.683435441545238,
+     "width_coverage": 1.0,
+     "width_rel_err_median": 0.2829499198139565,
+     "noise_looks": 237,
+     "noise_positives": 0,
+     "noise_auc": NaN
+    },
+    "60-90": {
+     "groups": 210,
+     "class_coverage": 1.0,
+     "class_top1": 0.44285714285714284,
+     "class_top1_by_domain": {
+      "ground": 0.4666666666666667,
+      "maritime": 0.30434782608695654,
+      "air": 0.43243243243243246
+     },
+     "length_coverage": 0.7619047619047619,
+     "length_rel_err_median": 0.6325158756285798,
+     "width_coverage": 1.0,
+     "width_rel_err_median": 0.31697430220455747,
+     "noise_looks": 502,
+     "noise_positives": 0,
+     "noise_auc": NaN
+    },
+    "90+": {
+     "groups": 8448,
+     "class_coverage": 1.0,
+     "class_top1": 0.6841856060606061,
+     "class_top1_by_domain": {
+      "ground": 0.5641941584366463,
+      "maritime": 0.9344388738912457,
+      "air": 0.6131386861313869
+     },
+     "length_coverage": 0.9798768939393939,
+     "length_rel_err_median": 0.3509063780225169,
+     "width_coverage": 1.0,
+     "width_rel_err_median": 0.03993285874999735,
+     "noise_looks": 91630,
+     "noise_positives": 0,
+     "noise_auc": NaN
+    }
+   }
+  },
+  "pass": {
+   "groups": 30627,
+   "class_coverage": 1.0,
+   "class_top1": 0.551278283867176,
+   "class_top1_by_domain": {
+    "ground": 0.44741090992965055,
+    "maritime": 0.7736099754701553,
+    "air": 0.4444444444444444
+   },
+   "length_coverage": 0.9125281614261925,
+   "length_rel_err_median": 0.4931545848205878,
+   "width_coverage": 1.0,
+   "width_rel_err_median": 0.06228768803568416,
+   "noise_looks": 97707,
+   "noise_positives": 5179,
+   "noise_auc": 0.9686429314878049,
+   "by_n": {
+    "1": {
+     "groups": 0,
+     "noise_looks": 0,
+     "noise_positives": 0,
+     "noise_auc": NaN
+    },
+    "2": {
+     "groups": 8241,
+     "class_coverage": 1.0,
+     "class_top1": 0.46644824657201794,
+     "class_top1_by_domain": {
+      "ground": 0.40856109324758844,
+      "maritime": 0.6247967479674796,
+      "air": 0.3403726708074534
+     },
+     "length_coverage": 0.7854629292561582,
+     "length_rel_err_median": 0.5963462371277599,
+     "width_coverage": 1.0,
+     "width_rel_err_median": 0.08163024565031934,
+     "noise_looks": 8279,
+     "noise_positives": 38,
+     "noise_auc": 0.9499980840342575
+    },
+    "3-4": {
+     "groups": 7556,
+     "class_coverage": 1.0,
+     "class_top1": 0.5120434092112228,
+     "class_top1_by_domain": {
+      "ground": 0.423150714133447,
+      "maritime": 0.7525672371638141,
+      "air": 0.42073170731707316
+     },
+     "length_coverage": 0.9151667548967708,
+     "length_rel_err_median": 0.5563298886125017,
+     "width_coverage": 1.0,
+     "width_rel_err_median": 0.07533060690474935,
+     "noise_looks": 15114,
+     "noise_positives": 5,
+     "noise_auc": 0.975617181812165
+    },
+    "5-8": {
+     "groups": 9247,
+     "class_coverage": 1.0,
+     "class_top1": 0.5705634259759922,
+     "class_top1_by_domain": {
+      "ground": 0.46176413064736943,
+      "maritime": 0.8120273676629456,
+      "air": 0.4863669859985262
+     },
+     "length_coverage": 0.973072347788472,
+     "length_rel_err_median": 0.4891035675276261,
+     "width_coverage": 1.0,
+     "width_rel_err_median": 0.05893343665847503,
+     "noise_looks": 31370,
+     "noise_positives": 2,
+     "noise_auc": 0.9415805916857944
+    },
+    "9-16": {
+     "groups": 4611,
+     "class_coverage": 1.0,
+     "class_top1": 0.6716547386684016,
+     "class_top1_by_domain": {
+      "ground": 0.5254919499105546,
+      "maritime": 0.8846769887880406,
+      "air": 0.5278884462151394
+     },
+     "length_coverage": 0.9956625460854478,
+     "length_rel_err_median": 0.37243440370740233,
+     "width_coverage": 1.0,
+     "width_rel_err_median": 0.03518924646573044,
+     "noise_looks": 27381,
+     "noise_positives": 0,
+     "noise_auc": NaN
+    },
+    "17+": {
+     "groups": 972,
+     "class_coverage": 1.0,
+     "class_top1": 0.8209876543209876,
+     "class_top1_by_domain": {
+      "ground": 0.6288343558282209,
+      "maritime": 0.9236883942766295,
+      "air": 0.7058823529411765
+     },
+     "length_coverage": 0.9989711934156379,
+     "length_rel_err_median": 0.21660366729730524,
+     "width_coverage": 1.0,
+     "width_rel_err_median": 0.02158533009596663,
+     "noise_looks": 10429,
+     "noise_positives": 0,
+     "noise_auc": NaN
+    }
+   },
+   "by_span": {
+    "0-10": {
+     "groups": 1000,
+     "class_coverage": 1.0,
+     "class_top1": 0.465,
+     "class_top1_by_domain": {
+      "ground": 0.4010507880910683,
+      "maritime": 0.6029411764705882,
+      "air": 0.34831460674157305
+     },
+     "length_coverage": 0.792,
+     "length_rel_err_median": 0.6003159021525241,
+     "width_coverage": 1.0,
+     "width_rel_err_median": 0.08527609068141476,
+     "noise_looks": 1042,
+     "noise_positives": 6,
+     "noise_auc": 0.9547940797940798
+    },
+    "10-30": {
+     "groups": 1912,
+     "class_coverage": 1.0,
+     "class_top1": 0.4790794979079498,
+     "class_top1_by_domain": {
+      "ground": 0.4026086956521739,
+      "maritime": 0.6596491228070176,
+      "air": 0.4010416666666667
+     },
+     "length_coverage": 0.8091004184100419,
+     "length_rel_err_median": 0.6234822692200161,
+     "width_coverage": 1.0,
+     "width_rel_err_median": 0.07873684844536089,
+     "noise_looks": 2319,
+     "noise_positives": 9,
+     "noise_auc": 0.9556998556998557
+    },
+    "30-60": {
+     "groups": 3438,
+     "class_coverage": 1.0,
+     "class_top1": 0.48225712623618383,
+     "class_top1_by_domain": {
+      "ground": 0.4239497827136649,
+      "maritime": 0.6635706914344686,
+      "air": 0.3442211055276382
+     },
+     "length_coverage": 0.8452588714368819,
+     "length_rel_err_median": 0.6302671720864298,
+     "width_coverage": 1.0,
+     "width_rel_err_median": 0.07488769292986654,
+     "noise_looks": 5455,
+     "noise_positives": 4,
+     "noise_auc": 0.9554210236653825
+    },
+    "60-90": {
+     "groups": 4182,
+     "class_coverage": 1.0,
+     "class_top1": 0.5102821616451458,
+     "class_top1_by_domain": {
+      "ground": 0.43561643835616437,
+      "maritime": 0.7184724689165186,
+      "air": 0.4231536926147705
+     },
+     "length_coverage": 0.8780487804878049,
+     "length_rel_err_median": 0.6267680663303306,
+     "width_coverage": 1.0,
+     "width_rel_err_median": 0.07254210217753676,
+     "noise_looks": 8695,
+     "noise_positives": 9,
+     "noise_auc": 0.9781321155371351
+    },
+    "90+": {
+     "groups": 20095,
+     "class_coverage": 1.0,
+     "class_top1": 0.5827817865140582,
+     "class_top1_by_domain": {
+      "ground": 0.4616643929058663,
+      "maritime": 0.8166396223631804,
+      "air": 0.47350280051701854
+     },
+     "length_coverage": 0.9470515053495895,
+     "length_rel_err_median": 0.43608587232014834,
+     "width_coverage": 1.0,
+     "width_rel_err_median": 0.05453440175796951,
+     "noise_looks": 75062,
+     "noise_positives": 17,
+     "noise_auc": 0.9578574423973067
+    }
+   }
+  },
+  "window": {
+   "groups": 10310,
+   "class_coverage": 1.0,
+   "class_top1": 0.6230843840931135,
+   "class_top1_by_domain": {
+    "ground": 0.514170692431562,
+    "maritime": 0.9106745737583395,
+    "air": 0.5520684736091298
+   },
+   "length_coverage": 0.9766246362754607,
+   "length_rel_err_median": 0.41363207233157384,
+   "width_coverage": 1.0,
+   "width_rel_err_median": 0.0449777702314985,
+   "noise_looks": 97648,
+   "noise_positives": 5120,
+   "noise_auc": 0.9683631238652084,
+   "by_n": {
+    "1": {
+     "groups": 0,
+     "noise_looks": 0,
+     "noise_positives": 0,
+     "noise_auc": NaN
+    },
+    "2": {
+     "groups": 312,
+     "class_coverage": 1.0,
+     "class_top1": 0.375,
+     "class_top1_by_domain": {
+      "ground": 0.37104072398190047,
+      "maritime": 0.46,
+      "air": 0.2926829268292683
+     },
+     "length_coverage": 0.7275641025641025,
+     "length_rel_err_median": 0.7088676425358007,
+     "width_coverage": 1.0,
+     "width_rel_err_median": 0.1097357375096594,
+     "noise_looks": 318,
+     "noise_positives": 6,
+     "noise_auc": 0.9465811965811965
+    },
+    "3-4": {
+     "groups": 371,
+     "class_coverage": 1.0,
+     "class_top1": 0.39622641509433965,
+     "class_top1_by_domain": {
+      "ground": 0.37681159420289856,
+      "maritime": 0.5087719298245614,
+      "air": 0.3684210526315789
+     },
+     "length_coverage": 0.8975741239892183,
+     "length_rel_err_median": 0.7030062981112836,
+     "width_coverage": 1.0,
+     "width_rel_err_median": 0.10531739600677856,
+     "noise_looks": 742,
+     "noise_positives": 2,
+     "noise_auc": 0.9689189189189189
+    },
+    "5-8": {
+     "groups": 2077,
+     "class_coverage": 1.0,
+     "class_top1": 0.4703899855560905,
+     "class_top1_by_domain": {
+      "ground": 0.44664536741214056,
+      "maritime": 0.5782312925170068,
+      "air": 0.5287671232876713
+     },
+     "length_coverage": 0.9537794896485315,
+     "length_rel_err_median": 0.584948766769611,
+     "width_coverage": 1.0,
+     "width_rel_err_median": 0.1289163636271856,
+     "noise_looks": 7237,
+     "noise_positives": 12,
+     "noise_auc": 0.9389446366782007
+    },
+    "9-16": {
+     "groups": 2723,
+     "class_coverage": 1.0,
+     "class_top1": 0.5585751009915534,
+     "class_top1_by_domain": {
+      "ground": 0.4983922829581994,
+      "maritime": 0.8517520215633423,
+      "air": 0.565843621399177
+     },
+     "length_coverage": 0.9922879177377892,
+     "length_rel_err_median": 0.4943111084057735,
+     "width_coverage": 1.0,
+     "width_rel_err_median": 0.07292891395722619,
+     "noise_looks": 17301,
+     "noise_positives": 21,
+     "noise_auc": 0.9434785604056437
+    },
+    "17+": {
+     "groups": 4827,
+     "class_coverage": 1.0,
+     "class_top1": 0.758649264553553,
+     "class_top1_by_domain": {
+      "ground": 0.6038562664329535,
+      "maritime": 0.9667149059334298,
+      "air": 0.5932203389830508
+     },
+     "length_coverage": 0.9997928319867413,
+     "length_rel_err_median": 0.27622738611096465,
+     "width_coverage": 1.0,
+     "width_rel_err_median": 0.025692100733508583,
+     "noise_looks": 66975,
+     "noise_positives": 4,
+     "noise_auc": 0.9851913514804915
+    }
+   },
+   "by_span": {
+    "0-10": {
+     "groups": 31,
+     "class_coverage": 1.0,
+     "class_top1": 0.25806451612903225,
+     "class_top1_by_domain": {
+      "ground": 0.2857142857142857,
+      "maritime": 0.2857142857142857,
+      "air": 0.0
+     },
+     "length_coverage": 0.8064516129032258,
+     "length_rel_err_median": 0.6187717199832803,
+     "width_coverage": 1.0,
+     "width_rel_err_median": 0.05669125494158223,
+     "noise_looks": 35,
+     "noise_positives": 1,
+     "noise_auc": 0.9705882352941176
+    },
+    "10-30": {
+     "groups": 68,
+     "class_coverage": 1.0,
+     "class_top1": 0.35294117647058826,
+     "class_top1_by_domain": {
+      "ground": 0.3888888888888889,
+      "maritime": 0.0,
+      "air": 0.5
+     },
+     "length_coverage": 0.6764705882352942,
+     "length_rel_err_median": 0.8653971319967557,
+     "width_coverage": 1.0,
+     "width_rel_err_median": 0.22537786084414782,
+     "noise_looks": 94,
+     "noise_positives": 3,
+     "noise_auc": 0.8974358974358975
+    },
+    "30-60": {
+     "groups": 184,
+     "class_coverage": 1.0,
+     "class_top1": 0.3858695652173913,
+     "class_top1_by_domain": {
+      "ground": 0.3582089552238806,
+      "maritime": 0.45,
+      "air": 0.4666666666666667
+     },
+     "length_coverage": 0.8206521739130435,
+     "length_rel_err_median": 0.7361108480888107,
+     "width_coverage": 1.0,
+     "width_rel_err_median": 0.1076063246552347,
+     "noise_looks": 359,
+     "noise_positives": 2,
+     "noise_auc": 0.8893557422969187
+    },
+    "60-90": {
+     "groups": 352,
+     "class_coverage": 1.0,
+     "class_top1": 0.40625,
+     "class_top1_by_domain": {
+      "ground": 0.3895582329317269,
+      "maritime": 0.5405405405405406,
+      "air": 0.3939393939393939
+     },
+     "length_coverage": 0.9204545454545454,
+     "length_rel_err_median": 0.7025912100623048,
+     "width_coverage": 1.0,
+     "width_rel_err_median": 0.10735746564618162,
+     "noise_looks": 965,
+     "noise_positives": 5,
+     "noise_auc": 0.9479166666666666
+    },
+    "90+": {
+     "groups": 9675,
+     "class_coverage": 1.0,
+     "class_top1": 0.6385529715762274,
+     "class_top1_by_domain": {
+      "ground": 0.5252086230876217,
+      "maritime": 0.9238385376999239,
+      "air": 0.5636083269082498
+     },
+     "length_coverage": 0.9842894056847545,
+     "length_rel_err_median": 0.39717163511976866,
+     "width_coverage": 1.0,
+     "width_rel_err_median": 0.04306216159674647,
+     "noise_looks": 91120,
+     "noise_positives": 34,
+     "noise_auc": 0.9677110255208071
+    }
+   }
+  },
+  "pairs": {
+   "n": 121403,
+   "same": 15678,
+   "auc": 0.7143860808248141,
+   "tpr_at_1pct_fpr": 0.00873835948462814,
+   "same_class_negatives": 28286,
+   "auc_in_class": 0.5002065964197163,
+   "tpr_at_1pct_fpr_in_class": 0.01250159459114683,
+   "by_n": {
+    "1": {
+     "n": 0,
+     "same": 0,
+     "auc": NaN,
+     "tpr_at_1pct_fpr": NaN,
+     "auc_in_class": NaN
+    },
+    "2": {
+     "n": 8061,
+     "same": 1044,
+     "auc": 0.6310060078506659,
+     "tpr_at_1pct_fpr": 0.020114942528735632,
+     "auc_in_class": 0.5039712492937036
+    },
+    "3-4": {
+     "n": 9179,
+     "same": 1236,
+     "auc": 0.659853967609835,
+     "tpr_at_1pct_fpr": 0.024271844660194174,
+     "auc_in_class": 0.5079788241063363
+    },
+    "5-8": {
+     "n": 41894,
+     "same": 5513,
+     "auc": 0.7107272024479343,
+     "tpr_at_1pct_fpr": 0.019408670415381826,
+     "auc_in_class": 0.5090319011995911
+    },
+    "9-16": {
+     "n": 35255,
+     "same": 4904,
+     "auc": 0.7166556468760849,
+     "tpr_at_1pct_fpr": 0.01101141924959217,
+     "auc_in_class": 0.49425002307092974
+    },
+    "17+": {
+     "n": 27014,
+     "same": 2981,
+     "auc": 0.7417312098246662,
+     "tpr_at_1pct_fpr": 0.009728279100972828,
+     "auc_in_class": 0.4871380067848195
+    }
+   },
+   "by_span": {
+    "0-10": {
+     "n": 755,
+     "same": 115,
+     "auc": 0.5621875,
+     "tpr_at_1pct_fpr": 0.0,
+     "auc_in_class": 0.46046770360929484
+    },
+    "10-30": {
+     "n": 1736,
+     "same": 234,
+     "auc": 0.5956943448621211,
+     "tpr_at_1pct_fpr": 0.017094017094017096,
+     "auc_in_class": 0.46626913120013636
+    },
+    "30-60": {
+     "n": 4550,
+     "same": 611,
+     "auc": 0.6646924103212285,
+     "tpr_at_1pct_fpr": 0.031096563011456628,
+     "auc_in_class": 0.5262300381251158
+    },
+    "60-90": {
+     "n": 8422,
+     "same": 1209,
+     "auc": 0.6814040383156182,
+     "tpr_at_1pct_fpr": 0.01240694789081886,
+     "auc_in_class": 0.5051884216453191
+    },
+    "90+": {
+     "n": 105940,
+     "same": 13509,
+     "auc": 0.7205228846528865,
+     "tpr_at_1pct_fpr": 0.008364793841142942,
+     "auc_in_class": 0.49908398485279915
+    }
+   }
+  }
+ },
+ "single_shares": {
+  "truth": {
+   "groups": 8933,
+   "class_coverage": 1.0,
+   "class_top1": 0.7129743647151013,
+   "class_top1_by_domain": {
+    "ground": 0.5918527222875049,
+    "maritime": 0.9331580923770184,
+    "air": 0.7405498281786942
+   },
+   "length_coverage": 0.9654091570580992,
+   "length_rel_err_median": 0.14219988751146256,
+   "width_coverage": 1.0,
+   "width_rel_err_median": 0.04162943563831781,
+   "noise_looks": 97571,
+   "noise_positives": 5043,
+   "noise_auc": 0.9682614780053909,
+   "by_n": {
+    "1": {
+     "groups": 0,
+     "noise_looks": 0,
+     "noise_positives": 0,
+     "noise_auc": NaN
+    },
+    "2": {
+     "groups": 343,
+     "class_coverage": 1.0,
+     "class_top1": 0.5072886297376094,
+     "class_top1_by_domain": {
+      "ground": 0.5282258064516129,
+      "maritime": 0.423728813559322,
+      "air": 0.5
+     },
+     "length_coverage": 0.5860058309037901,
+     "length_rel_err_median": 0.335711163394918,
+     "width_coverage": 1.0,
+     "width_rel_err_median": 0.32534836317489085,
+     "noise_looks": 343,
+     "noise_positives": 0,
+     "noise_auc": NaN
+    },
+    "3-4": {
+     "groups": 365,
+     "class_coverage": 1.0,
+     "class_top1": 0.5095890410958904,
+     "class_top1_by_domain": {
+      "ground": 0.48214285714285715,
+      "maritime": 0.6122448979591837,
+      "air": 0.5833333333333334
+     },
+     "length_coverage": 0.8,
+     "length_rel_err_median": 0.2939746430355944,
+     "width_coverage": 1.0,
+     "width_rel_err_median": 0.19348289667531515,
+     "noise_looks": 730,
+     "noise_positives": 0,
+     "noise_auc": NaN
+    },
+    "5-8": {
+     "groups": 898,
+     "class_coverage": 1.0,
+     "class_top1": 0.5556792873051225,
+     "class_top1_by_domain": {
+      "ground": 0.5375816993464052,
+      "maritime": 0.703125,
+      "air": 0.5063291139240507
+     },
+     "length_coverage": 0.9253897550111359,
+     "length_rel_err_median": 0.2585883898379129,
+     "width_coverage": 1.0,
+     "width_rel_err_median": 0.13705593538249583,
+     "noise_looks": 3149,
+     "noise_positives": 0,
+     "noise_auc": NaN
+    },
+    "9-16": {
+     "groups": 1914,
+     "class_coverage": 1.0,
+     "class_top1": 0.6598746081504702,
+     "class_top1_by_domain": {
+      "ground": 0.5766129032258065,
+      "maritime": 0.8923512747875354,
+      "air": 0.7258566978193146
+     },
+     "length_coverage": 0.9869383490073145,
+     "length_rel_err_median": 0.19052681479280312,
+     "width_coverage": 1.0,
+     "width_rel_err_median": 0.06718910865371053,
+     "noise_looks": 12626,
+     "noise_positives": 0,
+     "noise_auc": NaN
+    },
+    "17+": {
+     "groups": 5413,
+     "class_coverage": 1.0,
+     "class_top1": 0.7845926473305006,
+     "class_top1_by_domain": {
+      "ground": 0.6280264123257521,
+      "maritime": 0.976374156219865,
+      "air": 0.831973898858075
+     },
+     "length_coverage": 0.9996305191206355,
+     "length_rel_err_median": 0.11184997674022822,
+     "width_coverage": 1.0,
+     "width_rel_err_median": 0.027141608905362886,
+     "noise_looks": 75680,
+     "noise_positives": 0,
+     "noise_auc": NaN
+    }
+   },
+   "by_span": {
+    "0-10": {
+     "groups": 47,
+     "class_coverage": 1.0,
+     "class_top1": 0.46808510638297873,
+     "class_top1_by_domain": {
+      "ground": 0.5151515151515151,
+      "maritime": 0.25,
+      "air": 0.5
+     },
+     "length_coverage": 0.5957446808510638,
+     "length_rel_err_median": 0.251319981819777,
+     "width_coverage": 1.0,
+     "width_rel_err_median": 0.34968271998640904,
+     "noise_looks": 48,
+     "noise_positives": 0,
+     "noise_auc": NaN
+    },
+    "10-30": {
+     "groups": 89,
+     "class_coverage": 1.0,
+     "class_top1": 0.4606741573033708,
+     "class_top1_by_domain": {
+      "ground": 0.48484848484848486,
+      "maritime": 0.2857142857142857,
+      "air": 0.5555555555555556
+     },
+     "length_coverage": 0.6067415730337079,
+     "length_rel_err_median": 0.3765814774768186,
+     "width_coverage": 1.0,
+     "width_rel_err_median": 0.3678605844054866,
+     "noise_looks": 111,
+     "noise_positives": 0,
+     "noise_auc": NaN
+    },
+    "30-60": {
+     "groups": 139,
+     "class_coverage": 1.0,
+     "class_top1": 0.5971223021582733,
+     "class_top1_by_domain": {
+      "ground": 0.5714285714285714,
+      "maritime": 0.64,
+      "air": 0.6875
+     },
+     "length_coverage": 0.7482014388489209,
+     "length_rel_err_median": 0.2911973867268238,
+     "width_coverage": 1.0,
+     "width_rel_err_median": 0.2182202729747242,
+     "noise_looks": 237,
+     "noise_positives": 0,
+     "noise_auc": NaN
+    },
+    "60-90": {
+     "groups": 210,
+     "class_coverage": 1.0,
+     "class_top1": 0.4523809523809524,
+     "class_top1_by_domain": {
+      "ground": 0.48,
+      "maritime": 0.5217391304347826,
+      "air": 0.2972972972972973
+     },
+     "length_coverage": 0.7619047619047619,
+     "length_rel_err_median": 0.32809709142365195,
+     "width_coverage": 1.0,
+     "width_rel_err_median": 0.25205221778354614,
+     "noise_looks": 502,
+     "noise_positives": 0,
+     "noise_auc": NaN
+    },
+    "90+": {
+     "groups": 8448,
+     "class_coverage": 1.0,
+     "class_top1": 0.7253787878787878,
+     "class_top1_by_domain": {
+      "ground": 0.5978146669468376,
+      "maritime": 0.9452371770150405,
+      "air": 0.7591240875912408
+     },
+     "length_coverage": 0.9798768939393939,
+     "length_rel_err_median": 0.13800485783503336,
+     "width_coverage": 1.0,
+     "width_rel_err_median": 0.038876808408057004,
+     "noise_looks": 91630,
+     "noise_positives": 0,
+     "noise_auc": NaN
+    }
+   }
+  },
+  "pass": {
+   "groups": 30627,
+   "class_coverage": 1.0,
+   "class_top1": 0.5816109968328599,
+   "class_top1_by_domain": {
+    "ground": 0.43605120516664747,
+    "maritime": 0.8279844644317252,
+    "air": 0.614110254213082
+   },
+   "length_coverage": 0.9125281614261925,
+   "length_rel_err_median": 0.17863991787703337,
+   "width_coverage": 1.0,
+   "width_rel_err_median": 0.053992597516854146,
+   "noise_looks": 97707,
+   "noise_positives": 5179,
+   "noise_auc": 0.9686429314878049,
+   "by_n": {
+    "1": {
+     "groups": 0,
+     "noise_looks": 0,
+     "noise_positives": 0,
+     "noise_auc": NaN
+    },
+    "2": {
+     "groups": 8241,
+     "class_coverage": 1.0,
+     "class_top1": 0.49447882538526877,
+     "class_top1_by_domain": {
+      "ground": 0.39610128617363344,
+      "maritime": 0.7024390243902439,
+      "air": 0.4670807453416149
+     },
+     "length_coverage": 0.7854629292561582,
+     "length_rel_err_median": 0.2243748148327241,
+     "width_coverage": 1.0,
+     "width_rel_err_median": 0.07171672724238179,
+     "noise_looks": 8279,
+     "noise_positives": 38,
+     "noise_auc": 0.9499980840342575
+    },
+    "3-4": {
+     "groups": 7556,
+     "class_coverage": 1.0,
+     "class_top1": 0.5443356273160402,
+     "class_top1_by_domain": {
+      "ground": 0.417395011724579,
+      "maritime": 0.8229828850855746,
+      "air": 0.5756097560975609
+     },
+     "length_coverage": 0.9151667548967708,
+     "length_rel_err_median": 0.20458376729476402,
+     "width_coverage": 1.0,
+     "width_rel_err_median": 0.06732230513931181,
+     "noise_looks": 15114,
+     "noise_positives": 5,
+     "noise_auc": 0.975617181812165
+    },
+    "5-8": {
+     "groups": 9247,
+     "class_coverage": 1.0,
+     "class_top1": 0.6089542554341949,
+     "class_top1_by_domain": {
+      "ground": 0.45667905339331116,
+      "maritime": 0.8620813827871804,
+      "air": 0.664701547531319
+     },
+     "length_coverage": 0.973072347788472,
+     "length_rel_err_median": 0.17444281542577475,
+     "width_coverage": 1.0,
+     "width_rel_err_median": 0.04955739540527271,
+     "noise_looks": 31370,
+     "noise_positives": 2,
+     "noise_auc": 0.9415805916857944
+    },
+    "9-16": {
+     "groups": 4611,
+     "class_coverage": 1.0,
+     "class_top1": 0.6994144437215355,
+     "class_top1_by_domain": {
+      "ground": 0.5067084078711985,
+      "maritime": 0.9108382274426055,
+      "air": 0.7689243027888446
+     },
+     "length_coverage": 0.9956625460854478,
+     "length_rel_err_median": 0.13427720584311684,
+     "width_coverage": 1.0,
+     "width_rel_err_median": 0.03180892514105399,
+     "noise_looks": 27381,
+     "noise_positives": 0,
+     "noise_auc": NaN
+    },
+    "17+": {
+     "groups": 972,
+     "class_coverage": 1.0,
+     "class_top1": 0.7911522633744856,
+     "class_top1_by_domain": {
+      "ground": 0.5061349693251533,
+      "maritime": 0.9379968203497615,
+      "air": 0.8235294117647058
+     },
+     "length_coverage": 0.9989711934156379,
+     "length_rel_err_median": 0.09493603745515539,
+     "width_coverage": 1.0,
+     "width_rel_err_median": 0.02128842833436828,
+     "noise_looks": 10429,
+     "noise_positives": 0,
+     "noise_auc": NaN
+    }
+   },
+   "by_span": {
+    "0-10": {
+     "groups": 1000,
+     "class_coverage": 1.0,
+     "class_top1": 0.51,
+     "class_top1_by_domain": {
+      "ground": 0.4028021015761821,
+      "maritime": 0.6882352941176471,
+      "air": 0.5168539325842697
+     },
+     "length_coverage": 0.792,
+     "length_rel_err_median": 0.22518828745796216,
+     "width_coverage": 1.0,
+     "width_rel_err_median": 0.0694433755663521,
+     "noise_looks": 1042,
+     "noise_positives": 6,
+     "noise_auc": 0.9547940797940798
+    },
+    "10-30": {
+     "groups": 1912,
+     "class_coverage": 1.0,
+     "class_top1": 0.5083682008368201,
+     "class_top1_by_domain": {
+      "ground": 0.3973913043478261,
+      "maritime": 0.7368421052631579,
+      "air": 0.4947916666666667
+     },
+     "length_coverage": 0.8091004184100419,
+     "length_rel_err_median": 0.23232992409254757,
+     "width_coverage": 1.0,
+     "width_rel_err_median": 0.07089031961753785,
+     "noise_looks": 2319,
+     "noise_positives": 9,
+     "noise_auc": 0.9556998556998557
+    },
+    "30-60": {
+     "groups": 3438,
+     "class_coverage": 1.0,
+     "class_top1": 0.5081442699243747,
+     "class_top1_by_domain": {
+      "ground": 0.3964268469338484,
+      "maritime": 0.7461300309597523,
+      "air": 0.5100502512562815
+     },
+     "length_coverage": 0.8452588714368819,
+     "length_rel_err_median": 0.210202546370807,
+     "width_coverage": 1.0,
+     "width_rel_err_median": 0.06664488441076166,
+     "noise_looks": 5455,
+     "noise_positives": 4,
+     "noise_auc": 0.9554210236653825
+    },
+    "60-90": {
+     "groups": 4182,
+     "class_coverage": 1.0,
+     "class_top1": 0.5380200860832137,
+     "class_top1_by_domain": {
+      "ground": 0.42426614481409003,
+      "maritime": 0.7886323268206039,
+      "air": 0.5548902195608783
+     },
+     "length_coverage": 0.8780487804878049,
+     "length_rel_err_median": 0.20865811228054654,
+     "width_coverage": 1.0,
+     "width_rel_err_median": 0.06420048326585857,
+     "noise_looks": 8695,
+     "noise_positives": 9,
+     "noise_auc": 0.9781321155371351
+    },
+    "90+": {
+     "groups": 20095,
+     "class_coverage": 1.0,
+     "class_top1": 0.6137845235133118,
+     "class_top1_by_domain": {
+      "ground": 0.4520236471123238,
+      "maritime": 0.860893937158873,
+      "air": 0.6583369237397674
+     },
+     "length_coverage": 0.9470515053495895,
+     "length_rel_err_median": 0.16540895381281434,
+     "width_coverage": 1.0,
+     "width_rel_err_median": 0.047120422210604834,
+     "noise_looks": 75062,
+     "noise_positives": 17,
+     "noise_auc": 0.9578574423973067
+    }
+   }
+  },
+  "window": {
+   "groups": 10310,
+   "class_coverage": 1.0,
+   "class_top1": 0.6609117361784675,
+   "class_top1_by_domain": {
+    "ground": 0.533011272141707,
+    "maritime": 0.9232765011119348,
+    "air": 0.7225392296718973
+   },
+   "length_coverage": 0.9766246362754607,
+   "length_rel_err_median": 0.16121704106429438,
+   "width_coverage": 1.0,
+   "width_rel_err_median": 0.04296526290897514,
+   "noise_looks": 97648,
+   "noise_positives": 5120,
+   "noise_auc": 0.9683631238652084,
+   "by_n": {
+    "1": {
+     "groups": 0,
+     "noise_looks": 0,
+     "noise_positives": 0,
+     "noise_auc": NaN
+    },
+    "2": {
+     "groups": 312,
+     "class_coverage": 1.0,
+     "class_top1": 0.3974358974358974,
+     "class_top1_by_domain": {
+      "ground": 0.35294117647058826,
+      "maritime": 0.58,
+      "air": 0.4146341463414634
+     },
+     "length_coverage": 0.7275641025641025,
+     "length_rel_err_median": 0.2954069999248291,
+     "width_coverage": 1.0,
+     "width_rel_err_median": 0.09576977022713815,
+     "noise_looks": 318,
+     "noise_positives": 6,
+     "noise_auc": 0.9465811965811965
+    },
+    "3-4": {
+     "groups": 371,
+     "class_coverage": 1.0,
+     "class_top1": 0.41509433962264153,
+     "class_top1_by_domain": {
+      "ground": 0.358695652173913,
+      "maritime": 0.6140350877192983,
+      "air": 0.5263157894736842
+     },
+     "length_coverage": 0.8975741239892183,
+     "length_rel_err_median": 0.2643891229383141,
+     "width_coverage": 1.0,
+     "width_rel_err_median": 0.08760059496563033,
+     "noise_looks": 742,
+     "noise_positives": 2,
+     "noise_auc": 0.9689189189189189
+    },
+    "5-8": {
+     "groups": 2077,
+     "class_coverage": 1.0,
+     "class_top1": 0.5209436687530091,
+     "class_top1_by_domain": {
+      "ground": 0.4805111821086262,
+      "maritime": 0.6054421768707483,
+      "air": 0.6602739726027397
+     },
+     "length_coverage": 0.9537794896485315,
+     "length_rel_err_median": 0.2602824461620008,
+     "width_coverage": 1.0,
+     "width_rel_err_median": 0.09535417731145737,
+     "noise_looks": 7237,
+     "noise_positives": 12,
+     "noise_auc": 0.9389446366782007
+    },
+    "9-16": {
+     "groups": 2723,
+     "class_coverage": 1.0,
+     "class_top1": 0.6074182886522218,
+     "class_top1_by_domain": {
+      "ground": 0.5251875669882101,
+      "maritime": 0.862533692722372,
+      "air": 0.7283950617283951
+     },
+     "length_coverage": 0.9922879177377892,
+     "length_rel_err_median": 0.19837867085103394,
+     "width_coverage": 1.0,
+     "width_rel_err_median": 0.0633830336428396,
+     "noise_looks": 17301,
+     "noise_positives": 21,
+     "noise_auc": 0.9434785604056437
+    },
+    "17+": {
+     "groups": 4827,
+     "class_coverage": 1.0,
+     "class_top1": 0.7872384503832608,
+     "class_top1_by_domain": {
+      "ground": 0.6139351446099912,
+      "maritime": 0.9734684032802702,
+      "air": 0.8072033898305084
+     },
+     "length_coverage": 0.9997928319867413,
+     "length_rel_err_median": 0.10823168630294733,
+     "width_coverage": 1.0,
+     "width_rel_err_median": 0.025365296359284313,
+     "noise_looks": 66975,
+     "noise_positives": 4,
+     "noise_auc": 0.9851913514804915
+    }
+   },
+   "by_span": {
+    "0-10": {
+     "groups": 31,
+     "class_coverage": 1.0,
+     "class_top1": 0.41935483870967744,
+     "class_top1_by_domain": {
+      "ground": 0.38095238095238093,
+      "maritime": 0.5714285714285714,
+      "air": 0.3333333333333333
+     },
+     "length_coverage": 0.8064516129032258,
+     "length_rel_err_median": 0.2719436797728866,
+     "width_coverage": 1.0,
+     "width_rel_err_median": 0.065437265606349,
+     "noise_looks": 35,
+     "noise_positives": 1,
+     "noise_auc": 0.9705882352941176
+    },
+    "10-30": {
+     "groups": 68,
+     "class_coverage": 1.0,
+     "class_top1": 0.29411764705882354,
+     "class_top1_by_domain": {
+      "ground": 0.2962962962962963,
+      "maritime": 0.0,
+      "air": 0.6666666666666666
+     },
+     "length_coverage": 0.6764705882352942,
+     "length_rel_err_median": 0.3828293393619807,
+     "width_coverage": 1.0,
+     "width_rel_err_median": 0.13374544073389966,
+     "noise_looks": 94,
+     "noise_positives": 3,
+     "noise_auc": 0.8974358974358975
+    },
+    "30-60": {
+     "groups": 184,
+     "class_coverage": 1.0,
+     "class_top1": 0.3641304347826087,
+     "class_top1_by_domain": {
+      "ground": 0.3358208955223881,
+      "maritime": 0.55,
+      "air": 0.36666666666666664
+     },
+     "length_coverage": 0.8206521739130435,
+     "length_rel_err_median": 0.2573521474578966,
+     "width_coverage": 1.0,
+     "width_rel_err_median": 0.09108243832911114,
+     "noise_looks": 359,
+     "noise_positives": 2,
+     "noise_auc": 0.8893557422969187
+    },
+    "60-90": {
+     "groups": 352,
+     "class_coverage": 1.0,
+     "class_top1": 0.4431818181818182,
+     "class_top1_by_domain": {
+      "ground": 0.39759036144578314,
+      "maritime": 0.5945945945945946,
+      "air": 0.5303030303030303
+     },
+     "length_coverage": 0.9204545454545454,
+     "length_rel_err_median": 0.26305965821415694,
+     "width_coverage": 1.0,
+     "width_rel_err_median": 0.08445544487266285,
+     "noise_looks": 965,
+     "noise_positives": 5,
+     "noise_auc": 0.9479166666666666
+    },
+    "90+": {
+     "groups": 9675,
+     "class_coverage": 1.0,
+     "class_top1": 0.6778294573643411,
+     "class_top1_by_domain": {
+      "ground": 0.5462447844228094,
+      "maritime": 0.9345011424219345,
+      "air": 0.7417116422513492
+     },
+     "length_coverage": 0.9842894056847545,
+     "length_rel_err_median": 0.15533448306510828,
+     "width_coverage": 1.0,
+     "width_rel_err_median": 0.04108181698250669,
+     "noise_looks": 91120,
+     "noise_positives": 34,
+     "noise_auc": 0.9677110255208071
+    }
+   }
+  },
+  "pairs": {
+   "n": 121403,
+   "same": 15678,
+   "auc": 0.7304031977068897,
+   "tpr_at_1pct_fpr": 0.006824850108432198,
+   "same_class_negatives": 28286,
+   "auc_in_class": 0.4949715967306929,
+   "tpr_at_1pct_fpr_in_class": 0.0101415996938385,
+   "by_n": {
+    "1": {
+     "n": 0,
+     "same": 0,
+     "auc": NaN,
+     "tpr_at_1pct_fpr": NaN,
+     "auc_in_class": NaN
+    },
+    "2": {
+     "n": 8061,
+     "same": 1044,
+     "auc": 0.6548784506373957,
+     "tpr_at_1pct_fpr": 0.017241379310344827,
+     "auc_in_class": 0.5144227432218632
+    },
+    "3-4": {
+     "n": 9179,
+     "same": 1236,
+     "auc": 0.6604061421446578,
+     "tpr_at_1pct_fpr": 0.0186084142394822,
+     "auc_in_class": 0.4854327883310155
+    },
+    "5-8": {
+     "n": 41894,
+     "same": 5513,
+     "auc": 0.7321171689946674,
+     "tpr_at_1pct_fpr": 0.018320333756575366,
+     "auc_in_class": 0.5034762898182453
+    },
+    "9-16": {
+     "n": 35255,
+     "same": 4904,
+     "auc": 0.7375262749646428,
+     "tpr_at_1pct_fpr": 0.010399673735725938,
+     "auc_in_class": 0.4908912319149917
+    },
+    "17+": {
+     "n": 27014,
+     "same": 2981,
+     "auc": 0.7460923160655217,
+     "tpr_at_1pct_fpr": 0.006709158000670915,
+     "auc_in_class": 0.47854479463848104
+    }
+   },
+   "by_span": {
+    "0-10": {
+     "n": 755,
+     "same": 115,
+     "auc": 0.5938179347826087,
+     "tpr_at_1pct_fpr": 0.0,
+     "auc_in_class": 0.4702587171898019
+    },
+    "10-30": {
+     "n": 1736,
+     "same": 234,
+     "auc": 0.6171899006452934,
+     "tpr_at_1pct_fpr": 0.01282051282051282,
+     "auc_in_class": 0.4821834287561428
+    },
+    "30-60": {
+     "n": 4550,
+     "same": 611,
+     "auc": 0.6763763182310929,
+     "tpr_at_1pct_fpr": 0.01309328968903437,
+     "auc_in_class": 0.532809997817603
+    },
+    "60-90": {
+     "n": 8422,
+     "same": 1209,
+     "auc": 0.7044918323076488,
+     "tpr_at_1pct_fpr": 0.016542597187758478,
+     "auc_in_class": 0.49964749483689647
+    },
+    "90+": {
+     "n": 105940,
+     "same": 13509,
+     "auc": 0.7359563212850312,
+     "tpr_at_1pct_fpr": 0.006884299355984899,
+     "auc_in_class": 0.49343171550479786
+    }
+   }
+  }
+ },
+ "classic": {
+  "truth": {
+   "groups": 8933,
+   "class_coverage": 1.0,
+   "class_top1": 0.7349154819209672,
+   "class_top1_by_domain": {
+    "ground": 0.6167254210732471,
+    "maritime": 0.9395418700713482,
+    "air": 0.7852233676975945
+   },
+   "length_coverage": 0.9975372215381171,
+   "length_rel_err_median": 0.15557948959752774,
+   "width_coverage": 0.9975372215381171,
+   "width_rel_err_median": 0.05327653420243267,
+   "noise_looks": 97571,
+   "noise_positives": 5043,
+   "noise_auc": 0.9863342458299743,
+   "by_n": {
+    "1": {
+     "groups": 0,
+     "noise_looks": 0,
+     "noise_positives": 0,
+     "noise_auc": NaN
+    },
+    "2": {
+     "groups": 343,
+     "class_coverage": 1.0,
+     "class_top1": 0.4314868804664723,
+     "class_top1_by_domain": {
+      "ground": 0.4153225806451613,
+      "maritime": 0.4745762711864407,
+      "air": 0.4722222222222222
+     },
+     "length_coverage": 0.956268221574344,
+     "length_rel_err_median": 0.5005470277983927,
+     "width_coverage": 0.956268221574344,
+     "width_rel_err_median": 0.22935443358320823,
+     "noise_looks": 343,
+     "noise_positives": 0,
+     "noise_auc": NaN
+    },
+    "3-4": {
+     "groups": 365,
+     "class_coverage": 1.0,
+     "class_top1": 0.5150684931506849,
+     "class_top1_by_domain": {
+      "ground": 0.46785714285714286,
+      "maritime": 0.6938775510204082,
+      "air": 0.6388888888888888
+     },
+     "length_coverage": 0.9835616438356164,
+     "length_rel_err_median": 0.3779312442782719,
+     "width_coverage": 0.9835616438356164,
+     "width_rel_err_median": 0.14661997592926662,
+     "noise_looks": 730,
+     "noise_positives": 0,
+     "noise_auc": NaN
+    },
+    "5-8": {
+     "groups": 898,
+     "class_coverage": 1.0,
+     "class_top1": 0.5991091314031181,
+     "class_top1_by_domain": {
+      "ground": 0.5669934640522876,
+      "maritime": 0.7109375,
+      "air": 0.6329113924050633
+     },
+     "length_coverage": 0.9988864142538976,
+     "length_rel_err_median": 0.3282890706896425,
+     "width_coverage": 0.9988864142538976,
+     "width_rel_err_median": 0.1084651193096975,
+     "noise_looks": 3149,
+     "noise_positives": 0,
+     "noise_auc": NaN
+    },
+    "9-16": {
+     "groups": 1914,
+     "class_coverage": 1.0,
+     "class_top1": 0.6823406478578893,
+     "class_top1_by_domain": {
+      "ground": 0.5903225806451613,
+      "maritime": 0.8951841359773371,
+      "air": 0.8037383177570093
+     },
+     "length_coverage": 1.0,
+     "length_rel_err_median": 0.22284445144008608,
+     "width_coverage": 1.0,
+     "width_rel_err_median": 0.06720733090184111,
+     "noise_looks": 12626,
+     "noise_positives": 0,
+     "noise_auc": NaN
+    },
+    "17+": {
+     "groups": 5413,
+     "class_coverage": 1.0,
+     "class_top1": 0.8100868280066507,
+     "class_top1_by_domain": {
+      "ground": 0.673514306676449,
+      "maritime": 0.9802314368370298,
+      "air": 0.8417618270799347
+     },
+     "length_coverage": 1.0,
+     "length_rel_err_median": 0.12122336587424193,
+     "width_coverage": 1.0,
+     "width_rel_err_median": 0.04128094581184678,
+     "noise_looks": 75680,
+     "noise_positives": 0,
+     "noise_auc": NaN
+    }
+   },
+   "by_span": {
+    "0-10": {
+     "groups": 47,
+     "class_coverage": 1.0,
+     "class_top1": 0.3191489361702128,
+     "class_top1_by_domain": {
+      "ground": 0.36363636363636365,
+      "maritime": 0.25,
+      "air": 0.16666666666666666
+     },
+     "length_coverage": 0.9787234042553191,
+     "length_rel_err_median": 0.39708332860258644,
+     "width_coverage": 0.9787234042553191,
+     "width_rel_err_median": 0.2775988549879217,
+     "noise_looks": 48,
+     "noise_positives": 0,
+     "noise_auc": NaN
+    },
+    "10-30": {
+     "groups": 89,
+     "class_coverage": 1.0,
+     "class_top1": 0.4157303370786517,
+     "class_top1_by_domain": {
+      "ground": 0.3939393939393939,
+      "maritime": 0.35714285714285715,
+      "air": 0.6666666666666666
+     },
+     "length_coverage": 0.9438202247191011,
+     "length_rel_err_median": 0.5957643405719928,
+     "width_coverage": 0.9438202247191011,
+     "width_rel_err_median": 0.25423626566215624,
+     "noise_looks": 111,
+     "noise_positives": 0,
+     "noise_auc": NaN
+    },
+    "30-60": {
+     "groups": 139,
+     "class_coverage": 1.0,
+     "class_top1": 0.5827338129496403,
+     "class_top1_by_domain": {
+      "ground": 0.5408163265306123,
+      "maritime": 0.6,
+      "air": 0.8125
+     },
+     "length_coverage": 0.9856115107913669,
+     "length_rel_err_median": 0.36060519473312064,
+     "width_coverage": 0.9856115107913669,
+     "width_rel_err_median": 0.1353338540559936,
+     "noise_looks": 237,
+     "noise_positives": 0,
+     "noise_auc": NaN
+    },
+    "60-90": {
+     "groups": 210,
+     "class_coverage": 1.0,
+     "class_top1": 0.4714285714285714,
+     "class_top1_by_domain": {
+      "ground": 0.4533333333333333,
+      "maritime": 0.6956521739130435,
+      "air": 0.40540540540540543
+     },
+     "length_coverage": 0.9952380952380953,
+     "length_rel_err_median": 0.43453588593856685,
+     "width_coverage": 0.9952380952380953,
+     "width_rel_err_median": 0.19433822492563255,
+     "noise_looks": 502,
+     "noise_positives": 0,
+     "noise_auc": NaN
+    },
+    "90+": {
+     "groups": 8448,
+     "class_coverage": 1.0,
+     "class_top1": 0.7496448863636364,
+     "class_top1_by_domain": {
+      "ground": 0.6282832527841984,
+      "maritime": 0.9502506748939452,
+      "air": 0.802007299270073
+     },
+     "length_coverage": 0.9984611742424242,
+     "length_rel_err_median": 0.14792410337790815,
+     "width_coverage": 0.9984611742424242,
+     "width_rel_err_median": 0.05009100161928456,
+     "noise_looks": 91630,
+     "noise_positives": 0,
+     "noise_auc": NaN
+    }
+   }
+  },
+  "pass": {
+   "groups": 30627,
+   "class_coverage": 1.0,
+   "class_top1": 0.5857903157344826,
+   "class_top1_by_domain": {
+    "ground": 0.4306885019028947,
+    "maritime": 0.8370809484873263,
+    "air": 0.6518137674950014
+   },
+   "length_coverage": 0.983282724393509,
+   "length_rel_err_median": 0.20197641727911617,
+   "width_coverage": 0.983282724393509,
+   "width_rel_err_median": 0.06771698438454847,
+   "noise_looks": 97707,
+   "noise_positives": 5179,
+   "noise_auc": 0.989106989489237,
+   "by_n": {
+    "1": {
+     "groups": 0,
+     "noise_looks": 0,
+     "noise_positives": 0,
+     "noise_auc": NaN
+    },
+    "2": {
+     "groups": 8241,
+     "class_coverage": 1.0,
+     "class_top1": 0.4901104234922946,
+     "class_top1_by_domain": {
+      "ground": 0.3754019292604502,
+      "maritime": 0.7223577235772358,
+      "air": 0.4894409937888199
+     },
+     "length_coverage": 0.9461230433199854,
+     "length_rel_err_median": 0.27957118038415113,
+     "width_coverage": 0.9461230433199854,
+     "width_rel_err_median": 0.09140101239764373,
+     "noise_looks": 8279,
+     "noise_positives": 38,
+     "noise_auc": 0.9886734491853952
+    },
+    "3-4": {
+     "groups": 7556,
+     "class_coverage": 1.0,
+     "class_top1": 0.5403652726310217,
+     "class_top1_by_domain": {
+      "ground": 0.4078021743764656,
+      "maritime": 0.8224938875305623,
+      "air": 0.5951219512195122
+     },
+     "length_coverage": 0.9925886712546321,
+     "length_rel_err_median": 0.23497408532848274,
+     "width_coverage": 0.9925886712546321,
+     "width_rel_err_median": 0.08242961442473287,
+     "noise_looks": 15114,
+     "noise_positives": 5,
+     "noise_auc": 0.9946191011979615
+    },
+    "5-8": {
+     "groups": 9247,
+     "class_coverage": 1.0,
+     "class_top1": 0.6235535849464692,
+     "class_top1_by_domain": {
+      "ground": 0.46274203011930376,
+      "maritime": 0.8743248109470652,
+      "air": 0.7162859248341931
+     },
+     "length_coverage": 0.9988104250027036,
+     "length_rel_err_median": 0.18501455180845983,
+     "width_coverage": 0.9988104250027036,
+     "width_rel_err_median": 0.058105046772864634,
+     "noise_looks": 31370,
+     "noise_positives": 2,
+     "noise_auc": 0.9888899515429738
+    },
+    "9-16": {
+     "groups": 4611,
+     "class_coverage": 1.0,
+     "class_top1": 0.7089568423335502,
+     "class_top1_by_domain": {
+      "ground": 0.511180679785331,
+      "maritime": 0.9135077415910304,
+      "air": 0.8266932270916335
+     },
+     "length_coverage": 0.9997831273042724,
+     "length_rel_err_median": 0.14793641186840628,
+     "width_coverage": 0.9997831273042724,
+     "width_rel_err_median": 0.0388257630029013,
+     "noise_looks": 27381,
+     "noise_positives": 0,
+     "noise_auc": NaN
+    },
+    "17+": {
+     "groups": 972,
+     "class_coverage": 1.0,
+     "class_top1": 0.8065843621399177,
+     "class_top1_by_domain": {
+      "ground": 0.549079754601227,
+      "maritime": 0.9411764705882353,
+      "air": 0.7647058823529411
+     },
+     "length_coverage": 1.0,
+     "length_rel_err_median": 0.113116828501057,
+     "width_coverage": 1.0,
+     "width_rel_err_median": 0.026609058762329517,
+     "noise_looks": 10429,
+     "noise_positives": 0,
+     "noise_auc": NaN
+    }
+   },
+   "by_span": {
+    "0-10": {
+     "groups": 1000,
+     "class_coverage": 1.0,
+     "class_top1": 0.519,
+     "class_top1_by_domain": {
+      "ground": 0.3905429071803853,
+      "maritime": 0.7205882352941176,
+      "air": 0.5730337078651685
+     },
+     "length_coverage": 0.946,
+     "length_rel_err_median": 0.2829078002016537,
+     "width_coverage": 0.946,
+     "width_rel_err_median": 0.09181157433722922,
+     "noise_looks": 1042,
+     "noise_positives": 6,
+     "noise_auc": 0.9887387387387387
+    },
+    "10-30": {
+     "groups": 1912,
+     "class_coverage": 1.0,
+     "class_top1": 0.497907949790795,
+     "class_top1_by_domain": {
+      "ground": 0.37217391304347824,
+      "maritime": 0.7491228070175439,
+      "air": 0.5052083333333334
+     },
+     "length_coverage": 0.9503138075313807,
+     "length_rel_err_median": 0.2832166985474198,
+     "width_coverage": 0.9503138075313807,
+     "width_rel_err_median": 0.0889329102741636,
+     "noise_looks": 2319,
+     "noise_positives": 9,
+     "noise_auc": 0.9902356902356902
+    },
+    "30-60": {
+     "groups": 3438,
+     "class_coverage": 1.0,
+     "class_top1": 0.5159976730657359,
+     "class_top1_by_domain": {
+      "ground": 0.39159826170931916,
+      "maritime": 0.7739938080495357,
+      "air": 0.535175879396985
+     },
+     "length_coverage": 0.9677137870855148,
+     "length_rel_err_median": 0.24706417797528818,
+     "width_coverage": 0.9677137870855148,
+     "width_rel_err_median": 0.08455497008180522,
+     "noise_looks": 5455,
+     "noise_positives": 4,
+     "noise_auc": 0.9820675105485233
+    },
+    "60-90": {
+     "groups": 4182,
+     "class_coverage": 1.0,
+     "class_top1": 0.5339550454328073,
+     "class_top1_by_domain": {
+      "ground": 0.4152641878669276,
+      "maritime": 0.7912966252220248,
+      "air": 0.5608782435129741
+     },
+     "length_coverage": 0.9801530368244858,
+     "length_rel_err_median": 0.23602527053100839,
+     "width_coverage": 0.9801530368244858,
+     "width_rel_err_median": 0.08326007631860573,
+     "noise_looks": 8695,
+     "noise_positives": 9,
+     "noise_auc": 0.9962647427533451
+    },
+    "90+": {
+     "groups": 20095,
+     "class_coverage": 1.0,
+     "class_top1": 0.6202040308534461,
+     "class_top1_by_domain": {
+      "ground": 0.4498408367439745,
+      "maritime": 0.8669420268476177,
+      "air": 0.7065919862128393
+     },
+     "length_coverage": 0.9915899477481961,
+     "length_rel_err_median": 0.18310005946768482,
+     "width_coverage": 0.9915899477481961,
+     "width_rel_err_median": 0.058278910778080215,
+     "noise_looks": 75062,
+     "noise_positives": 17,
+     "noise_auc": 0.9795550120907848
+    }
+   }
+  },
+  "window": {
+   "groups": 10310,
+   "class_coverage": 1.0,
+   "class_top1": 0.680019398642095,
+   "class_top1_by_domain": {
+    "ground": 0.5500805152979066,
+    "maritime": 0.9299481097108969,
+    "air": 0.7746077032810271
+   },
+   "length_coverage": 0.9966052376333656,
+   "length_rel_err_median": 0.1674365539659192,
+   "width_coverage": 0.9966052376333656,
+   "width_rel_err_median": 0.055333823502346634,
+   "noise_looks": 97648,
+   "noise_positives": 5120,
+   "noise_auc": 0.9868355548033433,
+   "by_n": {
+    "1": {
+     "groups": 0,
+     "noise_looks": 0,
+     "noise_positives": 0,
+     "noise_auc": NaN
+    },
+    "2": {
+     "groups": 312,
+     "class_coverage": 1.0,
+     "class_top1": 0.3942307692307692,
+     "class_top1_by_domain": {
+      "ground": 0.334841628959276,
+      "maritime": 0.58,
+      "air": 0.4878048780487805
+     },
+     "length_coverage": 0.9166666666666666,
+     "length_rel_err_median": 0.3702051482374291,
+     "width_coverage": 0.9166666666666666,
+     "width_rel_err_median": 0.11210475753660923,
+     "noise_looks": 318,
+     "noise_positives": 6,
+     "noise_auc": 0.9930555555555556
+    },
+    "3-4": {
+     "groups": 371,
+     "class_coverage": 1.0,
+     "class_top1": 0.4420485175202156,
+     "class_top1_by_domain": {
+      "ground": 0.3804347826086957,
+      "maritime": 0.6666666666666666,
+      "air": 0.5526315789473685
+     },
+     "length_coverage": 0.9865229110512129,
+     "length_rel_err_median": 0.3132786287674596,
+     "width_coverage": 0.9865229110512129,
+     "width_rel_err_median": 0.10451342139063993,
+     "noise_looks": 742,
+     "noise_positives": 2,
+     "noise_auc": 0.995945945945946
+    },
+    "5-8": {
+     "groups": 2077,
+     "class_coverage": 1.0,
+     "class_top1": 0.5402022147327876,
+     "class_top1_by_domain": {
+      "ground": 0.4862619808306709,
+      "maritime": 0.5986394557823129,
+      "air": 0.7479452054794521
+     },
+     "length_coverage": 0.9980741454020221,
+     "length_rel_err_median": 0.30305465965595146,
+     "width_coverage": 0.9980741454020221,
+     "width_rel_err_median": 0.09396423071721635,
+     "noise_looks": 7237,
+     "noise_positives": 12,
+     "noise_auc": 0.9835870818915802
+    },
+    "9-16": {
+     "groups": 2723,
+     "class_coverage": 1.0,
+     "class_top1": 0.6228424531766434,
+     "class_top1_by_domain": {
+      "ground": 0.5278670953912111,
+      "maritime": 0.8787061994609164,
+      "air": 0.7921810699588477
+     },
+     "length_coverage": 1.0,
+     "length_rel_err_median": 0.2080136062281204,
+     "width_coverage": 1.0,
+     "width_rel_err_median": 0.06462981966150719,
+     "noise_looks": 17301,
+     "noise_positives": 21,
+     "noise_auc": 0.98033096340388
+    },
+    "17+": {
+     "groups": 4827,
+     "class_coverage": 1.0,
+     "class_top1": 0.8091982597886886,
+     "class_top1_by_domain": {
+      "ground": 0.6533742331288344,
+      "maritime": 0.9782923299565847,
+      "air": 0.8199152542372882
+     },
+     "length_coverage": 1.0,
+     "length_rel_err_median": 0.11498507413756567,
+     "width_coverage": 1.0,
+     "width_rel_err_median": 0.03942462253818855,
+     "noise_looks": 66975,
+     "noise_positives": 4,
+     "noise_auc": 0.9971816159233101
+    }
+   },
+   "by_span": {
+    "0-10": {
+     "groups": 31,
+     "class_coverage": 1.0,
+     "class_top1": 0.3870967741935484,
+     "class_top1_by_domain": {
+      "ground": 0.3333333333333333,
+      "maritime": 0.5714285714285714,
+      "air": 0.3333333333333333
+     },
+     "length_coverage": 0.9032258064516129,
+     "length_rel_err_median": 0.3013904190085648,
+     "width_coverage": 0.9032258064516129,
+     "width_rel_err_median": 0.09526762474408071,
+     "noise_looks": 35,
+     "noise_positives": 1,
+     "noise_auc": 1.0
+    },
+    "10-30": {
+     "groups": 68,
+     "class_coverage": 1.0,
+     "class_top1": 0.3235294117647059,
+     "class_top1_by_domain": {
+      "ground": 0.3148148148148148,
+      "maritime": 0.125,
+      "air": 0.6666666666666666
+     },
+     "length_coverage": 0.9411764705882353,
+     "length_rel_err_median": 0.47224943905893135,
+     "width_coverage": 0.9411764705882353,
+     "width_rel_err_median": 0.14832276078728862,
+     "noise_looks": 94,
+     "noise_positives": 3,
+     "noise_auc": 0.967032967032967
+    },
+    "30-60": {
+     "groups": 184,
+     "class_coverage": 1.0,
+     "class_top1": 0.3641304347826087,
+     "class_top1_by_domain": {
+      "ground": 0.31343283582089554,
+      "maritime": 0.45,
+      "air": 0.5333333333333333
+     },
+     "length_coverage": 0.9510869565217391,
+     "length_rel_err_median": 0.3279415332150537,
+     "width_coverage": 0.9510869565217391,
+     "width_rel_err_median": 0.12507399658477766,
+     "noise_looks": 359,
+     "noise_positives": 2,
+     "noise_auc": 0.9775910364145658
+    },
+    "60-90": {
+     "groups": 352,
+     "class_coverage": 1.0,
+     "class_top1": 0.4971590909090909,
+     "class_top1_by_domain": {
+      "ground": 0.43775100401606426,
+      "maritime": 0.6216216216216216,
+      "air": 0.6515151515151515
+     },
+     "length_coverage": 0.9829545454545454,
+     "length_rel_err_median": 0.3162306317105962,
+     "width_coverage": 0.9829545454545454,
+     "width_rel_err_median": 0.09993207442262345,
+     "noise_looks": 965,
+     "noise_positives": 5,
+     "noise_auc": 0.9895833333333334
+    },
+    "90+": {
+     "groups": 9675,
+     "class_coverage": 1.0,
+     "class_top1": 0.6961240310077519,
+     "class_top1_by_domain": {
+      "ground": 0.5634561891515995,
+      "maritime": 0.9413556740289414,
+      "air": 0.7879722436391673
+     },
+     "length_coverage": 0.998656330749354,
+     "length_rel_err_median": 0.16043403588063165,
+     "width_coverage": 0.998656330749354,
+     "width_rel_err_median": 0.053176348857842934,
+     "noise_looks": 91120,
+     "noise_positives": 34,
+     "noise_auc": 0.9887512576995755
+    }
+   }
+  },
+  "pairs": {
+   "n": 121403,
+   "same": 15678,
+   "auc": 0.7456749665644892,
+   "tpr_at_1pct_fpr": 0.017412935323383085,
+   "same_class_negatives": 28286,
+   "auc_in_class": 0.4980078999572129,
+   "tpr_at_1pct_fpr_in_class": 0.0101415996938385,
+   "by_n": {
+    "1": {
+     "n": 0,
+     "same": 0,
+     "auc": NaN,
+     "tpr_at_1pct_fpr": NaN,
+     "auc_in_class": NaN
+    },
+    "2": {
+     "n": 8061,
+     "same": 1044,
+     "auc": 0.6729880689316641,
+     "tpr_at_1pct_fpr": 0.014367816091954023,
+     "auc_in_class": 0.5168424481884718
+    },
+    "3-4": {
+     "n": 9179,
+     "same": 1236,
+     "auc": 0.6791163129530917,
+     "tpr_at_1pct_fpr": 0.019417475728155338,
+     "auc_in_class": 0.4930909210147601
+    },
+    "5-8": {
+     "n": 41894,
+     "same": 5513,
+     "auc": 0.740857396950656,
+     "tpr_at_1pct_fpr": 0.019771449301650645,
+     "auc_in_class": 0.5060753525137897
+    },
+    "9-16": {
+     "n": 35255,
+     "same": 4904,
+     "auc": 0.747166196555225,
+     "tpr_at_1pct_fpr": 0.016721044045676998,
+     "auc_in_class": 0.4927671735629297
+    },
+    "17+": {
+     "n": 27014,
+     "same": 2981,
+     "auc": 0.7858416833847757,
+     "tpr_at_1pct_fpr": 0.021804763502180476,
+     "auc_in_class": 0.4852096840041241
+    }
+   },
+   "by_span": {
+    "0-10": {
+     "n": 755,
+     "same": 115,
+     "auc": 0.5993070652173913,
+     "tpr_at_1pct_fpr": 0.008695652173913044,
+     "auc_in_class": 0.4830591610897063
+    },
+    "10-30": {
+     "n": 1736,
+     "same": 234,
+     "auc": 0.6509355047970228,
+     "tpr_at_1pct_fpr": 0.017094017094017096,
+     "auc_in_class": 0.4988953656096298
+    },
+    "30-60": {
+     "n": 4550,
+     "same": 611,
+     "auc": 0.7012711028121571,
+     "tpr_at_1pct_fpr": 0.016366612111292964,
+     "auc_in_class": 0.543935070790775
+    },
+    "60-90": {
+     "n": 8422,
+     "same": 1209,
+     "auc": 0.7122202158427074,
+     "tpr_at_1pct_fpr": 0.01902398676592225,
+     "auc_in_class": 0.5107909863049713
+    },
+    "90+": {
+     "n": 105940,
+     "same": 13509,
+     "auc": 0.751860405674053,
+     "tpr_at_1pct_fpr": 0.017173736027833297,
+     "auc_in_class": 0.49520006049451654
+    }
+   }
+  }
+ }
+}
