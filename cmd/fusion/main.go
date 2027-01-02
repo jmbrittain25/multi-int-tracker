@@ -46,6 +46,8 @@ func main() {
 		err = liveRun(ctx, fs, os.Args[2:])
 	case "learn":
 		err = learn(ctx, fs, os.Args[2:])
+	case "learn-multi":
+		err = learnMulti(ctx, fs, os.Args[2:])
 	case "gate":
 		err = gate(fs, os.Args[2:])
 	case "revisit":
@@ -56,6 +58,10 @@ func main() {
 		err = checkpointStudy(ctx, fs, os.Args[2:])
 	case "cells":
 		err = cellStudy(ctx, fs, os.Args[2:])
+	case "looks":
+		err = looks(fs, os.Args[2:])
+	case "multilook":
+		err = multilook(fs, os.Args[2:])
 	case "trade":
 		err = trade(ctx, fs, os.Args[2:])
 	case "hotpath":
@@ -75,6 +81,6 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: fusion run|record|library|learn|eval|trade|hotpath|rcs|gate|revisit|checkpoints|cells|hrr-dump [flags]")
+	fmt.Fprintln(os.Stderr, "usage: fusion run|record|library|learn|learn-multi|eval|trade|looks|multilook|hotpath|rcs|gate|revisit|checkpoints|cells|hrr-dump [flags]")
 	os.Exit(2)
 }

@@ -19,6 +19,11 @@ type Verdict struct {
 	FalseProb float64  `json:"false_alarm_probability"`
 	Domain    string   `json:"domain"` // where the map says that it is
 	Flags     []string `json:"flags,omitempty"`
+	// Revised says that the looks of its piece, read together, changed what the
+	// gate said: this verdict stands instead of the earlier one.
+	Revised bool `json:"revised,omitempty"`
+	// Lon and Lat say where it was, for the replica whose cell holds it.
+	Lon, Lat float64 `json:"-"`
 }
 
 // GateModel is a logistic regression over GateFeatures.

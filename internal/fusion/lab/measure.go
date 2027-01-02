@@ -29,6 +29,12 @@ type Report struct {
 	Remembered    float64 // entities that have to be kept at hand
 	Checks        *Checks `json:",omitempty"` // of the consistency checks, if they were on
 	Seconds       float64
+	// Noise scores the flags on false alarms (see Noise), if measured.
+	Noise map[string]Flagging `json:",omitempty"`
+	// MultiLook names the reader of many looks, if one was used, and its weights.
+	MultiLook    string              `json:",omitempty"`
+	MultiWeights fusion.MultiWeights `json:",omitzero"`
+	MultiCost    *fusion.MultiCost   `json:",omitempty"`
 }
 
 // Match says how often something was given to the right entity.

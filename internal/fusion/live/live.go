@@ -132,7 +132,11 @@ func Run(ctx context.Context, s *objstore.Store, o Options) error {
 	if o.Out == o.In || o.Out == o.Tracks {
 		return fmt.Errorf("the fusion needs an output prefix of its own, not %s", o.Out)
 	}
-	b, err := json.Marshal([]any{o.Model, o.Feeds, o.Config.Every, o.Config.Cut, o.Config.Draws, o.Config.Uses, o.Config.Seed, o.Config.Forget, o.Config.Settings, o.Libs.ID()})
+	sum := []any{o.Model, o.Feeds, o.Config.Every, o.Config.Cut, o.Config.Draws, o.Config.Uses, o.Config.Seed, o.Config.Forget, o.Config.Settings, o.Libs.ID()}
+	if o.Config.MultiLook != "" {
+		sum = append(sum, o.Config.MultiLook, o.Config.PiecesOnly) // its weights are in the learned numbers
+	}
+	b, err := json.Marshal(sum)
 	if err != nil {
 		return err
 	}
@@ -718,6 +722,11 @@ func (r *runner) tell() {
 		return
 	}
 	at := time.UnixMilli(int64(g.Now * 1000)).UTC()
+	for _, v := range r.engine.Revised() { // with the flags of the minute
+		if r.Cell == nil || r.Cell.Owns(v.Lon, v.Lat) {
+			r.flags = append(r.flags, v)
+		}
+	}
 	news := r.engine.IDs.News()
 	if r.cells != nil {
 		news = r.cells.mine(r.Cell, news)

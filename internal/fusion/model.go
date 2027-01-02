@@ -84,6 +84,8 @@ type Learned struct {
 	Gate     *GateModel           `json:"gate,omitempty"`
 	Join     float64              `json:"join"` // added to every link: above zero if the rest is too shy
 	Tune     Tune                 `json:"tune"`
+	// Multi holds the weights of each reader of many looks, by its name.
+	Multi map[string]MultiWeights `json:"multi,omitempty"`
 }
 
 // Untrained is where learning starts: judgement only.

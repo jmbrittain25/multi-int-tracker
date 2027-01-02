@@ -45,6 +45,13 @@ type Config struct {
 	Before *TrustState
 	// Tuned is what was learned of settings before, if anything.
 	Tuned *SettingsState
+	// MultiLook names a reader of many looks (package internal/hrr/multi) that
+	// reads the radar looks of each piece together; "" or "off" for none. Its
+	// weights are in Learned.Multi.
+	MultiLook string
+	// PiecesOnly reads the looks of pieces together but not those of whole
+	// entities, to measure what entities add.
+	PiecesOnly bool
 }
 
 func DefaultConfig() Config {
@@ -79,6 +86,10 @@ type Engine struct {
 	teach   *Study   // nil unless entities that say what they are teach the library
 	// IDs gives the entities public IDs after every round.
 	IDs *Registry
+	ml  *multiLook // nil unless looks are read together
+	// revised are the verdicts on false alarms that reading looks together
+	// changed, since Revised was called last.
+	revised []Verdict
 }
 
 // Advise makes ready for Score.
@@ -91,11 +102,26 @@ func (e *Engine) Advise() {
 const again = 3600
 
 func NewEngine(cfg Config, l *Learned, libs Libraries) *Engine {
+	ml, err := newMultiLook(cfg.MultiLook, l)
+	if err != nil {
+		panic(err) // CheckMultiLook says so first
+	}
+	return newEngine(cfg, l, libs, ml)
+}
+
+// CheckMultiLook says whether there is a reader of many looks of that name.
+func CheckMultiLook(name string) error {
+	_, err := newMultiLook(name, Untrained())
+	return err
+}
+
+func newEngine(cfg Config, l *Learned, libs Libraries, ml *multiLook) *Engine {
 	g := NewGraph(l, cfg.Uses)
 	g.Library = libs.ID()
+	g.ml = ml
 	e := &Engine{Config: cfg, Learned: l, Libs: libs, Graph: g, cutter: NewCutter(cfg.Cut, l.Gate),
 		changed: map[*Piece]bool{}, nodes: map[*Piece]*Node{}, lastOf: map[string]*Node{}, reports: map[string][]*feed.Report{},
-		rnd: rand.New(rand.NewPCG(cfg.Seed, 99)), IDs: NewRegistry("E")}
+		rnd: rand.New(rand.NewPCG(cfg.Seed, 99)), IDs: NewRegistry("E"), ml: ml}
 	if cfg.Trust {
 		e.check = NewChecker(cfg.Before)
 		g.warn = e.check.Warnings
@@ -245,9 +271,12 @@ func (e *Engine) Round() {
 	pieces = e.dropEmpty(pieces)
 	sortPieces(pieces)
 	clear(e.changed)
-	parallel(len(pieces), func(i int) { pieces[i].Finish(e.Libs, e.Learned.Tune) })
+	parallel(len(pieces), func(i int) { pieces[i].finish(e.Libs, e.Learned.Tune, e.ml, &g.mlCost) })
 	var fresh []*Node
 	for _, p := range pieces {
+		if e.ml != nil {
+			e.revise(p)
+		}
 		if p.done {
 			if e.teach != nil {
 				e.teachPiece(p)
@@ -425,6 +454,9 @@ func (e *Engine) Round() {
 		}
 	}
 	e.think(work, streams, e.Draws, e.Count)
+	if e.ml != nil && !e.PiecesOnly {
+		e.readEntities()
+	}
 	e.attach()
 	if e.check != nil {
 		e.check.note(g)

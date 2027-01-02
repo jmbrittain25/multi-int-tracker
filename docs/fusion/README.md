@@ -7,9 +7,19 @@ them to a folder of its own. The tracker does not have to change.
 - [REPORT.md](REPORT.md): the design, why it is so, what it achieves, and what it does not.
 - [../studies/ROBUSTNESS.md](../studies/ROBUSTNESS.md): how the feeds are checked against radar and
   trusted, and how tracking holds up under false self reports, late feeds and radar revisit times.
+- [MULTILOOK-CLASSIC.md](MULTILOOK-CLASSIC.md): classic extractors that read many radar looks of one entity together, and the harness that compares extractors.
+- [MULTILOOK-LEARNED.md](MULTILOOK-LEARNED.md): learned readers of many looks (a one-look net and a set net), how
+  they were taught, exported to ONNX and run in pure Go.
 - [LIBRARY.md](LIBRARY.md): the library of radar signatures, its file, its versions, how it learns, and how
   optimistic the results with the simulator's own library were.
 - [TRADE.md](TRADE.md): the trade study of features on the hot path of the tracker.
+- [MULTILOOK.md](MULTILOOK.md): readers of many radar looks at once, where they plug into the fusion, their
+  weights and what they cost.
+- [MULTILOOK-RCS.md](MULTILOOK-RCS.md): how much RCS, length and profile shape say about identity, by
+  geometry, and when looks at one entity can be compared at all.
+- [../studies/MULTILOOK.md](../studies/MULTILOOK.md): report on reading many HRR and RCS looks of one entity
+  together: readers compared on the same groups, identity, noise from 0.1 to 10 false alarms per
+  true detection, and the fusion end to end.
 - [../studies/ENTITIES.md](../studies/ENTITIES.md): report on the MHT, stable entity IDs, settings, restarts and
   scaling, the library and trust, measured each on its own and as a whole.
 - This page: how to run it and what comes out.

@@ -13,6 +13,7 @@ import (
 	"github.com/jmbrittain25/multi-int-tracker/internal/feed"
 	"github.com/jmbrittain25/multi-int-tracker/internal/fusion"
 	"github.com/jmbrittain25/multi-int-tracker/internal/fusion/snap"
+	_ "github.com/jmbrittain25/multi-int-tracker/internal/hrr/multi/multitest"
 )
 
 // TestRestartGivesSameOutput guards checkpoints: a replay that is stopped,
@@ -23,7 +24,8 @@ import (
 //
 // It runs on the recording of TestFusionHelps (50 minutes, no signals). For a
 // check that means more, SNAPSHOT_RUN names a recording and SNAPSHOT_HOURS how
-// much of it to replay, such as /home/user/data/base.zst and 3.
+// much of it to replay, such as /home/user/data/base.zst and 3, and
+// SNAPSHOT_MULTILOOK a reader of many looks to use.
 func TestRestartGivesSameOutput(t *testing.T) {
 	path, hours := os.Getenv("SNAPSHOT_RUN"), 0.0
 	if path == "" {
@@ -39,6 +41,7 @@ func TestRestartGivesSameOutput(t *testing.T) {
 	l, libs := fusion.Trained(), fusion.Physics()
 	cfg := fusion.DefaultConfig()
 	cfg.Trust, cfg.Count = true, true
+	cfg.MultiLook = os.Getenv("SNAPSHOT_MULTILOOK") // such as stub
 
 	// One that never stops.
 	once := &writer{}
@@ -86,6 +89,8 @@ func TestRestartGivesSameOutput(t *testing.T) {
 		}
 	}
 	a.IDs.Took, b.IDs.Took = 0, 0 // how long the registry took: a measurement, not state
+	a.ForgetSetTime()
+	b.ForgetSetTime()
 	if d := snap.Diff(a, b, builtIn(l, libs)); d != "" {
 		t.Fatalf("the engines end in other states: %s", d)
 	}

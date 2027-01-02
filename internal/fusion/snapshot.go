@@ -38,8 +38,9 @@ func typeOf[T any]() string {
 	return t.PkgPath() + "." + t.Name()
 }
 
-// built is what the program has anyway: the learned numbers and libraries.
-func built(l *Learned, libs Libraries) []any {
+// built is what the program has anyway: the learned numbers, libraries and the
+// reader of many looks.
+func built(l *Learned, libs Libraries, ml *multiLook) []any {
 	x := []any{l}
 	if l.Gate != nil {
 		x = append(x, l.Gate)
@@ -47,11 +48,14 @@ func built(l *Learned, libs Libraries) []any {
 	for _, lib := range libs.Sets {
 		x = append(x, lib)
 	}
+	if ml != nil {
+		x = append(x, ml)
+	}
 	return x
 }
 
 func (e *Engine) snapOptions() snap.Options {
-	return snap.Options{External: built(e.Learned, e.Libs), Registry: snapRegistry}
+	return snap.Options{External: built(e.Learned, e.Libs, e.ml), Registry: snapRegistry}
 }
 
 // SnapshotStats say what a snapshot holds.
@@ -102,8 +106,12 @@ func Restore(r io.Reader, cfg Config, l *Learned, libs Libraries) (*Engine, Snap
 		return nil, SnapshotStats{}, err
 	}
 	defer z.Close()
+	ml, err := newMultiLook(cfg.MultiLook, l)
+	if err != nil {
+		return nil, SnapshotStats{}, err
+	}
 	e := new(Engine)
-	st, err := snap.Read(z, e, snap.Options{External: built(l, libs), Registry: snapRegistry})
+	st, err := snap.Read(z, e, snap.Options{External: built(l, libs, ml), Registry: snapRegistry})
 	if err != nil {
 		return nil, SnapshotStats{}, err
 	}

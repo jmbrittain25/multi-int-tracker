@@ -14,8 +14,8 @@ import (
 	"github.com/jmbrittain25/multi-int-tracker/internal/hrr"
 )
 
-// readNPY reads what WriteNPY wrote, checking the header as numpy does.
-func readNPY(t *testing.T, path string) (rows, cols int, v []float32) {
+// readDumpNPY reads what WriteNPY wrote, checking the header as numpy does.
+func readDumpNPY(t *testing.T, path string) (rows, cols int, v []float32) {
 	t.Helper()
 	b, err := os.ReadFile(path)
 	if err != nil {
@@ -55,7 +55,7 @@ func TestDumpHRR(t *testing.T) {
 		t.Fatalf("only %d detections with a profile, %d noise", o.N, o.Noise)
 	}
 	for name, cols := range map[string]int{"chips.npy": hrr.ChipBins, "side.npy": len(hrr.SideNames), "scores.npy": 2, "length_true_aspect.npy": 4} {
-		r, c, v := readNPY(t, filepath.Join(dir, name))
+		r, c, v := readDumpNPY(t, filepath.Join(dir, name))
 		if r != o.N || c != cols {
 			t.Errorf("%s is %d × %d, not %d × %d", name, r, c, o.N, cols)
 		}
@@ -79,7 +79,7 @@ func TestDumpHRR(t *testing.T) {
 	if len(rows) != o.N+1 || len(rows[0]) != len(MetaColumns) {
 		t.Fatalf("meta.csv has %d rows of %d columns", len(rows), len(rows[0]))
 	}
-	_, _, s := readNPY(t, filepath.Join(dir, "scores.npy"))
+	_, _, s := readDumpNPY(t, filepath.Join(dir, "scores.npy"))
 	// The chance that noise scores above a target (the area under the ROC).
 	for k, name := range []string{"noise_rules", "noise_prob"} {
 		var noise, target []float64
