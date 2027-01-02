@@ -115,7 +115,8 @@ NOISE_NAMES["single_shares"] = NOISE_NAMES["single"]
 NOISE_NAMES["classic"] = NOISE_NAMES["single"] + ["extent_z", "profile_corr", "has_profile", "rcs_z", "has_rcs", "log_n"]
 PAIR_NAMES = {"single": ["length_agree", "class_overlap", "one"], "single_shares": ["length_agree", "class_overlap", "one"],
               "classic": ["length_agree", "width_agree", "layout_corr", "has_layout", "image_corr", "has_image",
-                          "rcs_llr", "rcs_shared", "class_overlap", "log_n", "layout_looks"]}
+                          "rcs_llr", "rcs_shared", "class_overlap", "log_n", "layout_looks",
+                          "match_corr", "has_match", "log_matches"]}
 
 
 def models(fnoise, fpairs, groups, name, out):

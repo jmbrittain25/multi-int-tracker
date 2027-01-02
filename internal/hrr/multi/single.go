@@ -134,8 +134,20 @@ func (x Single) Summarize(looks []Look) Summary {
 	n := len(looks)
 	lens, sds := make([]float64, n), make([]float64, n)
 	ts := make([]Target, n)
+	noise := model("noise_"+x.Name(), "noise_single")
+	s.NoiseProb = make([]float64, n)
+	var real []Look
+	var rt []Target
 	for i := range looks {
 		ts[i] = Prepare(&looks[i])
+		s.NoiseProb[i] = noise.prob(aloneFeatures(&looks[i], &ts[i]))
+		// A look that looks like noise by itself is left out, as a gate of the
+		// hot path would.
+		if s.NoiseProb[i] >= 0.5 {
+			lens[i], sds[i] = math.NaN(), math.NaN()
+			continue
+		}
+		real, rt = append(real, looks[i]), append(rt, ts[i])
 		dom := -1
 		if x.Shares {
 			dom = max(0, domainOf(looks))
@@ -145,12 +157,8 @@ func (x Single) Summarize(looks []Look) Summary {
 	s.Span, s.Sides = spanSides(looks)
 	s.Length, s.LengthSigma = Combined(lens, sds)
 	s.ClassLL = SizeLL(s.Length, s.LengthSigma, math.NaN(), math.NaN())
-	addLL(s.ClassLL, rcsClassLL(looks, ts))
+	addLL(s.ClassLL, rcsClassLL(real, rt))
 	s.Width, s.WidthSigma = widthOfClass(s.ClassLL, looks)
-	s.NoiseProb = make([]float64, n)
-	for i := range looks {
-		s.NoiseProb[i] = model("noise_"+x.Name(), "noise_single").prob(aloneFeatures(&looks[i], &ts[i]))
-	}
 	s.Embedding = []float32{float32(s.Length), float32(s.LengthSigma), float32(s.Width), float32(s.WidthSigma)}
 	s.Embedding = append(s.Embedding, classEmbed(s.ClassLL, looks)...)
 	return s

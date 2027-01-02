@@ -19,7 +19,7 @@ var heightShare = [3]float64{0.3, 0.17, 0.3}
 var widthShare = [3]float64{0.35, 0.15, 0.9}
 
 const (
-	widthDoubt = 0.6
+	widthDoubt = 0.3 // best of 0.15, 0.3, 0.6 and 1.2 on seed 3: looks tell the width poorly
 	huberK     = 1.5
 	modelShare = 0.06 // of the extent: what a box does not say of a real shape
 )

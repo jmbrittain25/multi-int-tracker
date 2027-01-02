@@ -17,7 +17,7 @@ func init() {
 func (Classic) Name() string { return "classic" }
 
 // The embedding starts with a header of embHead numbers.
-const embHead = 10
+const embHead = 11
 
 // read is all that Classic finds in a set, before it is put into a Summary.
 type read struct {
@@ -123,26 +123,29 @@ func (c Classic) Summarize(looks []Look) Summary {
 	img := r.img.embed(s.Length, s.Width)
 	rcs := geoRCS(real, rt)
 	post := classEmbed(s.ClassLL, looks)
+	match := matchEntries(looks, r.ts, r.keep)
 	e := []float32{float32(s.Length), float32(s.LengthSigma), float32(s.Width), float32(s.WidthSigma),
-		float32(len(r.lay)), float32(len(img)), float32(len(rcs)), float32(len(post)), float32(len(looks)), float32(r.nLay)}
+		float32(len(r.lay)), float32(len(img)), float32(len(rcs)), float32(len(post)), float32(len(looks)), float32(r.nLay),
+		float32(len(match))}
 	for _, v := range r.lay {
 		e = append(e, float32(v))
 	}
 	e = append(e, img...)
 	e = append(e, rcs...)
 	e = append(e, post...)
+	e = append(e, match...)
 	s.Embedding = e
 	return s
 }
 
 // parts cuts an embedding of Classic into its pieces.
 type parts struct {
-	n, nLay    float64
-	lay        []float32
-	img        []float32
-	rcs        []float32
-	post       []float32
-	lenSD, wSD float64
+	n, nLay float64
+	lay     []float32
+	img     []float32
+	rcs     []float32
+	post    []float32
+	match   []float32
 }
 
 func cut(e []float32) (parts, bool) {
@@ -150,8 +153,8 @@ func cut(e []float32) (parts, bool) {
 	if len(e) < embHead {
 		return p, false
 	}
-	nl, ni, nr, nc := int(e[4]), int(e[5]), int(e[6]), int(e[7])
-	if len(e) != embHead+nl+ni+nr+nc {
+	nl, ni, nr, nc, nm := int(e[4]), int(e[5]), int(e[6]), int(e[7]), int(e[10])
+	if len(e) != embHead+nl+ni+nr+nc+nm {
 		return p, false
 	}
 	at := embHead
@@ -162,12 +165,14 @@ func cut(e []float32) (parts, bool) {
 	p.rcs = e[at : at+nr]
 	at += nr
 	p.post = e[at : at+nc]
+	at += nc
+	p.match = e[at : at+nm]
 	p.n, p.nLay = float64(e[8]), float64(e[9])
 	return p, true
 }
 
 // classicNames name PairFeatures of Classic.
-var classicNames = []string{"length_agree", "width_agree", "layout_corr", "has_layout", "image_corr", "has_image", "rcs_llr", "rcs_shared", "class_overlap", "log_n", "layout_looks"}
+var classicNames = []string{"length_agree", "width_agree", "layout_corr", "has_layout", "image_corr", "has_image", "rcs_llr", "rcs_shared", "class_overlap", "log_n", "layout_looks", "match_corr", "has_match", "log_matches"}
 
 func (Classic) PairFeatures(a, b *Summary) []float64 {
 	pa, oka := cut(a.Embedding)
@@ -195,6 +200,10 @@ func (Classic) PairFeatures(a, b *Summary) []float64 {
 	o[8] = classOverlap(pa.post, pb.post)
 	o[9] = math.Log(max(1, min(pa.n, pb.n)))
 	o[10] = math.Log1p(min(pa.nLay, pb.nLay))
+	long := (a.Length+b.Length)/2 > matchLongAt
+	if c, n := matchSame(pa.match, pb.match, long); n > 0 {
+		o[11], o[12], o[13] = c, 1, math.Log1p(float64(n))
+	}
 	return o
 }
 

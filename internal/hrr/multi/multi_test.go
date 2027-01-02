@@ -211,3 +211,23 @@ func TestExtractorsByName(t *testing.T) {
 		}
 	}
 }
+
+func TestMatchOnlyInTheSameGeometry(t *testing.T) {
+	pts := []point{{-6, 0, 1}, {-2, 0, 0.3}, {1, 0, 0.6}, {5, 0, 0.2}}
+	set := func(aspect, grazing, bw float64) []float32 {
+		l := synth(pts, aspect, grazing)
+		l.Bandwidth = bw
+		tg := Prepare(&l)
+		return matchEntries([]Look{l}, []Target{tg}, nil)
+	}
+	a := set(30, 10, 600e6)
+	if c, n := matchSame(a, set(33, 12, 600e6), false); n != 1 || c < 0.7 {
+		t.Errorf("near geometry: corr %.2f over %d", c, n)
+	}
+	if _, n := matchSame(a, set(30, 10, 300e6), false); n != 0 {
+		t.Error("compared across bandwidths")
+	}
+	if _, n := matchSame(a, set(45, 10, 600e6), false); n != 0 {
+		t.Error("compared 15 degrees apart")
+	}
+}

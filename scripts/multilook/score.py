@@ -27,8 +27,12 @@ Writes OUTDIR/score.json and PNGs. score.json:
        "noise_auc": ROC AUC of row_noise over looks in groups (NaN without both labels),
        "noise_looks": n, "noise_positives": n,
        "by_n": {BIN: M without the by_ keys}, "by_span": {BIN: ...}}
-  P = {"n", "same", "auc", "tpr_at_1pct_fpr", "by_n": {BIN: {n, same, auc, tpr_at_1pct_fpr}},
-       "by_span": {...}}   pairs are binned by the smaller N and span of their two groups
+  P = {"n", "same", "auc", "tpr_at_1pct_fpr",
+       "same_class_negatives": negatives whose two entities are of one class,
+       "auc_in_class", "tpr_at_1pct_fpr_in_class": against those only, weighted to the
+           class mix of the positives, so that telling classes apart does not count,
+       "by_n": {BIN: {n, same, auc, tpr_at_1pct_fpr, auc_in_class}}, "by_span": {...}}
+       pairs are binned by the smaller N and span of their two groups
 
   N bins: 1, 2, 3-4, 5-8, 9-16, 17+     span bins (degrees): 0-10, 10-30, 30-60, 60-90, 90+
 """
@@ -64,6 +68,47 @@ def auc(score, label):
         ranks[order[i:j + 1]] = (i + j) / 2 + 1
         i = j + 1
     return float((ranks[y].sum() - p * (p + 1) / 2) / (p * n))
+
+
+def wauc(score, label, weight):
+    """ROC AUC with a weight on every negative (positives weigh one), ties half."""
+    s, y, w = np.asarray(score, float), np.asarray(label, bool), np.asarray(weight, float)
+    ok = np.isfinite(s) & (y | (w > 0))
+    s, y, w = s[ok], y[ok], w[ok]
+    if y.sum() == 0 or w[~y].sum() == 0:
+        return float("nan")
+    ns, nw = s[~y], w[~y]
+    o = np.argsort(ns)
+    ns, cw = ns[o], np.concatenate([[0], np.cumsum(nw[o])])
+    lo = np.searchsorted(ns, s[y], "left")
+    hi = np.searchsorted(ns, s[y], "right")
+    return float(np.sum(cw[lo] + 0.5 * (cw[hi] - cw[lo])) / (y.sum() * cw[-1]))
+
+
+def wtpr_at(score, label, weight, fpr=0.01):
+    s, y, w = np.asarray(score, float), np.asarray(label, bool), np.asarray(weight, float)
+    ok = np.isfinite(s)
+    s, y, w = s[ok], y[ok], w[ok]
+    neg = ~y & (w > 0)
+    if y.sum() == 0 or not neg.any():
+        return float("nan")
+    o = np.argsort(-s[neg])
+    cw = np.cumsum(w[neg][o]) / w[neg].sum()
+    k = np.searchsorted(cw, fpr, "right")
+    thr = s[neg][o][min(k, len(o) - 1)]
+    return float(np.mean(s[y] > thr))
+
+
+def class_weights(y, ca, cb):
+    """Weights that keep only negatives of one class and give them the class mix
+    of the positives: identity within a class, not the class told apart."""
+    w = np.zeros(len(y))
+    neg = ~y & (ca == cb) & (ca >= 0)
+    for c in np.unique(ca[y]):
+        npos, nneg = np.sum(y & (ca == c)), np.sum(neg & (ca == c))
+        if nneg:
+            w[neg & (ca == c)] = npos / nneg
+    return w
 
 
 def tpr_at(score, label, fpr=0.01):
@@ -155,14 +200,18 @@ def score(looks, groups, preds):
         if "pair_same" in p:
             a, b, y = g["p_a"], g["p_b"], g["p_same"].astype(bool)
             sc = np.asarray(p["pair_same"], float)
-            pr = {"n": int(len(y)), "same": int(y.sum()), "auc": auc(sc, y), "tpr_at_1pct_fpr": tpr_at(sc, y)}
+            cw = class_weights(y, t_cls[a], t_cls[b])
+            pr = {"n": int(len(y)), "same": int(y.sum()), "auc": auc(sc, y), "tpr_at_1pct_fpr": tpr_at(sc, y),
+                  "same_class_negatives": int((cw > 0).sum()), "auc_in_class": wauc(sc, y, cw),
+                  "tpr_at_1pct_fpr_in_class": wtpr_at(sc, y, cw)}
             pn, ps = np.minimum(n[a], n[b]), np.minimum(span[a], span[b])
             for bname, bins, val in (("by_n", N_BINS, pn), ("by_span", SPAN_BINS, ps)):
                 pr[bname] = {}
                 for label, lo, hi in bins:
                     inb = (val >= lo) & (val <= hi) if bname == "by_n" else (val >= lo) & (val < hi)
                     pr[bname][label] = {"n": int(inb.sum()), "same": int(y[inb].sum()), "auc": auc(sc[inb], y[inb]),
-                                        "tpr_at_1pct_fpr": tpr_at(sc[inb], y[inb])}
+                                        "tpr_at_1pct_fpr": tpr_at(sc[inb], y[inb]),
+                                        "auc_in_class": wauc(sc[inb], y[inb], cw[inb])}
             res["pairs"] = pr
         out[name] = res
     return out
@@ -208,7 +257,9 @@ def plots(result, outdir, preds, groups):
         axes[0].plot(fp, tp, lw=2, color=c, label=f"{nm} (AUC {result[nm]['pairs']['auc']:.3f})")
         for ax, bname, bins in ((axes[1], "by_n", N_BINS), (axes[2], "by_span", SPAN_BINS)):
             r = result[nm]["pairs"][bname]
-            ax.plot(range(len(bins)), [r[lb]["auc"] for lb, _, _ in bins], marker="o", ms=6, lw=2, color=c, label=nm)
+            ax.plot(range(len(bins)), [r[lb]["auc"] for lb, _, _ in bins], marker="o", ms=6, lw=2, color=c, label=f"{nm}, all")
+            ax.plot(range(len(bins)), [r[lb]["auc_in_class"] for lb, _, _ in bins], marker="s", ms=6, lw=2, ls="--", color=c,
+                    label=f"{nm}, within class")
             ax.set_xticks(range(len(bins)), [lb for lb, _, _ in bins])
     axes[0].set_xscale("log")
     axes[0].set_xlim(1e-3, 1)
@@ -217,6 +268,7 @@ def plots(result, outdir, preds, groups):
     axes[0].legend(fontsize=9, frameon=False)
     axes[0].set_title("joining window groups: ROC", fontsize=10)
     axes[1].set_title("ROC AUC by the fewer looks of the two", fontsize=10)
+    axes[1].legend(fontsize=8, frameon=False)
     axes[1].set_xlabel("looks")
     axes[2].set_title("ROC AUC by the smaller span of the two", fontsize=10)
     axes[2].set_xlabel("folded aspect span (degrees)")
@@ -240,7 +292,8 @@ def table(result):
                          f"noise AUC {m.get('noise_auc', np.nan):.3f} ({m.get('noise_positives', 0)} of {m.get('noise_looks', 0)})")
         if "pairs" in r:
             p = r["pairs"]
-            lines.append(f"{nm:10s} pairs   {p['n']:6d} ({p['same']} same)  AUC {p['auc']:.3f}  TPR at 1% FPR {p['tpr_at_1pct_fpr']:.3f}")
+            lines.append(f"{nm:10s} pairs   {p['n']:6d} ({p['same']} same)  AUC {p['auc']:.3f}  TPR at 1% FPR {p['tpr_at_1pct_fpr']:.3f}  "
+                         f"within class: AUC {p['auc_in_class']:.3f}  TPR at 1% FPR {p['tpr_at_1pct_fpr_in_class']:.3f}")
     return "\n".join(lines)
 
 
