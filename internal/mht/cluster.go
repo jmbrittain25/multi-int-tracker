@@ -161,6 +161,17 @@ func (tr *Tracker) decide(c *cluster, k int) {
 	for x := range deciding {
 		x.decided = true
 	}
+	if tr.clutter != nil {
+		// What the best hypothesis gives to no confirmed track was a false alarm.
+		for _, p := range c.scans[:k] {
+			for _, x := range p.dets {
+				i, ok := mine[x]
+				if !x.ghost && (!ok || !best.leaves[i].confirmed) {
+					tr.clutter.falseAlarm(x, tr.now)
+				}
+			}
+		}
+	}
 	// The past before what is final is no longer needed.
 	for _, h := range c.hyps {
 		for _, l := range h.leaves {
@@ -209,6 +220,15 @@ func (tr *Tracker) settle(c *cluster) []*cluster {
 		c.trees = trees
 	}
 	if len(c.trees) == 0 {
+		if tr.clutter != nil { // all that is left was false
+			for _, p := range c.scans {
+				for _, x := range p.dets {
+					if !x.decided && !x.ghost {
+						tr.clutter.falseAlarm(x, tr.now)
+					}
+				}
+			}
+		}
 		c.dead = true
 		return nil
 	}
@@ -246,6 +266,9 @@ func (tr *Tracker) settle(c *cluster) []*cluster {
 	for _, p := range c.scans {
 		p.dets = slices.DeleteFunc(p.dets, func(x *det) bool {
 			_, ok := holder[x]
+			if !ok && !x.decided && !x.ghost && tr.clutter != nil {
+				tr.clutter.falseAlarm(x, tr.now)
+			}
 			x.decided = x.decided || !ok
 			return !ok
 		})
