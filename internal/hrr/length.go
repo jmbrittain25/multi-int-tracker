@@ -125,9 +125,8 @@ func (m *Model) extentVar(l *Look, e float64) float64 {
 	return s.Floor*s.Floor + sd*sd
 }
 
-// length reads the length from an extent e with variance v at aspect a
-// (degrees; NaN for the aspect that shows the most, which gives the least
-// length that the extent needs). The variance adds what the doubt of the
+// length reads the length from an extent e with variance v at aspect a in
+// degrees; with a NaN, the least length that the extent needs (see MinLength). The variance adds what the doubt of the
 // aspect (l.AspectSD) and of the shares Width and Height do to G.
 func (m *Model) length(l *Look, e, v, a float64) (float64, float64) {
 	s := m.shape(l.Mode)
@@ -135,7 +134,14 @@ func (m *Model) length(l *Look, e, v, a float64) (float64, float64) {
 	sg, cg := math.Sincos(l.Grazing * math.Pi / 180)
 	sg = math.Abs(sg)
 	if math.IsNaN(a) {
-		// G is largest at tan a = Width: √(1 + Width²) cos g + Height sin g.
+		// A bound: the most that a look seldom shows of a target, its share
+		// at the aspect that shows the most of it plus two spreads, and G at
+		// its largest, where tan a = Width: √(1 + Width²) cos g + Height sin g.
+		most := 0.0
+		for _, f := range s.Facing {
+			most = max(most, f)
+		}
+		seen = s.at(s.Seen, l.SNR)*max(1, most) + 2*s.at(s.Spread, l.SNR)
 		g := math.Hypot(1, s.Width)*cg + s.Height*sg
 		return e / (seen * g), v / (seen * seen * g * g)
 	}

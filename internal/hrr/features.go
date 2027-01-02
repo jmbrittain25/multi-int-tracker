@@ -22,9 +22,11 @@ type Features struct {
 	// Length is the target's length from Extent and Aspect, by a box model (see
 	// Projection). NaN if the aspect is unknown.
 	Length, LengthVar float64
-	// MinLength is the length that Extent needs at the aspect that shows the most
-	// of a target: what is known of the length without the aspect. The true
-	// length is seldom shorter.
+	// MinLength is what is known of the length without the aspect: the length
+	// that Extent needs if the look showed as much of the target as looks
+	// seldom do (its share at the aspect that shows the most, plus two
+	// spreads) at the aspect where the box model reaches furthest. The true
+	// length is shorter in a few percent of looks.
 	MinLength, MinLengthVar float64
 
 	// Peaks counts the bright points: bins that are the strongest within one
