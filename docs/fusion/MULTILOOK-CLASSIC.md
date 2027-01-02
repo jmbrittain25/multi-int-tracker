@@ -114,6 +114,8 @@ distinct rows.
 | n0.1s7 | 1 per look | pass | 0.922 | 0.953 | 10123 / 102621 |
 | n0.1s7 | 10 per look | truth | 0.922 | 0.923 | 10125 / 102623 |
 | n0.1s7 | 10 per look | pass | 0.922 | 0.923 | 10125 / 102623 |
+| n1s7 | none | pass | 0.878 | 0.781 | 10175 / 101769 |
+| n1s7 | none | window | 0.878 | 0.817 | 10175 / 101769 |
 
 Class right / median length error with false alarms added:
 
@@ -125,6 +127,8 @@ Class right / median length error with false alarms added:
 | n0.1s7 | 1 per look | truth | 0.664 / 0.349 | 0.700 / 0.150 | 0.720 / 0.161 |
 | n0.1s7 | 10 per look | truth | 0.399 / 0.431 | 0.403 / 0.236 | 0.551 / 0.205 |
 | n0.1s7 | 10 per look | pass | 0.348 / 0.546 | 0.347 / 0.283 | 0.414 / 0.291 |
+| n1s7 | none | truth | 0.675 / 0.359 | 0.714 / 0.140 | 0.735 / 0.149 |
+| n1s7 | none | pass | 0.551 / 0.487 | 0.583 / 0.177 | 0.589 / 0.190 |
 
 What more looks bring (window groups, dev7): median length error / class right.
 
@@ -138,6 +142,7 @@ What more looks bring (window groups, dev7): median length error / class right.
 | 17+ | 1084 | 0.211 / 0.846 | 0.096 / 0.860 | 0.102 / 0.876 |
 
 Plots: plots/multilook/classic_*.png; all numbers: results/multilook/classic_*.json.
+n1s7 (seed 7, newest noise at ratio 1) was scored with the same models, fit before it came.
 
 ## What it says
 
@@ -165,10 +170,14 @@ Plots: plots/multilook/classic_*.png; all numbers: results/multilook/classic_*.j
   the richer noise, one added per look). With ten per look the gain is gone on
   the richer noise (0.923 against 0.922), but classic keeps class and length far
   better (class right 0.551 against 0.403), as the fit leaves out what looks like
-  noise. It does worse on the few false alarms that the tracker itself put into
-  pass groups (0.73 and 0.81 against 0.97 and 0.94; 45 and 352 of them): there whole groups are
-  noise, and agreeing with the rest says nothing. A set that is all noise needs
-  a judgement of the set, not of each look.
+  noise. It does worse on the false alarms that the tracker itself put into
+  groups: 0.78 (pass) and 0.82 (window) against 0.88 on n1s7 (newest noise at
+  ratio 1, where 10 % of the looks in groups are noise), and 0.73 and 0.81 against
+  0.97 and 0.94 on dev7 and n0.1s7 (45 and 352 of them). There whole tracks are
+  clutter, and agreeing with the rest says nothing. A set that is all noise needs
+  a judgement of the set, not of each look. A first try (a feature of the share of
+  the set that looks like noise alone, fit on n1s3) did not help on seed 3 (0.70
+  and 0.81 against 0.90) and is not in the code.
 - Tomography: an image was made for 85 % of window groups (lines of sight over
   95 degrees in the median) and 37 % of pass groups (15 degrees); with 3 to 20
   profiles the images are streaky and gave nothing for identity.
@@ -189,4 +198,6 @@ Plots: plots/multilook/classic_*.png; all numbers: results/multilook/classic_*.j
 
 - A judgement of whole sets as noise (for tracks made of clutter).
 - No comparison with the current Library on these groups yet.
-- Ratio 1 of the newest noise (n1s7) was not ready when this was written.
+- The noise models are fit with false alarms added to real groups; on tracks the
+  tracker made of clutter (n1s3, n1s7) that is the wrong teacher. Fit on n1s3
+  without adding, with a judgement of the whole set.
