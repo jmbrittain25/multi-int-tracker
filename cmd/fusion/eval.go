@@ -209,6 +209,7 @@ func eval(ctx context.Context, fs *flag.FlagSet, args []string) error {
 			return err
 		}
 	}
+	var revised [2]int // verdicts on false alarms revised, and of those flagged
 	e.Told = func() {
 		tr.round()
 		if watch != nil {
@@ -216,6 +217,12 @@ func eval(ctx context.Context, fs *flag.FlagSet, args []string) error {
 		}
 		if keeper != nil {
 			keeper.Round(e)
+		}
+		for _, v := range e.Revised() { // as the service would write them
+			revised[0]++
+			if v.FalseProb > 0.5 {
+				revised[1]++
+			}
 		}
 	}
 	var made lab.MindCount
@@ -370,8 +377,9 @@ func eval(ctx context.Context, fs *flag.FlagSet, args []string) error {
 	if rep.MultiLook != "" {
 		c := e.MultiCost()
 		rep.MultiCost = &c
-		fmt.Printf("  looks together: %d sets of pieces of %.1f looks and %d of entities read in %.1f s (%.1f ms a round of %d); %d join terms asked, %d compared\n",
-			c.Sets, c.Looks, c.Entities, c.Seconds, 1000*c.Seconds/float64(max(1, all)), all, c.Joins, c.Compared)
+		c.Revised, c.RevisedFlagged = revised[0], revised[1]
+		fmt.Printf("  looks together: %d sets of pieces of %.1f looks and %d of entities read in %.1f s (%.1f ms a round of %d); %d join terms asked, %d compared; %d verdicts revised, %d of them to probably false\n",
+			c.Sets, c.Looks, c.Entities, c.Seconds, 1000*c.Seconds/float64(max(1, all)), all, c.Joins, c.Compared, c.Revised, c.RevisedFlagged)
 	}
 	if past != nil {
 		rep.Lag = past.Results()

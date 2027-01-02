@@ -68,6 +68,9 @@ type MultiCost struct {
 	Seconds  float64 // in reading sets: making looks, Summarize and evidence, summed over all processors
 	Joins    int64   // join terms that the sampler asked for
 	Compared int64   // of those, how many called Same; the others were known
+	// Revised counts verdicts on false alarms that reading looks together changed,
+	// and of those the ones that it made probably false; filled in by the caller.
+	Revised, RevisedFlagged int
 }
 
 // MultiCost says what reading looks together has cost so far.
