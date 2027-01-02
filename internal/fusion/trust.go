@@ -31,9 +31,26 @@ var claimNames = [claimCount]string{feed.ClaimPosition, feed.ClaimClass, feed.Cl
 type belief struct {
 	L float64 `json:"log_odds"`     // of being unsound
 	N float64 `json:"observations"` // claims that were judged, less with time
+	// Mark is the probability that it is unsound for what it was found to have
+	// done, such as taking another address. Claims that agree afterwards do not
+	// lower it; only what radar bears out does, see markFade.
+	Mark float64 `json:"mark,omitempty"`
 }
 
-func (b *belief) unsound() float64 { return 1 / (1 + math.Exp(-b.L)) }
+func (b *belief) unsound() float64 { return 1 - (1-1/(1+math.Exp(-b.L)))*(1-b.Mark) }
+
+// mark adds what a source was found to do, with the probability that it did.
+func (b *belief) mark(p float64) { b.Mark = 1 - (1-b.Mark)*(1-p) }
+
+const (
+	// changeMark is the mark that a change of address leaves on both addresses.
+	changeMark = 0.9
+	// markHalfLife is how long radar must hold a thing, from one of its reports
+	// to the next on the same track, to halve a mark of identity: radar that
+	// holds it ties the reports to one thing. Time without radar counts for
+	// nothing, and a gap counts for an hour at most.
+	markHalfLife = 24 * 3600.0
+)
 
 // source is what is known of one address, or of one sensor of a feed.
 type source struct {
@@ -54,6 +71,7 @@ type TrustState struct {
 	SeenKinds   map[string]float64      `json:"radar_visibility_by_kind,omitempty"` // by domain and stated kind
 	Classifiers map[string]*calibration `json:"classifiers,omitempty"`              // by feed/sensor
 	Radar       *registration           `json:"radar_registration,omitempty"`
+	ImageShifts map[string]*shiftStats  `json:"image_shifts,omitempty"` // by classifier
 	// Retired holds the sum of unsound shares and the number of sources, by feed
 	// and claim, of the sources that are no longer kept one by one.
 	Retired map[string][2]float64 `json:"retired,omitempty"`
@@ -74,6 +92,22 @@ func (c *Checker) share(feedName string, claim int) (p, n float64) {
 	p, n = priorUnsound*priorWeight, priorWeight
 	if r, ok := c.retired[feedName+"/"+claimNames[claim]]; ok {
 		p, n = p+r[0], n+r[1]
+	}
+	if feedName == feed.SelfReports && claim == onIdentity {
+		// A thing that took another address counts once, by the worst of its
+		// addresses.
+		worst := map[string]float64{}
+		for _, k := range sortedKeys(c.sources) {
+			s := c.sources[k]
+			if b := &s.b[claim]; s.feed == feedName && (b.N >= 2 || b.Mark > 0) {
+				key := c.stream(s.name)
+				worst[key] = max(worst[key], b.unsound())
+			}
+		}
+		for _, k := range sortedKeys(worst) {
+			p, n = p+worst[k], n+1
+		}
+		return p / n, n - priorWeight
 	}
 	for _, k := range sortedKeys(c.sources) {
 		s := c.sources[k]
@@ -339,7 +373,7 @@ func (c *Checker) snapshot(now float64) {
 // little is known are left out, and only the rest of the doubted ones is kept.
 func (c *Checker) State() *TrustState {
 	s := &TrustState{Version: trustVersion, Sources: map[string]*[claimCount]belief{}, Visibility: c.visibility,
-		SeenKinds: c.seenKinds, Classifiers: c.classifiers, Radar: c.radar.reg, Retired: map[string][2]float64{}}
+		SeenKinds: c.seenKinds, Classifiers: c.classifiers, Radar: c.radar.reg, Retired: map[string][2]float64{}, ImageShifts: c.shifts}
 	for k, v := range c.retired {
 		s.Retired[k] = v
 	}
@@ -407,6 +441,10 @@ func (c *Checker) load(s *TrustState) {
 	}
 	if s.Radar != nil {
 		c.radar.reg = s.Radar.copy()
+	}
+	for k, v := range s.ImageShifts {
+		x := *v
+		c.shifts[k] = &x
 	}
 	// The sources of before count towards the shares of their feeds at once.
 	for _, k := range sortedKeys(s.Sources) {

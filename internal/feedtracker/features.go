@@ -29,6 +29,24 @@ type FeatureState interface {
 	Say() (classes []feed.Guess, length, sigma float64)
 }
 
+// Versioned is Features that come from a library of signatures. The tracker
+// names the library in its points, so that what they say of class and size is
+// known to come from it. Every process of a tracker must load the same one.
+type Versioned interface {
+	Library() string
+}
+
+// Portable is a FeatureState that can go to another process, at a handoff to the
+// tracker of a neighbouring region. Its bytes are all there is to send.
+type Portable interface {
+	MarshalBinary() ([]byte, error)
+}
+
+// Receiver is Features that take a Portable state back.
+type Receiver interface {
+	Receive(b []byte) (FeatureState, error)
+}
+
 // Ways to use features.
 const (
 	OwnFeatures   = "own"   // size and strength, as this tracker compares them itself
@@ -41,12 +59,15 @@ var Modes = []string{OwnFeatures, NoFeatures, StateFeatures}
 
 // Use sets one of the Modes. f is needed for StateFeatures only.
 func (tr *Tracker) Use(mode string, f Features) {
-	tr.Scorer, tr.features = nil, nil
+	tr.Scorer, tr.features, tr.Library = nil, nil, ""
 	switch mode {
 	case NoFeatures:
 		tr.Scorer = func(string, *feed.Detection, float64, float64) float64 { return 0 }
 	case StateFeatures:
 		tr.features = f
+		if v, ok := f.(Versioned); ok {
+			tr.Library = v.Library()
+		}
 	}
 }
 

@@ -17,8 +17,8 @@ To see all three at work, start the map: its README has one command for everythi
 
 | Program | Reads | Writes | More |
 |---|---|---|---|
-| `tracker feeds` | the files of the high-fidelity simulator, in S3 | one file per track point | [how it works, how good it is](docs/tracker/README.md) |
-| `fusion run` | the same files, and the tracks of a tracker beside it | fused tracks, and a versioned memory of entities | [run it](docs/fusion/README.md), [design and results](docs/fusion/REPORT.md), [bad and late data, radar revisit](docs/studies/ROBUSTNESS.md) |
+| `tracker feeds` | the radar files of the high-fidelity simulator, in S3 (`-tracker gnn`: all files) | one file per track point, from the best hypothesis of an MHT | [how it works, how good it is](docs/tracker/README.md) |
+| `fusion run` | the same files, and the tracks of a tracker beside it | fused tracks, and a versioned memory of entities | [run it](docs/fusion/README.md), [design and results](docs/fusion/REPORT.md), [bad and late data, radar revisit](docs/studies/ROBUSTNESS.md), [entity IDs, MHT, settings, restarts](docs/studies/ENTITIES.md) |
 | `tracker live` | plain measurements from Kafka | tracks to Kafka | a simple filter for 5,000 measurements a second |
 | `tracker recording` | the measurements of a recording in S3 | its tracks, beside them | the same filter |
 
@@ -43,6 +43,9 @@ go run ./cmd/tracker feeds -in runs/demo/in -out runs/demo/out
 go run ./cmd/tracker recording -prefix scenarios/demo
 ```
 
+On Kubernetes, with replicas that share the work and scale on their backlog:
+[deploy/k8s](deploy/k8s/README.md).
+
 [FEEDS.md](https://github.com/jmbrittain25/multi-int-sim/blob/main/docs/hifi/FEEDS.md) in multi-int-sim describes the files. No program here
 reads `truth/`, but for those that learn or measure: `fusion record`, `learn`, `eval` and `gate`.
 
@@ -61,7 +64,9 @@ GitHub compare them, and use the branch of multi-int-sim with the same name if t
 
 | Folder | Holds |
 |---|---|
-| `internal/feedtracker` | the tracker for feeds |
-| `internal/fusion` | the fusion; `live` is its service, `lab` measures it against the truth |
+| `internal/mht` | the multiple hypothesis tracker for radar, the default of `tracker feeds` |
+| `internal/feedtracker` | the old tracker for feeds (`-tracker gnn`), and the runner and filter the MHT shares |
+| `internal/fusion` | the fusion; `live` is its service, `shard` shares it among replicas, `lab` measures it against the truth |
+| `deploy/k8s` | the fusion on Kubernetes, scaled by KEDA |
 | `internal/tracker` | the simple filter for plain measurements |
 | `internal/terrain` | where there is water |

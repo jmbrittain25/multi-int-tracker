@@ -56,3 +56,33 @@ func TestTrackState(t *testing.T) {
 		t.Error("a join lost looks")
 	}
 }
+
+// TestHandoff sends a state to another process and compares there.
+func TestHandoff(t *testing.T) {
+	f := NewTrackFeatures(Trained(), Physics())
+	s := f.New().(*trackState)
+	for i := range 8 {
+		s.Take(glint(45, float64(40*i%360)), 0, 0.1)
+	}
+	b, err := s.MarshalBinary()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(b) > 3100 {
+		t.Errorf("a handoff of %d bytes", len(b))
+	}
+	o, err := f.Receive(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := glint(8, 20)
+	if a, c := s.Compare(d, 0, 0.1), o.Compare(d, 0, 0.1); math.Abs(a-c) > 1e-3 {
+		t.Errorf("scores %.4f here and %.4f after the handoff", a, c)
+	}
+	if _, err := f.Receive(b[:100]); err == nil {
+		t.Error("took a state from too few bytes")
+	}
+	if f.Library() != Physics().ID() {
+		t.Error("the features do not name their library")
+	}
+}

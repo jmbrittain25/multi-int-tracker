@@ -39,11 +39,14 @@ type Node struct {
 	streams []*Stream     // those that it fits well
 	counts  map[*Node]int // how often each predecessor was drawn; nil key: none
 	draws   int
+	set     Effective // settings of its entity, as of the last round
+	bias    float64   // added to the worth of a link from it: the learned join, less the log odds of the threshold
+	taught  bool      // its evidence for learning settings has been taken
 }
 
 type edge struct {
 	from *Node
-	kin  float64 // log ratio of kinematics and waiting, against a new entity
+	kin  float64 // log ratio of kinematics and waiting, against a new entity; without the bias of from
 }
 
 // Stream is what one address reported: positions with an identity.
@@ -117,13 +120,21 @@ type Graph struct {
 	first    float64
 	starts   *starts
 	Use      Uses
-	Forget   float64 // seconds without a sign of an entity after which it can't come back
+	Forget   float64 // the global horizon: Settings say what applies to each entity
+	Settings *Settings
+	byClass  bool // some type or class has settings of its own
 	prints   *prints
 	seq      int
-	told     map[*Entity]told // what the outside knows
+	told     map[*Entity]told    // what the outside knows
+	sleepy   []*Entity           // left the working set in the last round
+	asleep   map[string]*Summary // dormant streams, by key
+	archive  *archive            // what left the working set, if kept for measuring
+	woken    int                 // dormant streams heard again
 	sweeps   int
 	// warn, if set, says what is wrong with what a stream says.
 	warn func(stream string) []string
+	// Library is the ID of the library of radar signatures behind the evidence.
+	Library string
 }
 
 // Uses turns kinds of evidence off, to measure what each brings.
@@ -135,7 +146,10 @@ type Uses struct {
 }
 
 func NewGraph(l *Learned, u Uses) *Graph {
-	return &Graph{L: l, prior: l.Prior(), Streams: map[string]*Stream{}, Entities: map[*Entity]bool{}, starts: newStarts(), Use: u, Forget: 12 * 3600, prints: newPrints(), told: map[*Entity]told{}}
+	g := &Graph{L: l, prior: l.Prior(), Streams: map[string]*Stream{}, Entities: map[*Entity]bool{}, starts: newStarts(), Use: u, prints: newPrints(), told: map[*Entity]told{},
+		asleep: map[string]*Summary{}}
+	g.Configure(DefaultSettings())
+	return g
 }
 
 const (
@@ -218,6 +232,7 @@ func (g *Graph) Add(n *Node) {
 	}
 	g.Nodes = append(g.Nodes, n)
 	g.starts.add(&n.A, n.Dom)
+	g.give(n, g.Settings.For(n.Dom, nil))
 	n.fits = map[*Stream]*fit{}
 	n.counts = map[*Node]int{}
 	g.alone([]*Node{n}, nil)
@@ -246,8 +261,8 @@ func (g *Graph) settle(n *Node) {
 	n.rate = math.Log(g.starts.rate(n.Dom) * g.fresh(n.A.T, n.Dom))
 }
 
-// link is the worth of going on from a to b instead of b being new. domains
-// that differ are possible for few things.
+// link is the worth of going on from a to b instead of b being new, but for
+// the bias of a (see Node.bias). domains that differ are possible for few things.
 func (g *Graph) link(a, b *Node) float64 {
 	dt := b.A.T - a.B.T
 	dom := b.Dom
@@ -262,7 +277,7 @@ func (g *Graph) link(a, b *Node) float64 {
 		return math.Inf(-1)
 	}
 	again, _ := g.L.Waits(dt, a.Dom)
-	k := g.L.Kinematic*(g.L.Density(&a.B, &b.A, dom)-b.place) + again - b.rate + pen + g.L.Join
+	k := g.L.Kinematic*(g.L.Density(&a.B, &b.A, dom)-b.place) + again - b.rate + pen
 	if b.hint == a {
 		k += g.L.Hint
 	}
@@ -280,14 +295,14 @@ func (g *Graph) Connect(changed []*Node) {
 	}
 	try := func(out []match, a, b *Node) []match {
 		dt := b.A.T - a.B.T
-		if dt < -touch || dt > g.Forget || a == b {
+		if dt < -touch || dt > a.set.Horizon || a == b {
 			return out
 		}
 		reach := (max(dt, 0)+90)*topSpeed[max(a.Dom, b.Dom)] + 3000
 		if math.Abs(a.B.Lat-b.A.Lat)*110e3 > reach || geo.Distance(a.B.Lon, a.B.Lat, b.A.Lon, b.A.Lat) > reach {
 			return out
 		}
-		if k := g.link(a, b); k > leastMatch {
+		if k := g.link(a, b); k+a.bias > leastMatch {
 			out = append(out, match{a, b, k})
 		}
 		return out
@@ -324,13 +339,15 @@ func (g *Graph) Connect(changed []*Node) {
 	}
 	for n := range touched {
 		n.ent.touch()
-		slices.SortFunc(n.preds, func(a, b edge) int { return cmp.Or(cmp.Compare(b.kin, a.kin), cmp.Compare(a.from.ID, b.from.ID)) })
+		slices.SortFunc(n.preds, func(a, b edge) int {
+			return cmp.Or(cmp.Compare(b.kin+b.from.bias, a.kin+a.from.bias), cmp.Compare(a.from.ID, b.from.ID))
+		})
 		if len(n.preds) > maxPreds {
 			// Keep the best by all that is known, not only by kinematics.
 			if g.Use.Features {
 				key := map[*Node]float64{}
 				for _, p := range n.preds {
-					key[p.from] = p.kin + g.L.Feature*clamp(g.pair(p.from, n), -maxFeature, maxFeature)
+					key[p.from] = p.kin + p.from.bias + g.L.Feature*clamp(g.pair(p.from, n), -maxFeature, maxFeature)
 				}
 				slices.SortStableFunc(n.preds, func(a, b edge) int { return cmp.Compare(key[b.from], key[a.from]) })
 			}
@@ -428,7 +445,8 @@ func (g *Graph) fit(n *Node, s *Stream) *fit {
 	if f.inside || f.before >= 0 {
 		v += g.L.Kinematic * (f.in - n.place)
 	}
-	f.good = (f.inside || f.before >= 0 && n.A.T-r[f.before].T < g.Forget || f.after >= 0 && r[f.after].T-n.B.T < g.Forget) && v-math.Log(3600)-n.rate > leastMatch
+	h := n.set.Horizon
+	f.good = (f.inside || f.before >= 0 && n.A.T-r[f.before].T < h || f.after >= 0 && r[f.after].T-n.B.T < h) && v-math.Log(3600)-n.rate > leastMatch
 	return f
 }
 
@@ -446,6 +464,7 @@ func (g *Graph) Report(id, first string, dom wire.Kind, reports []Kin, ev Eviden
 		s = &Stream{ID: id, First: first, Dom: dom, Ev: NewEvidence(), heard: NewEvidence(), said: NewEvidence()}
 		g.Streams[id] = s
 		g.alone(nil, s)
+		g.wake(s)
 	}
 	s.Reports = append(s.Reports, reports...)
 	slices.SortFunc(s.Reports, func(a, b Kin) int { return cmp.Compare(a.T, b.T) })
@@ -514,7 +533,7 @@ func (g *Graph) near(n *Node, s *Stream) bool {
 				k, dt = &at, 0
 			}
 		}
-		if dt > g.Forget {
+		if dt > n.set.Horizon {
 			continue
 		}
 		if geo.Distance(k.Lon, k.Lat, r[j].Lon, r[j].Lat) > (dt+90)*topSpeed[n.Dom]+2000 {
@@ -549,10 +568,10 @@ func (g *Graph) kinematics(nodes []*Node, s *Stream) float64 {
 			}
 		} else if prev != nil {
 			k, ok := n.kinFrom(prev)
-			if !ok {
-				k = leastMatch - 8
+			if !ok || n.A.T-prev.B.T > prev.set.Horizon {
+				k = leastMatch - 8 - prev.bias // beyond its horizon now, or never a match
 			}
-			sum += k
+			sum += k + prev.bias
 		}
 		if f != nil && !f.inside && f.after >= 0 {
 			r := s.Reports[f.after].T

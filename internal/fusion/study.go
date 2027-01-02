@@ -1,6 +1,7 @@
 package fusion
 
 import (
+	"fmt"
 	"math"
 	"math/rand/v2"
 
@@ -18,9 +19,10 @@ type Study struct {
 	Seen float64
 }
 
+// NewStudy teaches libs: what it learns goes on top of them.
 func NewStudy(libs Libraries) *Study {
 	s := &Study{libs: libs}
-	for range libs {
+	for range libs.Sets {
 		s.sums = append(s.sums, make([][elBins][azBins]pageSum, len(Classes)))
 	}
 	return s
@@ -30,7 +32,9 @@ func NewStudy(libs Libraries) *Study {
 // the radar made of it stays out: a library must not teach itself.
 func (s *Stream) Stated(prior Evidence) []float64 { return s.said.Beliefs(prior).Class }
 
-const physicsLooks = 12 // looks that physics is worth, for one page
+// mostWorth is the most looks that a page counts for when it is taught again, so
+// that a library keeps learning when the radars or the traffic change.
+const mostWorth = 400
 
 // See takes one detection of an entity whose class is stated.
 func (s *Study) See(d *feed.Detection, course, doubt float64, class []float64, w float64) {
@@ -40,7 +44,7 @@ func (s *Study) See(d *feed.Detection, course, doubt float64, class []float64, w
 	}
 	lib := s.libs.For(d.HRR.Bandwidth)
 	n := 0
-	for s.libs[n] != lib {
+	for s.libs.Sets[n] != lib {
 		n++
 	}
 	clean, total := make([]float64, len(l.Sigma)), 0.0
@@ -65,16 +69,28 @@ func (s *Study) See(d *feed.Detection, course, doubt float64, class []float64, w
 	s.Seen += w
 }
 
+// worth is how many looks a page of the library counts for against new ones.
+func (s *Study) worth(p *Page) float64 {
+	w := s.libs.Info.Worth
+	if w <= 0 {
+		w = catalogueWorth
+	}
+	return min(w+p.Taught, mostWorth)
+}
+
 // Libraries mixes what was seen into what was assumed. A class that was seen
-// from some sides only is corrected on the others by its mean error, and one that
-// was never seen by the mean error of all: that takes out what the radar's
-// calibration gets wrong.
+// from some sides only is corrected on the others by its mean error. One that
+// was never seen is corrected by the mean error of the classes of its domain,
+// and the domains by that of all: that takes out what the radar's calibration
+// or the physics got wrong.
 func (s *Study) Libraries() Libraries {
-	var out Libraries
-	for n, lib := range s.libs {
+	var out []*Library
+	for n, lib := range s.libs.Sets {
 		o := &Library{Bandwidth: lib.Bandwidth, Pages: make([][elBins][azBins]Page, len(lib.Pages))}
 		off, weight := make([]float64, len(lib.Pages)), make([]float64, len(lib.Pages))
 		var all, classes float64
+		var dom, doms [4]float64
+		worth := make([]float64, len(lib.Pages)) // what the class's mean is worth, in looks
 		for c := range lib.Pages {
 			for e := range elBins {
 				for a := range azBins {
@@ -84,15 +100,29 @@ func (s *Study) Libraries() Libraries {
 					}
 				}
 			}
+			taught := 0.0
+			for e := range elBins {
+				for a := range azBins {
+					taught += lib.Pages[c][e][a].Taught
+				}
+			}
+			worth[c] = s.worth(&Page{Taught: taught})
+			p := worth[c]
 			if weight[c] > 0 {
-				w := weight[c] / (weight[c] + physicsLooks)
+				w := weight[c] / (weight[c] + p)
 				all += w * off[c] / weight[c]
 				classes += w
+				g := group(c)
+				dom[g] += w * off[c] / weight[c]
+				doms[g] += w
 			}
 		}
 		all /= classes + 2 // a few classes that need no correction, to be careful
+		for g := range dom {
+			dom[g] = (dom[g] + all) / (doms[g] + 1)
+		}
 		for c := range lib.Pages {
-			d := (off[c] + physicsLooks*all) / (weight[c] + physicsLooks)
+			d := (off[c] + worth[c]*dom[group(c)]) / (weight[c] + worth[c])
 			for e := range elBins {
 				for a := range azBins {
 					p := lib.Pages[c][e][a]
@@ -100,17 +130,18 @@ func (s *Study) Libraries() Libraries {
 						p.Mean += d
 					}
 					if q := &s.sums[n][c][e][a]; q.n > 0 {
-						t := physicsLooks + q.n
-						m := (physicsLooks*p.Mean + q.m) / t
-						v := (physicsLooks*(p.SD*p.SD+p.Mean*p.Mean)+q.m2)/t - m*m
-						p.Mean, p.SD, p.N = m, math.Sqrt(max(1, v)), p.N+q.n
+						w := s.worth(&p)
+						t := w + q.n
+						m := (w*p.Mean + q.m) / t
+						v := (w*(p.SD*p.SD+p.Mean*p.Mean)+q.m2)/t - m*m
+						p.Mean, p.SD, p.N, p.Taught = m, math.Sqrt(max(1, v)), p.N+q.n, p.Taught+q.n
 						sum := 0.0
 						for _, x := range q.shape {
 							sum += x
 						}
 						if sum > 0 {
 							for i := range p.Shape {
-								p.Shape[i] = float32((physicsLooks*float64(p.Shape[i]) + q.n*q.shape[i]/sum) / t)
+								p.Shape[i] = float32((w*float64(p.Shape[i]) + q.n*q.shape[i]/sum) / t)
 							}
 						}
 					}
@@ -120,7 +151,9 @@ func (s *Study) Libraries() Libraries {
 		}
 		out = append(out, o)
 	}
-	return out
+	info := s.libs.Info
+	return NewLibraries(out, LibraryInfo{Parent: info.ID, Origin: OriginTaught, Looks: info.Looks + s.Seen, Worth: info.Worth,
+		Note: fmt.Sprintf("taught by %.0f looks at entities that said what they are", s.Seen)})
 }
 
 // Wrong spoils libraries on purpose, to see how much depends on them: each class
@@ -133,8 +166,8 @@ func (l Libraries) Wrong(by float64, seed uint64) Libraries {
 	for c := range Classes {
 		bias[c], stretch[c] = by*r.NormFloat64()+by/2, math.Exp(0.04*by*r.NormFloat64())
 	}
-	var out Libraries
-	for _, lib := range l {
+	var out []*Library
+	for _, lib := range l.Sets {
 		o := &Library{Bandwidth: lib.Bandwidth, Pages: make([][elBins][azBins]Page, len(lib.Pages))}
 		for c := range lib.Pages {
 			wave := by / 2 * r.NormFloat64()
@@ -164,5 +197,6 @@ func (l Libraries) Wrong(by float64, seed uint64) Libraries {
 		}
 		out = append(out, o)
 	}
-	return out
+	return NewLibraries(out, LibraryInfo{Parent: l.Info.ID, Origin: OriginWrong, Looks: l.Info.Looks, Worth: l.Info.Worth,
+		Note: fmt.Sprintf("spoilt on purpose by %g dB, seed %d", by, seed)})
 }

@@ -1,0 +1,78 @@
+settings learned from    returns 1236, joins judged 13633
+  learned global                       horizon    0.0 h  threshold 0.439  (1705 gaps, 11463 joins)
+  learned domain:ground                horizon    0.0 h  threshold 0.354  (984 gaps, 6046 joins)
+  learned domain:maritime              horizon    0.0 h  threshold 0.602  (136 gaps, 916 joins)
+  learned domain:air                   horizon    0.0 h  threshold 0.623  (585 gaps, 4502 joins)
+  learned type:airliners               horizon    0.0 h  threshold 0.647  (567 gaps, 4285 joins)
+  learned type:cars                    horizon    0.0 h  threshold 0.460  (1 gaps, 52 joins)
+  learned type:heavy_vehicles          horizon    0.0 h  threshold 0.362  (980 gaps, 5936 joins)
+  learned type:large_ships             horizon    0.0 h  threshold 0.652  (34 gaps, 218 joins)
+  learned type:military_aircraft       horizon    0.0 h  threshold 0.631  (11 gaps, 120 joins)
+  learned type:small_aircraft          horizon    0.0 h  threshold 0.754  (15 gaps, 196 joins)
+  learned type:small_boats             horizon    0.0 h  threshold 0.646  (55 gaps, 410 joins)
+  learned type:warships                horizon    0.0 h  threshold 0.584  (38 gaps, 184 joins)
+  learned class:pickup                 horizon    0.0 h  threshold 0.504  (1 gaps, 42 joins)
+  learned class:box_truck              horizon    0.0 h  threshold 0.318  (173 gaps, 1189 joins)
+  learned class:tractor_trailer        horizon    0.0 h  threshold 0.349  (720 gaps, 4018 joins)
+  learned class:bus                    horizon    0.0 h  threshold 0.369  (87 gaps, 729 joins)
+  learned class:container_ship         horizon    0.0 h  threshold 0.579  (5 gaps, 49 joins)
+  learned class:tanker                 horizon    0.0 h  threshold 0.700  (2 gaps, 29 joins)
+  learned class:ferry                  horizon    0.0 h  threshold 0.588  (24 gaps, 136 joins)
+  learned class:fishing_boat           horizon    0.0 h  threshold 0.608  (55 gaps, 407 joins)
+  learned class:patrol_boat            horizon    0.0 h  threshold 0.593  (28 gaps, 131 joins)
+  learned class:frigate                horizon    0.0 h  threshold 0.558  (10 gaps, 53 joins)
+  learned class:airliner               horizon    0.0 h  threshold 0.631  (346 gaps, 2882 joins)
+  learned class:widebody               horizon    0.0 h  threshold 0.603  (177 gaps, 981 joins)
+  learned class:turboprop              horizon    0.0 h  threshold 0.687  (45 gaps, 422 joins)
+  learned class:business_jet           horizon    0.0 h  threshold 0.779  (9 gaps, 87 joins)
+  learned class:helicopter             horizon    0.0 h  threshold 0.740  (0 gaps, 30 joins)
+  learned class:transport              horizon    0.0 h  threshold 0.637  (11 gaps, 120 joins)
+  learned class:seaplane               horizon    0.0 h  threshold 0.654  (6 gaps, 79 joins)
+  IDs over time (hold 2, new 1, 92.2 IDs wait a round; tracker changed its mind: {TrackHours:0 Swaps:0 Doubts:0 Fragments:0 Starts:0 Withdrawn:0 Taken:0}; fusion saw {Taken:656 Withdrawn:3572 Late:3 Emptied:441})
+  public     1735 entities    6115 h: 10188 changes (3549 back), 1.666 per entity and hour, 4.83 IDs each (most 24), kept one 0.197;   4675 IDs, purity 0.862, impure 0.447; F1 over time 0.681, as issued 0.647
+  internal   1735 entities    6115 h: 17411 changes (1999 back), 2.847 per entity and hour, 9.88 IDs each (most 51), kept one 0.105;  13364 IDs, purity 0.906, impure 0.391; F1 over time 0.578, as issued 0.553
+  tracker    1735 entities    6115 h: 10468 changes (513 back), 1.712 per entity and hour, 6.74 IDs each (most 39), kept one 0.205;   9448 IDs, purity 0.915, impure 0.194; F1 over time 0.514, as issued 0.496
+  public IDs: 4426 new, 2311 splits (430 undone within the hour), 2907 merges (881 undone), 145 ended; 9.3 ms a round; saved, the registry of 6737 IDs takes 1328 kB
+tracker alone            F1 0.493  prec 0.515  rec 0.474  purity 0.921  whole 0.484  ids/entity 5.78  mixed 0.191  ids 9347  ents 1838  given 0.920
+                         F1 0.689  prec 0.715  rec 0.665  purity 0.897  whole 0.671  ids/entity 3.19  mixed 0.303  ids 4179  ents 1838  given 0.930  (1045 s)
+  pieces                 F1 0.440  prec 0.460  rec 0.422  purity 0.951  whole 0.423  ids/entity 6.66  mixed 0.113  ids 11105  ents 1838  given 0.917
+  air, reports            249 entities  15357 detections  F1 0.309 to 0.777  purity 0.968 to 0.934  ids/entity 5.66 to 1.77  known near 0.23 to 0.67
+  air, silent              95 entities   1972 detections  F1 0.484 to 0.473  purity 0.990 to 0.875  ids/entity 1.50 to 1.32  known near 0.08 to 0.13
+  cross-domain, reports     6 entities    443 detections  F1 0.309 to 0.450  purity 0.995 to 1.000  ids/entity 7.33 to 5.67  known near 0.28 to 0.56
+  cross-domain, silent     16 entities   2182 detections  F1 0.189 to 0.395  purity 0.992 to 0.977  ids/entity 13.75 to 6.31  known near 0.26 to 0.55
+  ground, reports         283 entities  39548 detections  F1 0.221 to 0.607  purity 0.981 to 0.950  ids/entity 11.27 to 4.64  known near 0.25 to 0.79
+  ground, silent          751 entities  46501 detections  F1 0.215 to 0.337  purity 0.868 to 0.804  ids/entity 6.25 to 4.27  known near 0.14 to 0.28
+  maritime, reports       351 entities  63188 detections  F1 0.887 to 0.960  purity 0.952 to 0.980  ids/entity 1.65 to 1.30  known near 0.84 to 0.98
+  maritime, silent         87 entities   6531 detections  F1 0.688 to 0.870  purity 0.952 to 0.948  ids/entity 2.28 to 1.52  known near 0.57 to 0.75
+  place, all               tracker {Minutes:786830 Covered:0.6389181907146397 Near:0.3301793271735953 Median:502.5090891961458 P90:23082.508477322175}
+                           fused   {Minutes:786830 Covered:0.8442992768450618 Near:0.5818728314883774 Median:116.39514978756067 P90:17858.40593029699}
+  class                    tracker {N:0 Top:0 Log:0 Size:0}
+                           fused   {N:161124 Top:0.9555063181152404 Log:-0.22004699056993934 Size:0.06082105466827748}
+  back after  0.0 h        9910,  7510 joined again;  8454 joins,  7648 right
+  back after  0.5 h         715,   202 joined again;   353 joins,   209 right
+  back after  1.0 h         895,   263 joined again;   439 joins,   314 right
+  back after  2.0 h         505,    73 joined again;   125 joins,    85 right
+  back after  4.0 h         207,    19 joined again;    51 joins,    29 right
+  back after  8.0 h          28,     2 joined again;     4 joins,     4 right
+  remembered 2486 entities
+  signals {All:16721 Given:6046 Right:5433}  loose detections {All:227522 Given:2386 Right:1858}
+  chances []
+  copied_id          0 told it,    0 found (median 0.0 h after);    0 findings,    0 right
+  false_position     0 told it,    0 found (median 0.0 h after);    4 findings,    0 right
+  false_type         0 told it,    0 found (median 0.0 h after);    2 findings,    0 right
+  id_change          0 told it,    0 found (median 0.0 h after);    0 findings,    0 right
+  trust classification class         0.900
+  trust mti position                 0.990
+  trust self_reports class           0.988
+  trust self_reports identity        0.996
+  trust self_reports position        0.962
+  trust signals class                1.000
+  classifier classification/ATR-SAR       says 1.00, estimated right 0.93, truly 0.95 (1 judged, by map[report:1]; 0 blamed, 0 credited wrongly)
+  classifier signals/SIGLOC-A-01          says 0.85, estimated right 0.99, truly - (300 judged, by map[radar:321]; 0 blamed, 0 credited wrongly)
+  classifier signals/SIGLOC-A-02          says 0.85, estimated right 0.98, truly - (300 judged, by map[radar:1443]; 0 blamed, 0 credited wrongly)
+  classifier signals/SIGLOC-A-03          says 0.86, estimated right 0.98, truly - (300 judged, by map[radar:472]; 0 blamed, 0 credited wrongly)
+  classifier signals/SIGQUAD-A-01         says 0.88, estimated right 0.95, truly - (300 judged, by map[radar:526]; 0 blamed, 0 credited wrongly)
+  classifier signals/SIGQUAD-A-02         says 0.87, estimated right 0.95, truly - (300 judged, by map[radar:576]; 0 blamed, 0 credited wrongly)
+  reports joined to radar of their own sender 690 of 724
+  changes, tracker       26.70 swaps and 53.11 breaks for each 1000 detections; 998 entities swapped, 1326 broken
+  changes, fused         29.52 swaps and 27.95 breaks for each 1000 detections; 1030 entities swapped, 1253 broken

@@ -42,10 +42,12 @@ jobs:
           . ./.env.dev
           go run ./cmd/fusion record -run runs/demo -o /tmp/run.gob.zst
           LAB_RUN=/tmp/run.gob.zst go test ./internal/fusion/lab -run TestFusionHelps -v
-      - name: The library must follow from the simulator's signatures
+      - name: The simulator's library must follow from the simulator's signatures
         run: |
           (cd ../multi-int-sim && go build -o /tmp/sim ./cmd/sim)
-          /tmp/sim looks | go run ./cmd/fusion library -o /tmp/physics.gob.zst
-          cmp /tmp/physics.gob.zst internal/fusion/physics.gob.zst
+          /tmp/sim looks | go run ./cmd/fusion library -i - -o /tmp/simulator.lib
+          # A library's ID is a sum of its numbers; the file also says when it was made.
+          id() { sed -n 2p "$1" | grep -o '"id":"[^"]*"'; }
+          test "$(id /tmp/simulator.lib)" = "$(id internal/fusion/libraries/simulator.lib)"
       - if: failure()
         run: docker compose --profile fusion ps -a && docker compose --profile fusion logs --tail 40

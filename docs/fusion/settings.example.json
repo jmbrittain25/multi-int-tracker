@@ -1,0 +1,30 @@
+{
+  "global": {
+    "horizon": "12h",
+    "match_threshold": 0.5,
+    "confidence": 0.8,
+    "by_address": true
+  },
+  "domains": {
+    "air": {"horizon": "2h"},
+    "maritime": {"horizon": "2d"}
+  },
+  "types": {
+    "small_boats": {"match_threshold": 0.7, "confidence": 0.9}
+  },
+  "classes": {
+    "fast_boat": {"horizon": "6h", "match_threshold": 0.8}
+  },
+  "window": {"late": "6h", "every": "1h"},
+  "learn": {
+    "horizon_quantile": 0.99,
+    "precision": 0.5,
+    "prior_samples": 30,
+    "least_samples": 20,
+    "half_life": "7d",
+    "settle": "2h",
+    "every": "1h",
+    "horizon_range": ["30m", "7d"],
+    "threshold_range": [0.1, 0.9]
+  }
+}

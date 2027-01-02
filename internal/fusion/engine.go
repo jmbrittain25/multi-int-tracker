@@ -23,8 +23,10 @@ type Config struct {
 	// Draws is how many sweeps of the sampler each round makes.
 	Draws int
 	Seed  uint64
-	// Forget is how long an entity without a sign is remembered, in seconds. One
-	// that reports itself is known by its address for ever.
+	// Settings say how things are joined, by level; nil means the defaults.
+	Settings *Settings
+	// Forget, if above zero, is the global horizon in seconds, as if a person
+	// had set it in Settings: how long an entity without a sign can come back.
 	Forget float64
 	// Trace, if set, hears how much each round has to do.
 	Trace func(pieces, nodes, streams int)
@@ -41,10 +43,12 @@ type Config struct {
 	Trust bool
 	// Before is what was learned of sources before, if anything.
 	Before *TrustState
+	// Tuned is what was learned of settings before, if anything.
+	Tuned *SettingsState
 }
 
 func DefaultConfig() Config {
-	return Config{Uses: Uses{true, true, true, true}, Cut: DefaultCut, Every: 300, Draws: 2, Seed: 1, Forget: 12 * 3600}
+	return Config{Uses: Uses{true, true, true, true}, Cut: DefaultCut, Every: 300, Draws: 2, Seed: 1}
 }
 
 // Engine is the fusion layer. Give it files and track points in the order in
@@ -69,6 +73,12 @@ type Engine struct {
 	rnd     *rand.Rand
 	hook    *hook    // nil unless the tracker asks for scores
 	check   *Checker // nil unless feeds are trusted no further than they agree
+	tuner   *Tuner   // nil unless settings are learned
+	slideAt float64  // when the window moves next
+	slept   int      // entities that left the working set
+	teach   *Study   // nil unless entities that say what they are teach the library
+	// IDs gives the entities public IDs after every round.
+	IDs *Registry
 }
 
 // Advise makes ready for Score.
@@ -82,16 +92,16 @@ const again = 3600
 
 func NewEngine(cfg Config, l *Learned, libs Libraries) *Engine {
 	g := NewGraph(l, cfg.Uses)
-	if cfg.Forget > 0 {
-		g.Forget = cfg.Forget
-	}
+	g.Library = libs.ID()
 	e := &Engine{Config: cfg, Learned: l, Libs: libs, Graph: g, cutter: NewCutter(cfg.Cut, l.Gate),
 		changed: map[*Piece]bool{}, nodes: map[*Piece]*Node{}, lastOf: map[string]*Node{}, reports: map[string][]*feed.Report{},
-		rnd: rand.New(rand.NewPCG(cfg.Seed, 99))}
+		rnd: rand.New(rand.NewPCG(cfg.Seed, 99)), IDs: NewRegistry("E")}
 	if cfg.Trust {
 		e.check = NewChecker(cfg.Before)
 		g.warn = e.check.Warnings
 	}
+	e.configure()
+	e.IDs.Horizon = g.HorizonOf // each entity's own horizon, from the settings
 	return e
 }
 
@@ -110,7 +120,7 @@ func (e *Engine) Findings() []feed.Finding {
 // entityOf is the entity that a stream of reports is part of.
 func (e *Engine) entityOf(stream string) string {
 	if s := e.Graph.Streams[stream]; s != nil && s.ent != nil {
-		return s.ent.ID
+		return e.IDs.IDOf(s.ent)
 	}
 	return ""
 }
@@ -143,6 +153,10 @@ func (e *Engine) Add(v any) {
 	case *feed.TrackPoint:
 		e.Advance(float64(v.Issued) / 1000)
 		for _, p := range e.cutter.Track(v) {
+			if len(p.Hits) == 0 {
+				e.drop(p) // the tracker took all its detections back
+				continue
+			}
 			e.changed[p] = true
 			if e.hook != nil {
 				e.hook.follow(e, p)
@@ -228,12 +242,16 @@ func (e *Engine) Round() {
 	for p := range e.changed {
 		pieces = append(pieces, p)
 	}
+	pieces = e.dropEmpty(pieces)
 	sortPieces(pieces)
 	clear(e.changed)
 	parallel(len(pieces), func(i int) { pieces[i].Finish(e.Libs, e.Learned.Tune) })
 	var fresh []*Node
 	for _, p := range pieces {
 		if p.done {
+			if e.teach != nil {
+				e.teachPiece(p)
+			}
 			p.release()
 		}
 		n := e.nodes[p]
@@ -251,6 +269,7 @@ func (e *Engine) Round() {
 		if n.ent == nil {
 			g.Add(n)
 		}
+		n.moved()
 		clear(n.fits)
 		n.ent.touch()
 		fresh = append(fresh, n)
@@ -279,6 +298,7 @@ func (e *Engine) Round() {
 		}
 		return
 	}
+	g.Resettle()
 	g.Connect(fresh)
 	var redo []*Node     // to be thought over because trust changed
 	var doubts []*Stream // streams whose place in the graph may change with it
@@ -409,6 +429,8 @@ func (e *Engine) Round() {
 	if e.check != nil {
 		e.check.note(g)
 	}
+	e.keepUp()
+	e.IDs.Update(g)
 	if e.Told != nil {
 		e.Told()
 	}

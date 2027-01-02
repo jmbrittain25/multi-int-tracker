@@ -30,6 +30,7 @@ from 1 s to 2 min.
 - [The scenarios](#the-scenarios)
 - [Finding liars](#finding-liars)
 - [What trust learned](#what-trust-learned)
+- [Two faults, fixed](#two-faults-fixed)
 - [Classifiers and sensor offsets](#classifiers-and-sensor-offsets)
 - [Tracking with bad data](#tracking-with-bad-data)
 - [Late feeds](#late-feeds)
@@ -40,7 +41,7 @@ from 1 s to 2 min.
 
 ## How the checks work
 
-Code: `internal/fusion/check.go`, `trust.go`, `trusted.go`, `offsets.go`, `radar.go`.
+Code: `internal/fusion/check.go`, `trust.go`, `trusted.go`, `images.go`, `offsets.go`, `radar.go`.
 
 **Radar is the measure.** A radar return comes from something that is there, and nothing can
 choose not to make one. Every other claim is held against the radar's *pieces*: stretches of
@@ -63,9 +64,34 @@ feed is one minus that share.
 | Changed address | A new address starts where an old one stopped, moving the same way, on the same radar track or with the same rare hull size. |
 | False type | The kind and size stated are held against what radar's looks at the pieces say, each part apart, and the worst counts. |
 
+**A change of address leaves a lasting mark.** Once a change is found, both addresses are doubted
+in identity at 0.9 or more, whatever the reports that follow say: they show only that the new
+address is used steadily, which a liar does too. The mark wears down only with radar that holds
+the thing from one of its reports to the next on the same track, which ties the reports to one
+thing. It halves with each 24 hours of such radar; time without radar does not count, and a gap
+between two reports counts for an hour at most. It does not fade otherwise and is kept from one
+run to the next. In the identity trust of the feed, a thing with two addresses counts once.
+
 Classifiers and signals are judged in a different way. The checks compare how sure a classifier
 says it is with how often it is right, and estimate a constant offset for each sensor. That
 offset comes from where its claims meet radar pieces.
+
+**A classifier is judged only by references that it had no part in** (code: `images.go`). Each
+thing in an image is paired with what was there at the time: a radar piece, or a sender whose
+reports put it there (between two reports at rest at one place, or one report close in time). It
+is paired only when each is the only one near enough to be the other. The things of one image
+share the error of its geolocation: where two or more of them meet references at the same offset,
+that offset is taken to be the image's and is taken out. Otherwise the place is taken to be as far
+off as the images of that classifier have shown themselves to be (30 m on each axis before any
+image was measured), and a wider berth is kept. The reference is what radar's looks say of the
+piece (size, RCS and HRR, through the fusion's library) and what the sender states of its kind,
+but only if its word on its kind is trusted: doubted below 10 %, never seen to state another kind,
+and with no standing finding of a false type. A new sender starts from the share of false kinds
+in its feed, so where many lie, only senders that radar bore out are references. The classifier
+is right if its class is among those that the reference cannot tell apart, and wrong if the
+reference all but rules it out. Where the reference is not sure of a few classes, nothing is
+judged: a classifier that disagrees with a doubted sender, where radar cannot tell, is neither
+blamed nor credited.
 
 **What trust does in the fusion.** A stream of self reports whose places are doubted (above 0.9)
 matches nothing until the doubt falls below 0.5 again. Above 0.5, its places are made less sure.
@@ -146,17 +172,70 @@ All findings, kinds and scenarios are in the [tables](#tables) below.
 | classifiers | 0.958 | 0.995 | 0.983 | **0.651** | 0.961 |
 | offsets | 0.957 | 0.995 | 0.981 | *0.743* | 1.000 |
 
-Each claim falls where its lie is told, and the others stay where they were. There are two
-faults:
+Each claim falls where its lie is told, and the others stay where they were. This table is of
+the first version of the checks, which had two faults. Both are fixed now; the four scenarios that
+show them were run again, see [two faults, fixed](#two-faults-fixed).
 
-- **Changed addresses leave no mark on trust in identity** (ic20: 0.994). A change counts against
-  the new address once, when it is found, and the steady reports that follow under that address
-  earn the trust back within the run.
-- **The classifier is blamed for what others did** (in italics). Its answers are held against a
-  self report nearby, when there is one, before radar. So false types in reports lower its
-  trust from 0.866 to 0.774, though it is as good as ever. In *offsets*, misplaced images pair
-  with the wrong report or piece, and its trust falls to 0.743. The truth is 0.91 in both. See
-  [next steps](#next-steps).
+- **Changed addresses left no mark on trust in identity** (ic20: 0.994). A change counted against
+  the new address once, when it was found, and the steady reports that followed under that
+  address earned the trust back within the run. Now: 0.953.
+- **The classifier was blamed for what others did** (in italics). Its answers were held against
+  a self report nearby, when there was one, before radar. So false types in reports lowered its
+  trust from 0.866 to 0.774, though it was as good as ever. In *offsets*, misplaced images paired
+  with the wrong report or piece, and its trust fell to 0.743. The truth is 0.91 in both. Now:
+  0.958 on clean data, 0.871 with false types, 0.960 with offsets.
+
+## Two faults, fixed
+
+Run again with the same recordings (4 hours, seed 3); the first version, run again on them, gives
+the published numbers to the last digit. How the checks work now is
+[above](#how-the-checks-work).
+
+| Scenario | Classifier trust, before → after | Optical classifier judged, before → after | of them wrongly blamed | wrongly credited | Estimated right, before → after | Truly right, all of its answers |
+|---|---|---|---|---|---|---|
+| clean | 0.866 → 0.958 | 32 → 9 | 3 → 0 | 0 → 0 | 0.88 → 0.98 | 0.91 |
+| ft20, false types | *0.774* → 0.871 | 25 → 6 | 6 → 1 | 0 → 0 | 0.77 → 0.85 | 0.91 |
+| ic20, changed addresses | 0.866 → 0.958 | 32 → 9 | 3 → 0 | 0 → 0 | 0.88 → 0.98 | 0.91 |
+| offsets | *0.743* → 0.960 | 23 → 8 | 6 → 0 | 0 → 0 | 0.71 → 0.98 | 0.91 |
+
+![How the optical classifier was judged, before and after](plots/classifier.png)
+
+The radar-imaging classifier was judged 7 times before and 3 or 4 times after; before, 3 of the
+7 on clean data were wrongly blamed, after none was.
+
+| Scenario | Identity trust of self reports, before → after | Changed addresses found | Fused F1 with trust, before → after | without trust |
+|---|---|---|---|---|
+| clean | 0.995 → 0.995 | no findings | 0.726 → 0.726 | 0.723 |
+| ft20 | 0.995 → 0.995 | no findings | 0.726 → 0.729 | 0.721 |
+| ic20 | 0.994 → **0.953** | 39 of 107, all right, as before | 0.723 → 0.722 | 0.722 |
+| offsets | 0.995 → 0.995 | no findings | 0.691 → 0.692 | 0.685 |
+
+![Trust in the addresses of self reports during ic20, before and after](plots/identity.png)
+
+- **No judgment was wrong against the truth after the fix, but one,** in 47 judgments over the
+  four runs (ft20: one optical answer judged wrong that was right). Before, 6 of 39 were wrong on
+  clean data, 9 of 32 with false types and 6 of 23 with offsets.
+- **Far fewer answers are judged:** 13 instead of 39 on clean data. Most things in the images are
+  parked, so radar's moving-target pieces rarely have them; a thing is paired only when nothing
+  else is near enough to be it; and an image is held against senders only where their word on
+  their kind is trusted. The answers judged are those that the classifier was 99.8 % sure of on
+  average, against 96.6 % over all of its answers. Its mistakes are mostly pickups taken for cars
+  (10 of 14 on clean data), likely among other vehicles, where a thing is seldom alone enough to
+  be paired. So the estimate (0.98) is right for what was judged, and higher than the truth over
+  all of its answers (0.91). The
+  estimate now stays where it was when reports lie and when sensors are off, which is what the
+  fix was for; with 6 to 13 judgments a run, it moves by 0.1 with one judgment.
+- **With fewer than 20 judgments, the fusion uses the classifier as it is.** Its probabilities are
+  softened only after 20 judgments that show it overconfident. In 4 hours the new checks do not
+  reach that, so the *classifiers* scenario (overconfident and often wrong) was not run again; it
+  would likely not be caught in 4 hours now.
+- **A change of address now stays in the trust of the feed.** It is found in 36 % of cases, as
+  before; where it is found, both addresses stay doubted at 0.9 or more for the rest of the run.
+  The identity trust of the feed falls from 0.98 to 0.92 in the first hour of changes and comes
+  back to 0.95 as more honest senders are counted, not because the liars are believed again.
+- **Nothing else moved beyond noise.** Fused F1 changed by −0.001 to +0.002, the findings of
+  false positions, false types and changed addresses are the same, and there are no new false
+  alarms on clean data. Without trust nothing changes, since the checks are then off.
 
 ## Classifiers and sensor offsets
 
@@ -290,7 +369,11 @@ on with another thing for 3 looks in a row.*
 
 - **One run of 4 hours, one seed.** Learning that takes days is not seen. Differences of up to
   about 0.006 F1 are within noise.
-- **Trust carried from one run to the next** was not studied. Every scenario starts fresh.
+- **Trust carried from one run to the next** was not studied. Every scenario starts fresh. The
+  marks of changed addresses are kept in the saved trust, which a test checks.
+- **The rule that a sender which ever stated another kind is no reference** works so well here
+  because the simulator's liars begin to lie after the first hour: 125 of 160 with false types
+  state their true kind first. A liar that lies from its first report is caught only by radar.
 - **The tracker is the stand-in.** The fusion works beside any tracker that lists its detections.
   The revisit numbers are for this tracker, and a real one would differ most at fast revisit.
 - **The lies are the simulator's four kinds,** told by entities chosen at random. A liar who
@@ -299,10 +382,11 @@ on with another thing for 3 looks in a row.*
 
 ## Next steps
 
-1. **Judge classifiers against radar and trusted reports only.** Skip reports whose kind is
-   doubted, so that lying reports do not lower a good classifier's trust.
-2. **Let a changed address leave a lasting mark** on the identity trust of the source and feed,
-   instead of letting the reports that follow earn it back.
+1. **Judge more of the classifier's words,** without judging them worse: take radar pieces that
+   end where a thing is parked (it drove there and stopped) as references, and give the fusion the
+   measured shift of each image, not only the checks.
+2. **Find more changes of address.** Only those linked by one radar track or a rare hull are
+   found (36 %). A change while nothing tracks the thing looks like a new sender.
 3. **Estimate imagery offsets** from more images, or over a longer run.
 4. **Run the study over 24 hours and three seeds** to tighten the small differences, and once
    more starting from saved trust.
@@ -328,6 +412,18 @@ scripts/studies/plots.py --robustness docs/studies/results/robustness \
 On a 4-core machine the robustness study took 80 minutes and the revisit study 35. Both go on
 where they stopped. `STUDY_S3_DATA` names the bucket's folder, if it is on the same machine, so
 that runs are deleted once recorded.
+
+The section on the two fixed faults compares two folders of results, of the first version of the
+checks and of this one, on the scenarios clean, ft20, ic20 and offsets:
+
+```sh
+scripts/studies/robustness.py --sim /tmp/sim --fusion /tmp/fusion --work /tmp/fixed --jobs 1 \
+    --only clean,ft20,ic20,offsets
+scripts/studies/fixes.py --before <results of the first version> --after /tmp/fixed/results \
+    --out docs/studies/plots
+```
+
+The other tables and figures of this report are of the first version.
 
 ## Tables
 

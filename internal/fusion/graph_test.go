@@ -106,7 +106,11 @@ func TestGateFlagsNoise(t *testing.T) {
 func TestForgets(t *testing.T) {
 	for hours, joined := range map[float64]bool{0.2: false, 12: true} {
 		g := NewGraph(Trained(), Uses{true, true, true, true})
-		g.Forget = hours * 3600
+		s := DefaultSettings()
+		if err := s.SetHorizon(hours * 3600); err != nil {
+			t.Fatal(err)
+		}
+		g.Configure(s)
 		a, b := seen("a", 25, 33.5, 7, 3, 10000, 12000, 180), seen("b", 25, 33.5, 7, 3, 13000, 15000, 185)
 		settleAll(g, append(scene(g), a, b), nil)
 		if (a.ent == b.ent) != joined {
