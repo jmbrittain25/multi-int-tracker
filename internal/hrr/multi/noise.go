@@ -100,10 +100,11 @@ var aloneNames = []string{"peak_snr", "log_inside", "flat", "log_outside", "log_
 // togetherNames name what a look says of being noise against the rest of its set.
 var togetherNames = []string{"extent_z", "profile_corr", "has_profile", "rcs_z", "has_rcs", "log_n"}
 
-// together compares look i with the rest of its set: its extent against the fitted
-// length and width at its aspect, its profile against the others near its aspect,
-// and its RCS against the others in the same geometry.
-func together(looks []Look, ts []Target, i int, f *fit, prof [][]float64) []float64 {
+// together compares look i with the rest of its set that look real by
+// themselves: its extent against the fitted length and width at its aspect, its
+// profile against the others near its aspect, and its RCS against the others in
+// the same geometry.
+func together(looks []Look, ts []Target, i int, f *fit, prof [][]float64, real []bool) []float64 {
 	l, t := &looks[i], &ts[i]
 	ez := 0.0
 	if t.OK && f != nil && f.ok {
@@ -117,7 +118,7 @@ func together(looks []Look, ts []Target, i int, f *fit, prof [][]float64) []floa
 	if prof != nil && prof[i] != nil {
 		best := -1.0
 		for j := range looks {
-			if j == i || prof[j] == nil || math.Abs(angleDiff(looks[i].Folded(), looks[j].Folded())) > 20 {
+			if j == i || !real[j] || prof[j] == nil || math.Abs(angleDiff(looks[i].Folded(), looks[j].Folded())) > 20 {
 				continue
 			}
 			best = max(best, corrShift(prof[i], prof[j], 3))
@@ -130,7 +131,7 @@ func together(looks []Look, ts []Target, i int, f *fit, prof [][]float64) []floa
 	var d, w float64
 	k := geoBin(l)
 	for j := range looks {
-		if j == i || geoBin(&looks[j]) != k {
+		if j == i || !real[j] || geoBin(&looks[j]) != k {
 			continue
 		}
 		d += looks[j].RCS

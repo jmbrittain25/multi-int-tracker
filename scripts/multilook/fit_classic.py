@@ -9,6 +9,9 @@ seed 3. Nothing here is fit on seed 7.
       Logistic models of noise (from a run of `fusion multilook -features
       -inject R`) and of same entity (from a run with -features and no
       injection) for extractor NAME (single or classic), merged into OUT.json.
+  noise FEATURES_NOISE.npz NAME OUT.json NOTE
+      Only the noise model of NAME, from another run, such as one of a recording
+      with richer noise (n0.1s3: seed 3 with noise at a tenth of detections).
 """
 import json
 import sys
@@ -127,7 +130,7 @@ def models(fnoise, fpairs, groups, name, out):
     a = np.load(fnoise, allow_pickle=False)
     X, y = a["look_feat"].astype(float), a["look_noise"].astype(bool)
     # One look of each row and kind; rows added to many groups count once each time.
-    o["noise_" + name] = logit(X, y, NOISE_NAMES[name], f"seed 3, {len(y)} looks in groups, {int(y.sum())} of them false alarms added to groups")
+    o["noise_" + name] = logit(X, y, NOISE_NAMES[name], f"seed 3, {len(y)} looks in groups, {int(y.sum())} false alarms, put in groups by the tracker or added to them")
     b = np.load(fpairs, allow_pickle=False)
     g = np.load(groups, allow_pickle=False)
     P, s = b["pair_feat"].astype(float), g["p_same"].astype(bool)
@@ -138,10 +141,25 @@ def models(fnoise, fpairs, groups, name, out):
         print(k, dict(zip(o[k]["names"], o[k]["coef"])), "bias", o[k]["bias"])
 
 
+def noise(fnoise, name, out, note):
+    """Only the noise model of NAME, from another run (say of richer noise)."""
+    try:
+        o = json.load(open(out))
+    except (OSError, ValueError):
+        o = {}
+    a = np.load(fnoise, allow_pickle=False)
+    X, y = a["look_feat"].astype(float), a["look_noise"].astype(bool)
+    o["noise_" + name] = logit(X, y, NOISE_NAMES[name], f"{note}: {len(y)} looks in groups, {int(y.sum())} false alarms")
+    json.dump(o, open(out, "w"), indent=1)
+    print("noise_" + name, dict(zip(o["noise_" + name]["names"], o["noise_" + name]["coef"])), "bias", o["noise_" + name]["bias"])
+
+
 if __name__ == "__main__":
     if sys.argv[1] == "rcs":
         rcs(sys.argv[2], sys.argv[3])
     elif sys.argv[1] == "models":
         models(*sys.argv[2:7])
+    elif sys.argv[1] == "noise":
+        noise(*sys.argv[2:6])
     else:
         print(__doc__)

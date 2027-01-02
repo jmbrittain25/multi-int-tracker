@@ -7,6 +7,7 @@ them to a folder of its own. The tracker does not have to change.
 - [REPORT.md](REPORT.md): the design, why it is so, what it achieves, and what it does not.
 - [../studies/ROBUSTNESS.md](../studies/ROBUSTNESS.md): how the feeds are checked against radar and
   trusted, and how tracking holds up under false self reports, late feeds and radar revisit times.
+- [MULTILOOK-CLASSIC.md](MULTILOOK-CLASSIC.md): classic extractors that read many radar looks of one entity together, and the harness that compares extractors.
 - [LIBRARY.md](LIBRARY.md): the library of radar signatures, its file, its versions, how it learns, and how
   optimistic the results with the simulator's own library were.
 - [TRADE.md](TRADE.md): the trade study of features on the hot path of the tracker.
