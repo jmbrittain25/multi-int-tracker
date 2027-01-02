@@ -39,6 +39,7 @@ func hotpath(fs *flag.FlagSet, args []string) error {
 	trainFrom := fs.Float64("train-from", 0, "hours into the training recording to start at")
 	trainHours := fs.Float64("train-hours", 2, "hours of the training recording to fit on")
 	budget := fs.Duration("budget", 0, "stop the replay after this long on the wall clock (0: never)")
+	keepTrue := fs.Float64("keep-true", 0, "set the threshold so that this share of the true detections of the training recording pass (drop and hybrid; 0: -threshold)")
 	var multi mht.Config
 	multi.Flags(fs, "mht-")
 	fs.Parse(args)
@@ -60,7 +61,7 @@ func hotpath(fs *flag.FlagSet, args []string) error {
 	var model any
 	if *scorer != "none" {
 		tr := r
-		if slices.Contains(lab.Fitted, *scorer) {
+		if slices.Contains(lab.Fitted, *scorer) || *keepTrue > 0 && *scorer != "oracle" {
 			if tr, err = trainingSet(*train, *in, *trainFrom, *trainHours); err != nil {
 				return err
 			}
@@ -74,6 +75,10 @@ func hotpath(fs *flag.FlagSet, args []string) error {
 		}
 		model = m
 		h.Gate = &noisegate.Gate{Scorer: s, Policy: *policy, Threshold: *threshold, Prior: *prior, Most: *most, Here: *here}
+		if *keepTrue > 0 && *scorer != "oracle" {
+			h.Gate.Threshold = lab.KeepTrue(s, tr, *keepTrue)
+			fmt.Fprintf(os.Stderr, "threshold %g lets %g of the true detections of the training set pass\n", h.Gate.Threshold, *keepTrue)
+		}
 	}
 	res, err := r.HotPath(h)
 	if err != nil {

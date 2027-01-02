@@ -2,6 +2,7 @@ package lab
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/jmbrittain25/multi-int-tracker/internal/feed"
@@ -100,4 +101,21 @@ func (s *logistic) Name() string                  { return "logistic" }
 func (s *logistic) Prior(*feed.Detection) float64 { return s.prior }
 func (s *logistic) Prob(d *feed.Detection) float64 {
 	return s.m.Prob(fusion.GateFeatures(d, fusion.NewHit(d).Water))
+}
+
+// KeepTrue gives the threshold on a scorer's probability below which a share
+// keep of the true detections of r lie: an operating point chosen on training
+// data, the same for every ratio of noise.
+func KeepTrue(s gate.Scorer, r *Recording, keep float64) float64 {
+	var p []float64
+	for i := range r.Items {
+		if d := r.Items[i].Detection; d != nil && len(r.Items[i].Entities) > 0 {
+			p = append(p, s.Prob(d))
+		}
+	}
+	if len(p) == 0 {
+		return 0.5
+	}
+	slices.Sort(p)
+	return p[min(len(p)-1, int(keep*float64(len(p))))]
 }

@@ -15,7 +15,7 @@ import (
 // so that runs repeat. It is for studies only: what a gate of that quality
 // would be worth.
 type Oracle struct {
-	IsNoise func(d *feed.Detection) bool // the truth
+	IsNoise func(d *feed.Detection) bool `json:"-"` // the truth
 	Catch   float64
 	Lose    float64
 	Seed    uint64
