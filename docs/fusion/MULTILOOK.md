@@ -92,3 +92,48 @@ twice as many real detections: the fit matters.
 
 Cost of the join term (stub, weight 1): 126 million terms asked in 72 rounds, 1.7 million a
 round; 96.6 % were known already, 4 million calls of Same in all.
+
+## At one false alarm for each true detection (n1s7, the newest noise)
+
+Weights fitted on n1s3 (the same rate, seed 3). There the classic `NoiseProb` made the
+truth less likely at every share, so its share is 0; what is fitted is a scale (0.4) and a
+bias (+0.55) that set right the gate, which was taught the old kinds of noise and is often
+sure and wrong on the new ones. The classic extractor was calibrated on dev3, also with the
+old noise.
+
+| | off | classic |
+|---|---|---|
+| identity F1 | 0.634 | 0.632 |
+| purity | 0.900 | 0.887 |
+| class right | 0.750 | 0.896 |
+| median length error | 15.3 % | 8.3 % |
+| false alarms among detections in pieces | 6,596 of 97,955 | the same |
+| flags in pieces: precision, recall | 0.760, 0.090 | 0.585, 0.130 |
+| flags on all detections: precision, recall | 0.991, 0.342 | 0.979, 0.344 |
+
+- The MHT keeps 94 % of the false alarms out of its tracks; of all of them the gate
+  flags only a third (recall 0.34). The gate should be taught the new noise first
+  (`fusion learn -gate-only` on n1s3); reading looks together adds nothing to it yet.
+- Class and length gain as much as on dev7: the noise in the pieces does not hurt them.
+- In that run hits of long pieces beyond the 128 that are read kept the gate's own scale
+  (fixed since, 68911cd), so the flags in pieces mixed two scales.
+
+## Cost
+
+Measured on a machine shared with other jobs (load 10 to 25), GOMAXPROCS=2, so only the
+time spent inside the reading of sets is exact; wall times are not comparable between runs.
+
+| | sets of pieces | sets of entities | time reading sets, 6 h | per round (72) |
+|---|---|---|---|---|
+| stub | 35,200 of 26.8 looks | 25,379 | 14 s | 0.2 s |
+| classic | 35,200 | 25,588 | 445 s | 6.2 s |
+| learned | 35,200 | 26,044 | 817 s | 11.3 s |
+
+Summed over processors. The join term: about 1.7 million terms a round, 97 % already known,
+4 to 5 million calls of `Same` in 6 hours. The stub's `Same` takes about 50 ns and its
+`Summarize` 31 µs for 26 looks (BenchmarkSame, BenchmarkSummarize); those of the others
+were not timed alone. Memory: about 0.5 GB more than off at 2.1 GB (the kept looks and the power of the
+looks of open pieces).
+
+The MHT itself took 51 to 84 s for 6 h of dev3 and 184 to 252 s for 6 h of n1s3: three
+times as long at ratio 1, under the same kind of load.
