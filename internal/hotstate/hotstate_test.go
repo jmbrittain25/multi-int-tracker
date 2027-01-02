@@ -137,9 +137,12 @@ func TestHarsh(t *testing.T) {
 	if near > 2.5 || far < 4.5 {
 		t.Errorf("differences 1 degree apart %.2f dB, 30 apart %.2f dB", near, far)
 	}
-	d := &feed.Detection{Header: feed.Header{ID: "x", Sensor: "MTI-2"}, RCS: 10, HRR: feed.HRR{Profile: []float32{1, 2}}}
+	// The echo far above noise moves with RCS; noise moves only with the
+	// calibration, as its stated level does.
+	d := &feed.Detection{Header: feed.Header{ID: "x", Sensor: "MTI-2"}, RCS: 10, HRR: feed.HRR{Noise: -20, Profile: []float32{-20, 30}}}
 	v := h.Apply(d, "e1", 10, 20)
-	if math.Abs(d.RCS-10-v) > 1e-9 || math.Abs(float64(d.HRR.Profile[1])-2-v) > 1e-4 {
-		t.Errorf("RCS and profile moved apart: %v %v by %v", d.RCS, d.HRR.Profile, v)
+	cal := float64(d.HRR.Noise) + 20
+	if math.Abs(d.RCS-10-v) > 1e-9 || math.Abs(float64(d.HRR.Profile[1])-30-v) > 1e-3 || math.Abs(float64(d.HRR.Profile[0])+20-cal) > 1e-3 {
+		t.Errorf("RCS and profile moved apart: %v %v by %v, calibration %v", d.RCS, d.HRR.Profile, v, cal)
 	}
 }

@@ -14,8 +14,9 @@ import (
 // study only. The simulator's RCS is a band average over the whole profile,
 // and with 150 to 600 MHz of bandwidth that average is much steadier than what
 // published measurements of ships and vehicles show from look to look. Harsh
-// adds three things on top, in dB, to d.RCS and to every bin of the profile
-// alike, so that RCS and HRR stay consistent with each other:
+// adds three things on top, in dB, to d.RCS and to the profile, so that RCS and
+// HRR stay consistent with each other (the first two scale the target's echo
+// above noise, the last the whole profile with its noise level):
 //
 //   - for each entity, a random smooth function of the side it is seen from and
 //     of the grazing angle (flashes and nulls that the simulator's parts do not
@@ -104,36 +105,52 @@ func (h *Harsh) waves(entity string) []wave {
 // detection) at a side seen of az degrees (0 to 360, from the bow to the right)
 // and the grazing angle el, from the satellite sat, for the detection id.
 func (h *Harsh) Offset(entity string, az, el float64, sat, id string) float64 {
-	return h.offset(h.waves(entity), entity, az, el, sat, id)
+	t, c := h.offset(h.waves(entity), entity, az, el, sat, id)
+	return t + c
 }
 
-func (h *Harsh) offset(ws []wave, entity string, az, el float64, sat, id string) float64 {
-	v := 0.0
+func (h *Harsh) offset(ws []wave, entity string, az, el float64, sat, id string) (target, calibration float64) {
 	if entity != "" && h.Aspect > 0 {
 		s := 0.0
 		for _, w := range ws {
 			s += math.Cos(w.k*az + w.w*el + w.phase)
 		}
-		v += h.Aspect * math.Sqrt(2.0/terms) * s
-	}
-	if h.Satellite > 0 {
-		v += h.Satellite * rand.New(rand.NewPCG(h.Seed^0x5a7e11, hash(sat))).NormFloat64()
+		target += h.Aspect * math.Sqrt(2.0/terms) * s
 	}
 	if h.Looks > 0 {
 		r := rand.New(rand.NewPCG(h.Seed^0x100c5, hash(id)))
-		v += 10 * math.Log10(gamma(r, h.Looks/2)/(h.Looks/2))
+		target += 10 * math.Log10(gamma(r, h.Looks/2)/(h.Looks/2))
 	}
-	return v
+	if h.Satellite > 0 {
+		calibration = h.Satellite * rand.New(rand.NewPCG(h.Seed^0x5a7e11, hash(sat))).NormFloat64()
+	}
+	return target, calibration
 }
 
-// Apply shifts the RCS and the profile of a detection by what Offset gives.
+// Apply changes a detection by what Offset gives, and returns that.
 func (h *Harsh) Apply(d *feed.Detection, entity string, az, el float64) float64 {
-	v := h.Offset(entity, az, el, d.Sensor, d.ID)
-	d.RCS += v
-	for i := range d.HRR.Profile {
-		d.HRR.Profile[i] += float32(v)
+	t, c := h.offset(h.waves(entity), entity, az, el, d.Sensor, d.ID)
+	return apply(d, t, c)
+}
+
+// apply scales the echo of the target above the mean noise of a bin by target
+// dB, as a flash or a fade of the target does not change the receiver's noise,
+// and then the whole profile and its noise level by the calibration of the
+// satellite, which does. RCS moves by both, SNR by the first.
+func apply(d *feed.Detection, target, calibration float64) float64 {
+	d.RCS += target + calibration
+	d.SNR += target
+	noise := math.Pow(10, d.HRR.Noise/10)
+	g := math.Pow(10, target/10)
+	for i, v := range d.HRR.Profile {
+		p := math.Pow(10, float64(v)/10)
+		if p > noise {
+			p = noise + (p-noise)*g
+		}
+		d.HRR.Profile[i] = float32(10*math.Log10(p) + calibration)
 	}
-	return v
+	d.HRR.Noise += calibration
+	return target + calibration
 }
 
 // Applier keeps the functions of entities, for many detections.
@@ -150,12 +167,8 @@ func (a *Applier) Apply(d *feed.Detection, entity string, az, el float64) float6
 		ws = a.h.waves(entity)
 		a.ws[entity] = ws
 	}
-	v := a.h.offset(ws, entity, az, el, d.Sensor, d.ID)
-	d.RCS += v
-	for i := range d.HRR.Profile {
-		d.HRR.Profile[i] += float32(v)
-	}
-	return v
+	t, c := a.h.offset(ws, entity, az, el, d.Sensor, d.ID)
+	return apply(d, t, c)
 }
 
 // gamma draws from a gamma distribution of the given shape and scale 1
