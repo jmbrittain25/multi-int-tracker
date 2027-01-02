@@ -1156,6 +1156,18 @@ def noise_run(a, r):
         res[f"by_kind_left_at_{int(keep * 100)}%"] = {k: round(float(np.mean(p[kind == k] >= thr)), 3) for k in sorted(set(kind[nz]))}
     res["coef"] = dict(zip(NOISE_FEATS + ["ground", "maritime", "air"], [round(float(c), 2) for c in lr.coef_[0]]))
     out["logistic_single_look"] = res
+    # Several kinds of noise lie on both sides of real looks (too even, or too
+    # peaked), which a line cannot follow: boosted trees on the same features.
+    from sklearn.ensemble import HistGradientBoostingClassifier
+    w = np.where(real_tr[keep_tr], 0.5 / real_tr[keep_tr].mean(), 0.5 / (~real_tr[keep_tr]).mean())
+    hb = HistGradientBoostingClassifier(max_iter=200, learning_rate=0.1, random_state=0).fit(Xtr[keep_tr], real_tr[keep_tr], sample_weight=w)
+    p = hb.predict_proba(X)[:, 1]
+    res = {"auc": round(float(roc_auc_score(real[m], p[m])), 4)}
+    for keep in [0.99, 0.95]:
+        thr = np.quantile(p[real], 1 - keep)
+        res[f"noise_left_at_{int(keep * 100)}%_real_kept"] = round(float(np.mean(p[nz] >= thr)), 4)
+        res[f"by_kind_left_at_{int(keep * 100)}%"] = {k: round(float(np.mean(p[kind == k] >= thr)), 3) for k in sorted(set(kind[nz]))}
+    out["boosted_single_look"] = res
     # Fixed places that repeat: the same place in other passes, same bandwidth,
     # grazing within 5 degrees, against one real entity at matched geometry.
     alike = Alike(D)
@@ -1205,13 +1217,15 @@ def noise_run(a, r):
     sw = ~nz[A] & nz[B]
     A[sw], B[sw] = B[sw], A[sw]
     sh = {}
-    for k in sorted(set(kind[nz])) + ["real"]:
-        m = (kind[A] == k) & real[B] if k != "real" else real[A] & real[B] & (D["entity"][A] != D["entity"][B]) & (D["true_class"][A] == D["true_class"][B])
+    other = real[A] & real[B] & (D["entity"][A] != D["entity"][B])
+    refs = {"real, other entity": other, "real, other entity of the class": other & (D["true_class"][A] == D["true_class"][B])}
+    for k in sorted(set(kind[nz])) + list(refs):
+        m = refs[k] if k in refs else (kind[A] == k) & real[B]
         idx = np.flatnonzero(m)
         if len(idx) < 20:
             continue
         idx = RNG.choice(idx, min(len(idx), 4000), replace=False)
-        sh[k if k != "real" else "real, other entity of the class"] = dict(alike=spread(alike(A[idx], B[idx])), drcs=spread(np.abs(D["rcs_dbsm"][A[idx]] - D["rcs_dbsm"][B[idx]])))
+        sh[k] = dict(alike=spread(alike(A[idx], B[idx])), drcs=spread(np.abs(D["rcs_dbsm"][A[idx]] - D["rcs_dbsm"][B[idx]])))
     out["against_real_same_bw_grazing5"] = sh
     return out, D, kind
 
@@ -1226,6 +1240,7 @@ def noise_plot(D, kind, r, out):
         ax.set_xlabel(lab)
         if f == "extent_m":
             ax.set_xscale("symlog", linthresh=1)
+            ax.set_xlim(left=0)
     fig.suptitle(f"Noise kinds against real looks, noise ratio {r}, seed 7 (boxes 25-75 %, whiskers 1.5 IQR)", fontsize=10)
     fig.tight_layout()
     fig.savefig(f"{out}/noise-kinds-ratio{r}.png", dpi=110)

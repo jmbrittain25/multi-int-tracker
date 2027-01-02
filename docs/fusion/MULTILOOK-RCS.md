@@ -203,14 +203,43 @@ the same bandwidth.
 
 ## Noise
 
-Today's noise only (5,855 looks, 5.4 %, nearly all `false_alarm`; 0.8 % of them in a track). It is
-easy to tell from real looks by one look: SNR gives AUC 0.99 (noise sits at the threshold, 18 dB),
-the number of bins over 6 times the noise 0.98 (median 0 against 13), RCS 0.91 (6 dBsm against
-18), extent 0.91 (0.3 m against 8 m). Its profile has no bin strong enough for Alike, which gives 0
-against any real look. The new noise recordings (seven kinds, fixed hot spots) will follow at
-ratios 0.1, 1 and 10; `rcs_study.py -noise 0.1,1,10` is ready for them.
+**Today's noise** (dev7: 5,855 looks, 5.4 %, nearly all `false_alarm`; 0.8 % of them in a track)
+is easy to tell from real looks by one look: SNR gives AUC 0.99 (noise sits at the threshold, 18
+dB), the number of bins over 6 times the noise 0.98 (median 0 against 13), RCS 0.91 (6 dBsm
+against 18), extent 0.91 (0.3 m against 8 m). Its profile has no bin strong enough for Alike,
+which gives 0 against any real look.
 
 ![Noise looks](plots/multilook/noise-looks.png)
+
+**The new noise** (seven kinds, fixed places; `rcs_study.py -noise 0.1,1,10`, results in
+[results/multilook-rcs-noise.json](results/multilook-rcs-noise.json)). Seed 3 sets the direction
+of each feature and trains two models of one look on eight features of the profile (RCS, SNR,
+extent, RCS per metre of extent, the strongest bin's share, bins over 6 times the noise, the share
+of the chip above the noise, and how even the power is over the extent); seed 7 measures them.
+The real looks are the same at every ratio. At ratio 0.1 (seed 7: 10,125 noise looks, 3.5 % of
+them in a track), medians:
+
+| | looks | RCS (dBsm) | extent (m) | strongest bin's share | share of chip above noise | std/mean over extent | left at 95 % of real kept: line / trees | Alike with a real look |
+|---|---|---|---|---|---|---|---|---|
+| real | 103,317 | 17.5 | 8.0 | 0.12 | 0.12 | 1.31 | | 0.56 (another entity) |
+| false_alarm | 4,535 | 3.9 | 0.2 | 0.06 | 0.01 | 0.00 | 7 % / 0.4 % | 0.00 |
+| sea_spike | 2,006 | 14.8 | 3.3 | 0.30 | 0.03 | 0.54 | 47 % / 1.2 % | 0.40 |
+| coast_clutter | 1,058 | 17.3 | 35.6 | 0.02 | 0.14 | 0.77 | 31 % / 0.2 % | 0.39 |
+| land_clutter | 1,726 | 9.5 | 4.3 | 0.03 | 0.04 | 0.65 | 40 % / 2.0 % | 0.35 |
+| rain_clutter | 502 | 17.0 | 18.8 | 0.03 | 0.14 | 0.72 | 18 % / 0.2 % | 0.37 |
+| wind_turbine | 50 | 15.3 | 0.8 | 0.43 | 0.04 | 0.81 | 100 % / 64 % | 0.58 |
+| clutter_discrete | 248 | 12.8 | 4.9 | 0.22 | 0.05 | 1.39 | 94 % / 46 % | 0.43 |
+
+RCS alone separates little (AUC 0.80 over all noise): clutter is as strong as small targets. What
+separates is the shape: spread clutter is too even (std/mean 0.5 to 0.8 against 1.3) and its
+strongest bin holds too little; spikes, turbines and the look-alikes are too peaked and too short.
+Noise lies on both sides of real looks, so a linear model of one look leaves much (AUC 0.947, 26
+% of noise left when 95 % of real looks are kept), and boosted trees on the same eight features
+leave little (AUC 0.993, 2.2 % left; 16 % when 99 % of real looks are kept). What stays is the
+look-alike clutter and the turbines, as the simulator intends. Fixed places hardly repeat at this
+ratio (809 places, almost all seen once).
+
+![Noise kinds](plots/multilook/noise-kinds-ratio0.1.png)
 
 ## Aspect coverage
 
