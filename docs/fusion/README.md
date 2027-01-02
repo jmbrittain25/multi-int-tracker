@@ -12,6 +12,8 @@ them to a folder of its own. The tracker does not have to change.
 - [TRADE.md](TRADE.md): the trade study of features on the hot path of the tracker.
 - [MULTILOOK.md](MULTILOOK.md): readers of many radar looks at once, where they plug into the fusion, their
   weights and what they cost.
+- [MULTILOOK-RCS.md](MULTILOOK-RCS.md): how much RCS, length and profile shape say about identity, by
+  geometry, and when looks at one entity can be compared at all.
 - [../studies/ENTITIES.md](../studies/ENTITIES.md): report on the MHT, stable entity IDs, settings, restarts and
   scaling, the library and trust, measured each on its own and as a whole.
 - This page: how to run it and what comes out.

@@ -25,8 +25,10 @@ func TestRegistry(t *testing.T) {
 	if !slices.IsSorted(n) || !slices.Contains(n, "fake-a") || !slices.Contains(n, "fake-b") {
 		t.Error("names", n)
 	}
-	Register("fake-a", func() Extractor { return fake{"fake-a2"} })
-	if x, _ := Lookup("fake-a"); x.Name() != "fake-a2" {
-		t.Error("a second extractor of a name did not replace the first")
-	}
+	defer func() {
+		if recover() == nil {
+			t.Error("a name was registered twice")
+		}
+	}()
+	Register("fake-a", func() Extractor { return fake{"fake-a"} })
 }

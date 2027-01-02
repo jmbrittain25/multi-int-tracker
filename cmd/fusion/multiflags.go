@@ -13,6 +13,7 @@ import (
 	"github.com/jmbrittain25/multi-int-tracker/internal/mht"
 	// Readers of many looks register themselves by name (multi.Register).
 	_ "github.com/jmbrittain25/multi-int-tracker/internal/hrr/multi/multitest"
+	_ "github.com/jmbrittain25/multi-int-tracker/internal/hrr/setnet"
 )
 
 // multiFlags choose a reader of many looks and, if wanted, its weights.
