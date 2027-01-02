@@ -1,0 +1,268 @@
+{
+ "noise_single": {
+  "names": [
+   "peak_snr",
+   "log_inside",
+   "flat",
+   "log_outside",
+   "log_extent_res",
+   "peak_share",
+   "snr"
+  ],
+  "mean": [
+   17.9686,
+   2.55874,
+   0.60721,
+   0.11363,
+   2.68606,
+   0.49737,
+   26.8963
+  ],
+  "scale": [
+   11.07613,
+   1.67093,
+   0.31273,
+   0.49052,
+   2.39676,
+   0.33706,
+   9.54577
+  ],
+  "coef": [
+   -9.33112,
+   -2.97395,
+   4.42297,
+   -0.67834,
+   1.1545,
+   -1.10624,
+   -18.84545
+  ],
+  "bias": -29.40951,
+  "prior": 0.23108,
+  "fit": "seed 3, 373541 looks in groups, 86318 of them false alarms added to groups"
+ },
+ "same_single": {
+  "names": [
+   "length_agree",
+   "class_overlap",
+   "one"
+  ],
+  "mean": [
+   -3.65589,
+   -1.42898,
+   1.0
+  ],
+  "scale": [
+   6.43896,
+   3.78697,
+   1.0
+  ],
+  "coef": [
+   0.94646,
+   1.68186,
+   0.0
+  ],
+  "bias": -2.84112,
+  "prior": 0.13167,
+  "fit": "seed 3, 123882 pairs of window groups, 16311 the same"
+ },
+ "noise_classic": {
+  "names": [
+   "peak_snr",
+   "log_inside",
+   "flat",
+   "log_outside",
+   "log_extent_res",
+   "peak_share",
+   "snr",
+   "extent_z",
+   "profile_corr",
+   "has_profile",
+   "rcs_z",
+   "has_rcs",
+   "log_n"
+  ],
+  "mean": [
+   17.9686,
+   2.55874,
+   0.60721,
+   0.11363,
+   2.68606,
+   0.49737,
+   26.8963,
+   1.63488,
+   0.64354,
+   0.73751,
+   0.51639,
+   0.4283,
+   2.35976
+  ],
+  "scale": [
+   11.07613,
+   1.67093,
+   0.31273,
+   0.49052,
+   2.39676,
+   0.33706,
+   9.54577,
+   2.61818,
+   0.39693,
+   0.43999,
+   1.30545,
+   0.49483,
+   0.78518
+  ],
+  "coef": [
+   -7.71391,
+   -2.68647,
+   5.92708,
+   -0.64289,
+   3.93787,
+   -0.16319,
+   -17.77824,
+   1.4497,
+   -0.34946,
+   -0.028,
+   0.70344,
+   -1.01918,
+   0.46195
+  ],
+  "bias": -28.16085,
+  "prior": 0.23108,
+  "fit": "seed 3, 373541 looks in groups, 86318 of them false alarms added to groups"
+ },
+ "same_classic": {
+  "names": [
+   "length_agree",
+   "width_agree",
+   "layout_corr",
+   "has_layout",
+   "image_corr",
+   "has_image",
+   "rcs_llr",
+   "rcs_shared",
+   "class_overlap",
+   "log_n",
+   "layout_looks",
+   "match_corr",
+   "has_match",
+   "log_matches"
+  ],
+  "mean": [
+   -3.21444,
+   -2.40239,
+   0.37906,
+   0.94295,
+   0.2036,
+   0.77834,
+   -0.348,
+   0.36105,
+   -1.72624,
+   1.57002,
+   1.45096,
+   0.19179,
+   0.34091,
+   0.38682
+  ],
+  "scale": [
+   5.79527,
+   5.00583,
+   0.27414,
+   0.23193,
+   0.18875,
+   0.41537,
+   1.16652,
+   0.45965,
+   3.97335,
+   0.68038,
+   0.61387,
+   0.29492,
+   0.47401,
+   0.61941
+  ],
+  "coef": [
+   0.77784,
+   0.41166,
+   -0.0036,
+   0.04424,
+   0.10356,
+   -0.08628,
+   -0.03086,
+   0.06923,
+   1.84926,
+   0.05653,
+   -0.1083,
+   -0.02453,
+   0.33387,
+   -0.61847
+  ],
+  "bias": -3.09943,
+  "prior": 0.13167,
+  "fit": "seed 3, 123882 pairs of window groups, 16311 the same"
+ },
+ "noise_single_shares": {
+  "names": [
+   "peak_snr",
+   "log_inside",
+   "flat",
+   "log_outside",
+   "log_extent_res",
+   "peak_share",
+   "snr"
+  ],
+  "mean": [
+   17.9686,
+   2.55874,
+   0.60721,
+   0.11363,
+   2.68606,
+   0.49737,
+   26.8963
+  ],
+  "scale": [
+   11.07613,
+   1.67093,
+   0.31273,
+   0.49052,
+   2.39676,
+   0.33706,
+   9.54577
+  ],
+  "coef": [
+   -9.33112,
+   -2.97395,
+   4.42297,
+   -0.67834,
+   1.1545,
+   -1.10624,
+   -18.84545
+  ],
+  "bias": -29.40951,
+  "prior": 0.23108,
+  "fit": "seed 3, 373541 looks in groups, 86318 of them false alarms added to groups"
+ },
+ "same_single_shares": {
+  "names": [
+   "length_agree",
+   "class_overlap",
+   "one"
+  ],
+  "mean": [
+   -4.44299,
+   -1.77903,
+   1.0
+  ],
+  "scale": [
+   7.20637,
+   3.95756,
+   1.0
+  ],
+  "coef": [
+   1.21876,
+   1.55771,
+   0.0
+  ],
+  "bias": -2.97526,
+  "prior": 0.13167,
+  "fit": "seed 3, 123882 pairs of window groups, 16311 the same"
+ }
+}
