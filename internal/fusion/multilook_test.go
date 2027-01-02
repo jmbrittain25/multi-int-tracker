@@ -304,3 +304,27 @@ func TestFitLogisticWithSureMistakes(t *testing.T) {
 		t.Errorf("the fit (%.4f) is worse than no fit (%.4f)", ll, base)
 	}
 }
+
+func TestHitsWithoutLooksAreOnTheSameScale(t *testing.T) {
+	// A hit with no profile is judged by the gate alone, set right by the same
+	// scale and bias as the hits that the set read.
+	l := Untrained()
+	l.Multi = map[string]MultiWeights{"stub": {Class: 0.5, Noise: 0.5, NoiseScale: 0.4, NoiseBias: 0.5}}
+	m, err := newMultiLook("stub", l)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := looked("a", 6, 12)
+	p.Hits[2].raw = nil // its profile was let go: no set reads it
+	p.Hits[2].bogus = 0.9
+	var c multiCost
+	p.weigh(Physics(), DefaultTune, m, &c)
+	h := p.Hits[2]
+	want := m.W.falseProb(0.9, 0.9)
+	if !h.judged || math.Abs(h.FalseProb()-want) > 1e-12 {
+		t.Fatalf("a hit no set read is a false alarm with %.3f, not %.3f", h.FalseProb(), want)
+	}
+	if want > 0.85 {
+		t.Fatalf("the scale did not set the gate right: %.3f", want)
+	}
+}
