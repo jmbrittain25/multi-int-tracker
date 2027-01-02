@@ -183,6 +183,11 @@ By kind of noise, with the share dropped at 1 % loss of true detections:
   which a map of places that keep making tracks could catch over time (a density map inside the MHT alone did not, see
   section 2). Sea spikes move downwind at the crest speed. This is where the fusion layer's multi-look work comes in,
   not a better single-look model.
+- **The fusion's own false-alarm gate now reads these scores too.** `fusion.GateFeatures` adds the log odds of noise
+  from the logistic regression and from the CNN to its ten simple numbers, refitted with `fusion learn -gate-only` on a
+  fresh 6-hour day of the current simulator (seed 3). On the simulator since its noise work, whose breaking-wave false
+  alarms show real bright points, the old gate's AUC on the radar's own false alarms fell to 0.973 (seed 11, 50
+  minutes). Refitting alone kept it at 0.973, and with the two scores it is 0.990 (0.999 on the old simulator).
 - The hand rules and SNR are easy to build and explain, but they are poor on the new noise: they drop little at 1 %
   loss of true detections.
 
