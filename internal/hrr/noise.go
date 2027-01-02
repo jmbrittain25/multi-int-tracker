@@ -1,0 +1,157 @@
+package hrr
+
+import (
+	_ "embed"
+	"encoding/json"
+	"math"
+
+	"github.com/jmbrittain25/multi-int-tracker/internal/wire"
+)
+
+// NoiseRules is a score of how much a look looks like noise, by hand-written
+// rules on its features, 0 to 1: the share of the rules below that hold. Each
+// rule is something a person sees at once on a chip of noise. Thresholds were
+// read off the base recording.
+func NoiseRules(l *Look) float64 {
+	if l.Empty() {
+		return 1
+	}
+	f := Extract(l)
+	return Rules(l, &f)
+}
+
+// Rules is NoiseRules on features already extracted.
+func Rules(l *Look, f *Features) float64 {
+	n, held := 0, 0
+	rule := func(ok bool) {
+		n++
+		if ok {
+			held++
+		}
+	}
+	// 1. One resolution cell or less: nothing reaches along the line of sight.
+	// A target of any size but the least shows some extent.
+	rule(f.Extent <= 0.5*l.Res)
+	// 2. At most one bright point: real targets have several parts that reflect.
+	rule(f.AllPeaks <= 1)
+	// 3. The strongest bin is not far above the mean of the chip: noise that
+	// passed the threshold is a little more of the same, while a target stands
+	// out of its chip.
+	rule(f.PeakToMean < 15)
+	// 4. The strongest bin is weak: not 15 dB above the mean noise.
+	rule(f.TopSNR < 15)
+	// 5. The energy is not in the target: most of what lies above the noise is
+	// spread over the chip, outside the bins that hold the target.
+	rule(f.Inside < 0.5)
+	// 6. The chip is flat: the power of its bins is nearly even, as the entropy
+	// of their shares says.
+	rule(f.Flatness > 0.95)
+	return float64(held) / float64(n)
+}
+
+// Logistic is a logistic regression over some of the features, one for each
+// search mode: the probability of noise is 1/(1 + e^-z), with z = Intercept +
+// Σ Coef·(x - Mean)/Scale. Features that are NaN are taken at Fill.
+type Logistic struct {
+	Names []string `json:"names"` // of FeatureNames, or "rules" for Rules, or "log:" before a name for its log(1+x)
+	Modes [4]struct {
+		Mean, Scale, Fill, Coef []float64
+		Intercept               float64
+	} `json:"modes"` // by wire.Kind; Unknown uses Ground
+	Fitted string `json:"fitted"` // on what
+}
+
+//go:embed models/noiseprob.json
+var noiseJSON []byte
+
+// NoiseModel is the logistic regression of NoiseProb, from models/noiseprob.json.
+var NoiseModel = func() *Logistic {
+	var m Logistic
+	if err := json.Unmarshal(noiseJSON, &m); err != nil {
+		panic("hrr: models/noiseprob.json: " + err.Error())
+	}
+	return &m
+}()
+
+// NoiseProb is the probability that a look is noise, by NoiseModel.
+func NoiseProb(l *Look) float64 {
+	if l.Empty() {
+		return 1
+	}
+	f := Extract(l)
+	return NoiseModel.Prob(l, &f)
+}
+
+// Prob is the probability of noise for features already extracted.
+func (m *Logistic) Prob(l *Look, f *Features) float64 {
+	k := l.Mode
+	if k == wire.Unknown || int(k) >= len(m.Modes) {
+		k = wire.Ground
+	}
+	c := &m.Modes[k]
+	if len(c.Coef) != len(m.Names) {
+		return 0.5
+	}
+	z := c.Intercept
+	for i, n := range m.Names {
+		x := Value(l, f, n)
+		if math.IsNaN(x) {
+			x = c.Fill[i]
+		}
+		z += c.Coef[i] * (x - c.Mean[i]) / c.Scale[i]
+	}
+	return 1 / (1 + math.Exp(-z))
+}
+
+// Value is one feature by its name in FeatureNames, or "rules" for Rules, or
+// "log:name" for log(1 + max(0, x)).
+func Value(l *Look, f *Features, name string) float64 {
+	if len(name) > 4 && name[:4] == "log:" {
+		return math.Log1p(max(0, Value(l, f, name[4:])))
+	}
+	switch name {
+	case "rules":
+		return Rules(l, f)
+	case "extent_m":
+		return f.Extent
+	case "spread_m":
+		return f.Spread
+	case "min_length_m":
+		return f.MinLength
+	case "peaks":
+		return float64(f.Peaks)
+	case "all_peaks":
+		return float64(f.AllPeaks)
+	case "spacing_m":
+		return f.Spacing
+	case "span_m":
+		return f.Span
+	case "top_share":
+		return f.TopShare
+	case "fill":
+		return f.Fill
+	case "skew":
+		return f.Skew
+	case "kurtosis":
+		return f.Kurtosis
+	case "entropy":
+		return f.Entropy
+	case "symmetry":
+		return f.Symmetry
+	case "top_snr_db":
+		return f.TopSNR
+	case "peak_to_mean_db":
+		return f.PeakToMean
+	case "above_share":
+		return f.AboveShare
+	case "inside":
+		return f.Inside
+	case "flatness":
+		return f.Flatness
+	case "snr_db":
+		return l.SNR
+	case "rcs_dbsm":
+		return l.RCS
+	}
+	return math.NaN()
+}

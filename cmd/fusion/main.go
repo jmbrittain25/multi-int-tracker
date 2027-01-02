@@ -58,6 +58,8 @@ func main() {
 		err = cellStudy(ctx, fs, os.Args[2:])
 	case "trade":
 		err = trade(ctx, fs, os.Args[2:])
+	case "hrr-dump":
+		err = hrrDump(fs, os.Args[2:])
 	default:
 		usage()
 	}
@@ -69,6 +71,6 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: fusion run|record|library|learn|eval|trade|gate|revisit|checkpoints|cells [flags]")
+	fmt.Fprintln(os.Stderr, "usage: fusion run|record|library|learn|eval|trade|gate|revisit|checkpoints|cells|hrr-dump [flags]")
 	os.Exit(2)
 }
