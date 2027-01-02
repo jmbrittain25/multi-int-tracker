@@ -21,7 +21,7 @@ type multiFlags struct {
 	class, same, noise *float64
 }
 
-func (m *multiFlags) flags(fs *flag.FlagSet, cfg *fusion.Config) {
+func (m *multiFlags) flags(fs *flag.FlagSet) {
 	m.name = fs.String("multilook", env("FUSION_MULTILOOK", "off"), "read the radar looks of each piece together with this extractor (see internal/hrr/multi), or off")
 	m.class = fs.Float64("multilook-class", -1, "share of the class and size evidence that the set gives, if not the learned one")
 	m.same = fs.Float64("multilook-same", -1, "weight of the set's word on joins, if not the learned one; 0 for none")
@@ -73,7 +73,7 @@ func learnMulti(ctx context.Context, fs *flag.FlagSet, args []string) error {
 	library := fs.String("library", "default", "library to use: a file, or one that comes with the program")
 	var mw multiFlags
 	cfg := fusion.DefaultConfig()
-	mw.flags(fs, &cfg)
+	mw.flags(fs)
 	fs.Parse(args)
 	l := fusion.Trained()
 	if *model != "" {

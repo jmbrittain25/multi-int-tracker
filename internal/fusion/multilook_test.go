@@ -3,6 +3,7 @@ package fusion
 import (
 	"fmt"
 	"math"
+	"slices"
 	"testing"
 
 	"github.com/jmbrittain25/multi-int-tracker/internal/class"
@@ -209,5 +210,49 @@ func TestSetKeepsApart(t *testing.T) {
 		if g.mlCost.compared.Load() > 4 {
 			t.Errorf("Same was called %d times for one pair", g.mlCost.compared.Load())
 		}
+	}
+}
+
+func TestEntityReadsItsPiecesTogether(t *testing.T) {
+	m, _ := newMultiLook("stub", Untrained())
+	e := newEngine(DefaultConfig(), Untrained(), Physics(), m)
+	g := e.Graph
+	var nodes []*Node
+	for _, id := range []string{"a", "b"} {
+		p := looked(id, 6, 12)
+		p.weigh(Physics(), DefaultTune, m, &g.mlCost)
+		if len(p.set.kept) == 0 {
+			t.Fatal("no look was kept")
+		}
+		p.release() // the profiles go; the kept looks stay
+		nodes = append(nodes, &Node{ID: id, Piece: p, Ev: p.Ev, own: p.Ev})
+	}
+	x := g.alone(nodes, nil)
+	plain := NewEvidence()
+	for _, n := range nodes {
+		plain.Add(n.Ev, 1)
+	}
+	e.readEntities()
+	if x.looks == nil || x.looks.Sum.N != len(nodes[0].Piece.set.kept)+len(nodes[1].Piece.set.kept) {
+		t.Fatal("the entity did not read the kept looks of its pieces")
+	}
+	want := slices.Clone(plain)
+	want.Add(x.looks.ev, m.W.Class)
+	for _, n := range nodes {
+		want.Add(n.Piece.set.ev, -m.W.Class)
+	}
+	got := g.Evidence(x)
+	for i := range want {
+		if math.Abs(got[i]-want[i]) > 1e-9 {
+			t.Fatal("the entity's set does not stand in place of those of its pieces")
+		}
+	}
+	e.readEntities()
+	if g.mlCost.entities.Load() != 1 {
+		t.Error("an entity that did not change was read again")
+	}
+	x.Nodes = x.Nodes[:1] // one piece alone: its own set says it all
+	if d := g.entityEvidence(x); d != nil {
+		t.Error("a stale reading of the entity was used")
 	}
 }

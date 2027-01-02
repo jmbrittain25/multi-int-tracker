@@ -1,9 +1,11 @@
 package fusion
 
 import (
+	"cmp"
 	"fmt"
 	"hash/fnv"
 	"math"
+	"slices"
 	"sync/atomic"
 	"time"
 
@@ -53,14 +55,16 @@ type multiLook struct {
 // multiCost counts what reading looks together costs. It is kept in the graph,
 // so that a snapshot holds it.
 type multiCost struct {
-	sets, looks, nanos atomic.Int64 // summaries made, looks in them, time in Summarize
+	sets, looks, nanos atomic.Int64 // summaries of pieces made, looks in them, time in Summarize
+	entities           atomic.Int64 // summaries of entities made
 	joins, compared    atomic.Int64 // join terms asked for, and of those not known already
 }
 
 // MultiCost says what reading looks together has cost so far.
 type MultiCost struct {
-	Sets     int64   // summaries made
-	Looks    float64 // in a summary, on average
+	Sets     int64   // summaries of pieces made
+	Looks    float64 // in a summary of a piece, on average
+	Entities int64   // summaries of entities made
 	Seconds  float64 // in Summarize, summed over all processors
 	Joins    int64   // join terms that the sampler asked for
 	Compared int64   // of those, how many called Same; the others were known
@@ -73,7 +77,7 @@ func (e *Engine) MultiCost() MultiCost {
 	}
 	c := &e.Graph.mlCost
 	n := c.sets.Load()
-	return MultiCost{Sets: n, Looks: float64(c.looks.Load()) / float64(max(1, n)), Seconds: float64(c.nanos.Load()) / 1e9,
+	return MultiCost{Sets: n, Entities: c.entities.Load(), Looks: float64(c.looks.Load()) / float64(max(1, n)), Seconds: float64(c.nanos.Load()) / 1e9,
 		Joins: c.joins.Load(), Compared: c.compared.Load()}
 }
 
@@ -94,11 +98,67 @@ const (
 	dropNoise = 0.95 // a look this likely a false alarm says nothing of its piece
 )
 
-// setOf is what the extractor said of the looks of a piece.
+// setOf is what the extractor said of the looks of a piece, or of an entity.
 type setOf struct {
 	key uint64 // of the looks that it read: the same key, the same summary
 	Sum multi.Summary
 	ev  Evidence // class and size; nil if the summary says neither
+	// kept are a few looks of a piece, from different sides, that stay when its
+	// profiles are let go: an entity reads those of all its pieces together.
+	kept []kept
+}
+
+// kept is a look without its power, which is kept in decibels to take less room.
+type kept struct {
+	Look multi.Look
+	DB   []float32
+}
+
+const (
+	keptLooks   = 6  // of each piece, for its entity
+	entityLooks = 64 // most looks of an entity that are read together
+)
+
+// keepSides chooses the looks of a piece that its entity will read: the clearest
+// in each sixth of the folded aspect, none that is more likely noise than not.
+func keepSides(looks []multi.Look, hits []*Hit, s *multi.Summary) []kept {
+	var best [keptLooks]int
+	for i := range best {
+		best[i] = -1
+	}
+	for i := range looks {
+		q := hits[i].bogus
+		if len(s.NoiseProb) == len(looks) {
+			q = max(q, s.NoiseProb[i])
+		}
+		if q > 0.5 {
+			continue
+		}
+		b := min(keptLooks-1, int(looks[i].Folded()/(180/keptLooks)))
+		if best[b] < 0 || looks[i].SNR > looks[best[b]].SNR {
+			best[b] = i
+		}
+	}
+	var o []kept
+	for _, i := range best {
+		if i >= 0 {
+			l := looks[i]
+			l.Power = nil
+			o = append(o, kept{l, slices.Clone(hits[i].raw.HRR.Profile)})
+		}
+	}
+	slices.SortFunc(o, func(a, b kept) int { return cmp.Compare(a.Look.T, b.Look.T) })
+	return o
+}
+
+// look is the kept look with its power again.
+func (k *kept) look() multi.Look {
+	l := k.Look
+	l.Power = make([]float64, len(k.DB))
+	for i, v := range k.DB {
+		l.Power[i] = math.Pow(10, float64(v)/10)
+	}
+	return l
 }
 
 // readSet reads the looks of the piece together, unless they are the ones read
@@ -146,6 +206,11 @@ func (p *Piece) readSet(m *multiLook, c *multiCost) {
 	c.sets.Add(1)
 	c.looks.Add(int64(len(looks)))
 	s.ev = setEvidence(&s.Sum)
+	hits := make([]*Hit, len(idx))
+	for j, i := range idx {
+		hits[j] = p.Hits[i]
+	}
+	s.kept = keepSides(looks, hits, &s.Sum)
 	p.set = s
 	if len(s.Sum.NoiseProb) == len(idx) {
 		for j, i := range idx {
@@ -320,7 +385,8 @@ func (e *Engine) revise(p *Piece) {
 			continue
 		}
 		h.said = q
-		v := Verdict{ID: h.ID, FalseProb: math.Round(q*1000) / 1000, Domain: kindOf(h).String(), Flags: []string{"looks_together"}}
+		v := Verdict{ID: h.ID, FalseProb: math.Round(q*1000) / 1000, Domain: kindOf(h).String(), Flags: []string{"looks_together"},
+			Revised: true, Lon: h.Obs.Lon, Lat: h.Obs.Lat}
 		if q > 0.5 {
 			v.Flags = append(v.Flags, "probably_false")
 		}
@@ -343,3 +409,90 @@ func (h *Hit) GateProb() float64 { return h.bogus }
 // ForgetSetTime sets the time spent reading sets of looks to zero. It is a
 // measurement, not state: two runs of the same differ in it.
 func (e *Engine) ForgetSetTime() { e.Graph.mlCost.nanos.Store(0) }
+
+// entityKey stands for the sets of the nodes of an entity, 0 if fewer than two
+// have looks kept.
+func entityKey(e *Entity) uint64 {
+	f := fnv.New64a()
+	var b [8]byte
+	n := 0
+	for _, x := range e.Nodes {
+		s := x.looks()
+		if s == nil || len(s.kept) == 0 {
+			continue
+		}
+		n++
+		for k := range b {
+			b[k] = byte(s.key >> (8 * k))
+		}
+		f.Write(b[:])
+	}
+	if n < 2 {
+		return 0
+	}
+	return f.Sum64()
+}
+
+// readEntities reads the kept looks of all pieces of each entity together,
+// where the entity changed since. Joined pieces have seen more sides.
+func (e *Engine) readEntities() {
+	g := e.Graph
+	var todo []*Entity
+	var keys []uint64
+	for _, x := range g.sorted() {
+		k := entityKey(x)
+		if k == 0 {
+			x.looks = nil
+			continue
+		}
+		if x.looks == nil || x.looks.key != k {
+			todo, keys = append(todo, x), append(keys, k)
+		}
+	}
+	parallel(len(todo), func(i int) {
+		x := todo[i]
+		var ks []*kept
+		for _, n := range x.Nodes {
+			if s := n.looks(); s != nil {
+				for j := range s.kept {
+					ks = append(ks, &s.kept[j])
+				}
+			}
+		}
+		if len(ks) > entityLooks { // evenly over the time
+			o := make([]*kept, entityLooks)
+			for j := range o {
+				o[j] = ks[j*(len(ks)-1)/(entityLooks-1)]
+			}
+			ks = o
+		}
+		looks := make([]multi.Look, len(ks))
+		for j, k := range ks {
+			looks[j] = k.look()
+		}
+		t := time.Now()
+		s := &setOf{key: keys[i], Sum: e.ml.X.Summarize(looks)}
+		g.mlCost.nanos.Add(int64(time.Since(t)))
+		g.mlCost.entities.Add(1)
+		s.ev = setEvidence(&s.Sum)
+		x.looks = s
+	})
+}
+
+// entityEvidence is what the entity's looks read together say, in place of what
+// those of its pieces said each on their own; nil if that is nothing.
+func (g *Graph) entityEvidence(x *Entity) Evidence {
+	if g.ml == nil || x.looks == nil || x.looks.ev == nil || x.looks.key != entityKey(x) {
+		return nil
+	}
+	d := slices.Clone(x.looks.ev)
+	for _, n := range x.Nodes {
+		if s := n.looks(); s != nil && s.ev != nil {
+			d.Add(s.ev, -1)
+		}
+	}
+	for i := range d {
+		d[i] *= g.ml.W.Class
+	}
+	return d
+}

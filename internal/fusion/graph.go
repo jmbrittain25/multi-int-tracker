@@ -102,9 +102,10 @@ type Entity struct {
 	Nodes  []*Node // in order of time
 	Stream *Stream
 	score  float64
-	dirty  bool  // score is out of date
-	whole  *span // sums over all nodes, nil if out of date
-	moved  int   // the sweep that last changed it
+	dirty  bool   // score is out of date
+	whole  *span  // sums over all nodes, nil if out of date
+	moved  int    // the sweep that last changed it
+	looks  *setOf // its kept looks read together, as of the last round
 }
 
 // touch says that something about the entity has changed.

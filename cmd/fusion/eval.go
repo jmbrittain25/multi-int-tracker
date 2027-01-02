@@ -105,7 +105,7 @@ func eval(ctx context.Context, fs *flag.FlagSet, args []string) error {
 	fs.Float64Var(&l.Tune.HRRTrust, "trust", l.Tune.HRRTrust, "power of one profile")
 	fs.IntVar(&cfg.Draws, "draws", cfg.Draws, "sweeps of the sampler in a round")
 	var mw multiFlags
-	mw.flags(fs, &cfg)
+	mw.flags(fs)
 	fs.Parse(args)
 	var err error
 	if cfg.Uses, err = uses(*with); err != nil {
@@ -370,8 +370,8 @@ func eval(ctx context.Context, fs *flag.FlagSet, args []string) error {
 	if rep.MultiLook != "" {
 		c := e.MultiCost()
 		rep.MultiCost = &c
-		fmt.Printf("  looks together: %d sets of %.1f looks read in %.1f s (%.1f ms a round of %d); %d join terms asked, %d compared\n",
-			c.Sets, c.Looks, c.Seconds, 1000*c.Seconds/float64(max(1, all)), all, c.Joins, c.Compared)
+		fmt.Printf("  looks together: %d sets of pieces of %.1f looks and %d of entities read in %.1f s (%.1f ms a round of %d); %d join terms asked, %d compared\n",
+			c.Sets, c.Looks, c.Entities, c.Seconds, 1000*c.Seconds/float64(max(1, all)), all, c.Joins, c.Compared)
 	}
 	if past != nil {
 		rep.Lag = past.Results()

@@ -196,6 +196,9 @@ func (g *Graph) Evidence(e *Entity) Evidence {
 	if e.Stream != nil {
 		sum.Add(e.Stream.Ev, 1)
 	}
+	if d := g.entityEvidence(e); d != nil {
+		sum.Add(d, 1)
+	}
 	return sum
 }
 

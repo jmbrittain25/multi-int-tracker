@@ -451,6 +451,9 @@ func (e *Engine) Round() {
 		}
 	}
 	e.think(work, streams, e.Draws, e.Count)
+	if e.ml != nil {
+		e.readEntities()
+	}
 	e.attach()
 	if e.check != nil {
 		e.check.note(g)
