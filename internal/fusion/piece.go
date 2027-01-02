@@ -28,6 +28,9 @@ type Hit struct {
 	arrived float64
 	next    float64 // when to look for its entity again
 	bogus   float64 // probability of a false alarm, by the gate
+	noise   float64 // the same, by the gate and the looks of its piece together, if judged
+	judged  bool
+	said    float64 // the probability of a false alarm last told, if judged
 	left    *Piece  // that it was withdrawn from, until another track names it
 }
 
@@ -63,9 +66,11 @@ type Piece struct {
 	Part  int // number of the piece within its track
 	Hits  []*Hit
 	Kind  wire.Kind
-	Path  []Kin // smoothed, one for each hit
-	Looks Evidence
+	Path  []Kin    // smoothed, one for each hit
+	Looks Evidence // of the radar looks: of the library, or mixed with the set
 	Ev    Evidence // all that the piece says about class and size
+	lib   Evidence // of the library alone
+	set   *setOf   // what a reader of many looks said of them, if one is used
 	Speed float64
 	Sides []Side // the sides that the radars saw
 	done  bool   // no more hits will come
@@ -192,8 +197,9 @@ var DefaultTune = Tune{HRRTrust: 0.25, Repeat: 0.5, SideDeg: 10, Across: 0.1}
 
 const looksPerSide = 3
 
-// weigh gathers the evidence of all hits on class and size.
-func (p *Piece) weigh(libs Libraries, tu Tune) {
+// weigh gathers the evidence of all hits on class and size. m, if not nil,
+// reads the looks together too.
+func (p *Piece) weigh(libs Libraries, tu Tune, m *multiLook) {
 	type side struct {
 		n    int
 		hits []int
@@ -209,6 +215,14 @@ func (p *Piece) weigh(libs Libraries, tu Tune) {
 		if h.look == nil || math.Abs(math.Remainder(course-h.course, 2*math.Pi)) > 0.05 || h.look.Doubt > 5 && doubt < 0.8*h.look.Doubt*geo.Deg {
 			l := Prepare(h.raw, course, doubt)
 			h.look, h.course, h.ev = &l, course, nil
+		}
+	}
+	if m != nil {
+		p.readSet(m)
+	}
+	for i, h := range p.Hits {
+		if h.raw == nil || h.judged && h.noise > dropNoise {
+			continue
 		}
 		b := int(h.look.Az/tu.SideDeg) + 1000*int(h.look.El/15)
 		s := sides[b]
@@ -251,6 +265,13 @@ func (p *Piece) weigh(libs Libraries, tu Tune) {
 	}
 	for i := range p.Looks {
 		p.Looks[i] *= scale
+	}
+	p.lib = p.Looks
+	if m != nil && p.set != nil && p.set.ev != nil {
+		w := m.W.Class
+		p.Looks = NewEvidence()
+		p.Looks.Add(p.lib, 1-w)
+		p.Looks.Add(p.set.ev, w)
 	}
 	p.Ev = append(NewEvidence()[:0], p.Looks...)
 	p.Ev.Add(SpeedEvidence(p.Speed, math.Sqrt((p.End().P[2][2]+p.End().P[3][3])/2)), 1)
@@ -345,13 +366,15 @@ func (p *Piece) lead(i int) {
 
 // Finish brings path and evidence up to date with the hits. Once the profiles
 // are released, only the path is.
-func (p *Piece) Finish(libs Libraries, tu Tune) {
+func (p *Piece) Finish(libs Libraries, tu Tune) { p.finish(libs, tu, nil) }
+
+func (p *Piece) finish(libs Libraries, tu Tune, m *multiLook) {
 	if len(p.Hits) == 0 {
 		return
 	}
 	p.follow()
 	if !p.released {
-		p.weigh(libs, tu)
+		p.weigh(libs, tu, m)
 	}
 }
 
