@@ -66,7 +66,7 @@ by their own agents. `fusion eval -i dev7.gob.zst -hours 6 -brief -tracker-kind 
 jobs (load 10 to 25), so wall times compare poorly.
 
 | | off (library) | stub | classic | learned, old nets | learned, new nets | learned-noise |
-|---|---|---|---|---|---|---|
+|---|---|---|---|---|---|---|---|---|
 | weights (class, same, noise) | | 0.1, 0, 0 | 1, 0.3, 0 | 0.9, 0.6, 0.1 | 1, 0, 0 (by hand) | 1, 0, 0 (by hand) |
 | identity F1 | 0.666 | 0.670 | 0.675 | 0.662 | 0.686 | 0.682 |
 | purity | 0.891 | 0.896 | 0.891 | 0.861 | 0.894 | 0.894 |
@@ -151,22 +151,25 @@ old noise.
 
 `fusion eval -i n10s7.gob.zst -hours 3` (and `-hours 1`) `-brief -tracker-kind mht`,
 one run at a time. Classic with the weights fitted on n1s3 (no fit at this rate on seed 3
-was ready); learned-noise with weights set by hand (class 1, same 0, noise share 0.5, no
-scale or bias), not fitted.
+was ready); learned-noise first with weights set by hand (class 1, same 0, noise share 0.5,
+no scale or bias), then fitted with `fusion learn-multi -i n1s3.gob.zst -hours 3
+-multilook learned-noise` (class 1, same 0.8, noise 0.9, scale 0.88, bias 0.42; the log
+score of the truth of hits in pieces goes from -0.170, the gate set right, to -0.068), and
+the same with the join term off.
 
-| | off, 3 h | off, 1 h | classic, 1 h | learned-noise, 1 h |
-|---|---|---|---|---|
-| identity F1 (precision, recall) | 0.305 (0.200, 0.646) | 0.472 (0.355, 0.705) | 0.478 (0.359, 0.714) | 0.486 (0.365, 0.726) |
-| purity | 0.938 | 0.947 | 0.945 | 0.944 |
-| IDs per entity | 2.00 | 1.31 | 1.29 | 1.24 |
-| class right | 0.756 | 0.753 | 0.857 | 0.916 |
-| median length error | 14.1 % | 11.5 % | 6.3 % | 4.1 % |
-| false alarms, real detections | 495,631, 51,042 | 164,582, 16,759 | the same | the same |
-| in pieces | 117,515, 43,693 | 18,716, 13,891 | the same | the same |
-| flags in pieces: precision, recall, AUC | 0.992, 0.096, 0.785 | 0.988, 0.094, 0.816 | 0.974, 0.140, 0.724 * | 0.997, 0.269, 0.974 |
-| flags on all detections: precision, recall, AUC | 0.999, 0.338, 0.745 | 0.999, 0.342, 0.710 | 0.998, 0.347, 0.577 * | 0.999, 0.362, 0.723 |
-| time reading sets | | | 4.8 s | 12.4 s |
-| wall time, peak memory | 2,535 s, 5.8 GB | 356 s, 1.3 GB | 341 s, 1.5 GB | 321 s |
+| | off, 3 h | off, 1 h | classic, 1 h | learned-noise, 1 h | learned-noise fitted, 1 h | the same, join off |
+|---|---|---|---|---|---|---|
+| identity F1 (precision, recall) | 0.305 (0.200, 0.646) | 0.472 (0.355, 0.705) | 0.478 (0.359, 0.714) | 0.486 (0.365, 0.726) | 0.493 (0.371, 0.736) | 0.486 (0.365, 0.726) |
+| purity | 0.938 | 0.947 | 0.945 | 0.944 | 0.937 | 0.944 |
+| IDs per entity | 2.00 | 1.31 | 1.29 | 1.24 | 1.19 | 1.24 |
+| class right | 0.756 | 0.753 | 0.857 | 0.916 | 0.915 | 0.916 |
+| median length error | 14.1 % | 11.5 % | 6.3 % | 4.1 % | 4.2 % | 4.1 % |
+| false alarms, real detections | 495,631, 51,042 | 164,582, 16,759 | the same | the same | the same | the same |
+| in pieces | 117,515, 43,693 | 18,716, 13,891 | the same | the same | the same | the same |
+| flags in pieces: precision, recall, AUC | 0.992, 0.096, 0.785 | 0.988, 0.094, 0.816 | 0.974, 0.140, 0.724 * | 0.997, 0.269, 0.974 | 0.992, 0.638, 0.987 | the same |
+| flags on all detections: precision, recall, AUC | 0.999, 0.338, 0.745 | 0.999, 0.342, 0.710 | 0.998, 0.347, 0.577 * | 0.999, 0.362, 0.723 | 0.998, 0.404, 0.669 * | the same |
+| time reading sets | | | 4.8 s | 12.4 s | 18.1 s | 14.8 s |
+| wall time, peak memory | 2,535 s, 5.8 GB | 356 s, 1.3 GB | 341 s, 1.5 GB | 321 s | 325 s | 312 s |
 
 \* With a share of 0 the fused flag is the gate's set right by a scale and bias, which
 should rank as the gate does. It ranks worse, probably because the gate's probability is
@@ -182,13 +185,13 @@ two scales, since the fusion does not judge hits outside pieces.
   length of the real entities are as good as at lower rates.
 - The gate, taught the old noise, flags a third of all false alarms and a tenth of those
   in pieces. learned-noise, reading the looks of a piece together, ranks the hits of
-  pieces far better (AUC 0.974 against 0.816) and with share 0.5 by hand flags 2.8 times as
-  many at precision 0.997. Its share, scale and bias are not fitted (fitted on a seed-3
-  recording at this rate they might flag more; not tried). Its nets were taught on noise at
-  ratio 1 (e99bf4e), and the simulator and the nets share the model of the returns:
-  optimistic.
+  pieces far better (AUC 0.974 by hand, 0.987 fitted, against 0.816). Fitted on n1s3 it
+  flags 64 % of the false alarms in pieces at precision 0.992, against the gate's 9 %. Its
+  nets were taught on noise at ratio 1 (e99bf4e), and the simulator and the nets share the
+  model of the returns: optimistic. The fitted join weight (0.8, fitted on seed 3) trades
+  purity (0.944 to 0.937) for fewer IDs (1.24 to 1.19) and F1 (0.486 to 0.493).
 - The fusion only takes a very likely false alarm out of the class evidence of its piece;
-  it stays in the piece, so identity precision gains little (0.355 to 0.365). Taking such hits out of the
+  it stays in the piece, so identity precision gains little (0.355 to at most 0.371). Taking such hits out of the
   pieces (or out of the tracker, on the hot path) is the next step.
 - Time and memory are not linear in the hours: 356 s and 1.3 GB for the first hour, 2,535 s
   and 5.8 GB for three, as tracks of noise pile up (a round looks at 1,438 pieces in the
@@ -203,7 +206,7 @@ Measured on a machine shared with other jobs (load 10 to 25), GOMAXPROCS=2, so o
 time spent inside the reading of sets is exact; wall times are not comparable between runs.
 
 | | sets of pieces | sets of entities | time reading sets, 6 h | per round (72) |
-|---|---|---|---|---|
+|---|---|---|---|---|---|---|
 | stub | 35,200 of 26.8 looks | 25,379 | 14 s | 0.2 s |
 | classic | 35,200 | 25,588 | 445 s | 6.2 s |
 | learned, old nets | 35,200 | 26,044 | 817 s | 11.3 s |
