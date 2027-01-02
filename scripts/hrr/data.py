@@ -32,6 +32,9 @@ class Dump:
             if c in m:
                 m[c] = m[c].fillna("").astype(str)
         m["label_noise"] = m["label_noise"].astype(int)
+        # The kind of noise is the first word of the truth note ("land_clutter
+        # spot:L4521.3" is land_clutter); true detections have none, even with a note.
+        m["noise_kind"] = [(k.split(" ")[0] or "unnamed") if nz else "" for k, nz in zip(m["noise_kind"], m["label_noise"])]
         self.meta = m
         n = len(m)
         assert len(self.chips) == n == len(self.side) == len(self.feats), (len(self.chips), n, len(self.side), len(self.feats))
