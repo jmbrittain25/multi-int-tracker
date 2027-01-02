@@ -2,7 +2,7 @@
 """Judges the single-look HRR features of internal/hrr on a dump (fusion hrr-dump) and writes one JSON for the plots
 of docs/hotpath/extract_plots.py and for docs/hotpath/EXTRACT.md.
 
-    scripts/hotpath/extract_eval.py --dump /home/user/data/hrr/s7 --bench bench.txt --out extract.json
+    scripts/hotpath/extract_eval.py --dump data/hrr/s7 --bench bench.txt --out extract.json
 
 What it measures:
   length      error of the length against the true length, by mode, aspect and size, and how often the stated sigma

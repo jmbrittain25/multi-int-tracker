@@ -7,7 +7,18 @@ library `taught`. Nothing was tuned on the test run.*
 
 ## The answer to Justin, in short
 
-__RESULTS_SHORT__
+- **Justin is right that one look's RCS depends on the geometry.** Two looks of one ship differ by 2.2 dB when the side
+  seen changes by under 2°, and by 3.5 dB beyond 45°. A comparison that ignores the geometry scores the same ship as a
+  stranger in 16 % of pairs whose geometry changed, against 4 % when it stayed similar. And the simulator's RCS is
+  kinder than published measurements, so the study added a harsher RCS.
+- **In the tracker, RCS helps only while it is kind.** RCS with length (`rcs-on`) gains the most identity F1 with the
+  simulator's RCS (+0.046 to +0.054), but under the harsh RCS that matches the measurements its gain falls to +0.015.
+- **Length from the spread of the profile, with no RCS at all (`rcs-off`), is the robust choice.** It gains +0.035 to
+  +0.044 with kind RCS and keeps +0.021 under harsh RCS, more than `rcs-on` there. It is 11 bytes at a handoff.
+- **Gating RCS by geometry (`rcs-gated`) does not beat length alone**, and the aspect-corrected length, shape numbers
+  and the learned embedding do worse than the simple spread.
+- **Behind the fusion, every way is within about 0.02 of no features.** The features matter for the tracker's own live
+  picture, not for the final entities.
 
 ## What was measured
 
@@ -122,7 +133,26 @@ consistent; the calibration offset moves the whole profile with its noise. `mild
 (2 dB, 5°, 1 dB, 8 degrees of freedom). With `harsh`, two looks of one ship differ by 6.4 dB within
 2° of side and 9.0 dB beyond 20°, vehicles by 8.3 and 10 dB: in line with the measurements above.
 
-__HARSH_EVIDENCE__
+What the harsh RCS does to the evidence of one comparison (same pairs as above, the ratio learned again on the base
+run with the same RCS; AUC, 0.5 is chance):
+
+| feature | kind | AUC, simulator's RCS | AUC, harsh | against the same entity, simulator's → harsh |
+|---|---|---|---|---|
+| RCS | ships | 0.75 | 0.64 | 13 % → 16 % |
+| RCS | vehicles | 0.56 | 0.52 | 27 % → 22 % |
+| RCS | aircraft | 0.69 | 0.56 | 27 % → 24 % |
+| length, `look()` | ships | 0.77 | 0.76 | 14 % → 15 % |
+| length, `internal/hrr` | ships | 0.82 | 0.78 | 27 % → 27 % |
+| length, `look()` | vehicles | 0.58 | 0.55 | 44 % → 53 % |
+| length, `look()` | aircraft | 0.74 | 0.65 | 24 % → 39 % |
+| top share (shape) | ships | 0.70 | 0.68 | 26 % → 20 % |
+
+- **Harsh RCS takes a third of what RCS tells about ships, and nearly all of it for vehicles and aircraft.** By
+  geometry, ship RCS falls from AUC 0.82 to 0.73 where the geometry is similar, and from 0.73 to 0.63 where it differs.
+- **The length of a ship from the spread of the profile hardly moves** (0.77 to 0.76). The spread is a power-weighted
+  spread of the bins above four times the noise; a ship's echo is far above that along most of its length, so a change
+  of the level of the whole echo moves it little. For aircraft and vehicles, with few bins near the threshold, it
+  moves more.
 
 ## The ways
 
@@ -176,7 +206,56 @@ network reads the RCS beside the profile, so harsh RCS reaches it too.
 
 ## What they bring
 
-__RESULTS__
+Identity F1 of the tracker alone, then with the fusion behind it (`fusion eval -hot <way> -tracker-kind mht -library
+taught`). In brackets is the tracker's gain over `none` in the same column. "Lab" is the first 6 hours of the test run
+(seed 7), with the lab's RCS perturbation off (`normal`) or on (`harsh`). "Simulator" is the first 4 hours of a new day
+of seed 7 made by multi-int-sim 43a7b3a, with its `-fluctuation` off or `harsh` (attitude, vibration, multipath,
+screening, 1.5 dB of gain for each satellite); both days have no added noise. CPU is the cost of the feature state in
+the tracker for each detection, Go on a shared machine (it varies by up to 2x from run to run).
+
+| Way | Lab, normal RCS, 6 h | Lab, harsh RCS, 6 h | Simulator, fluctuation off, 4 h | Simulator, harsh fluctuation, 4 h | CPU, µs per detection | Handoff, bytes |
+|---|---|---|---|---|---|---|
+| `none` | 0.520 / 0.660 | 0.520 / 0.639 | 0.578 / 0.705 | 0.588 / 0.717 | 0 | 0 |
+| `rcs-on` | 0.567 (+0.046) / 0.682 | 0.535 (+0.015) / 0.640 | 0.632 (+0.054) / 0.727 | 0.635 (+0.047) / 0.733 | 103–152 | 21 |
+| `rcs-off` | 0.556 (+0.035) / 0.673 | 0.542 (+0.021) / 0.650 | 0.622 (+0.044) / 0.715 | 0.626 (+0.038) / 0.725 | 106–185 | 11 |
+| `rcs-gated` | 0.556 (+0.035) / 0.681 | 0.538 (+0.018) / 0.637 | 0.620 (+0.042) / 0.725 | 0.626 (+0.038) / 0.727 | 119–160 | 28 |
+| `length` | 0.537 (+0.016) / 0.672 | 0.506 (−0.015) / 0.626 | 0.598 (+0.020) / 0.718 | 0.605 (+0.017) / 0.719 | 174–361 | 43 |
+| `learned` | not run | not run | 0.595 (+0.017) / 0.718 | 0.595 (+0.007) / 0.725 | 956–1429 | 45 |
+
+![Gain over no features, by way and RCS model](plots/trade-gain.png)
+
+Also run on the lab arms:
+
+| way | lab, normal | lab, harsh | handoff bytes |
+|---|---|---|---|
+| `length-shape` | 0.528 (+0.008) / 0.651 | 0.484 (−0.036) / 0.579 | 63 |
+| `length-gated` | 0.536 (+0.016) / 0.679 | 0.503 (−0.017) / 0.622 | 60 |
+
+And hours 6 to 12 of the lab test run, normal RCS, to see what is chance: `none` 0.512 / 0.679, `rcs-on` 0.546
+(+0.034) / 0.688. The gain of `rcs-on` moves by 0.012 between the two windows, so differences of about 0.01 are chance.
+
+- **`rcs-on` is best while RCS is kind, and falls behind when it is not.** Under the lab's harsh RCS its gain drops
+  from +0.046 to +0.015. The simulator's own harsh switch is milder than the lab's (in the simulator's own checks a
+  repeat look differs by 2.5 dB rms; the lab's harsh gives 6.4 dB between two looks of one ship within 2°), and there
+  `rcs-on` keeps +0.047.
+- **`rcs-off` keeps most of its gain in every arm** (+0.035 to +0.044, and +0.021 under the lab's harsh RCS, the best
+  way there). It reads no RCS, only the spread of the profile.
+- **`rcs-gated` gains what `rcs-off` gains.** With length in the state, RCS against a look of the same geometry adds
+  nothing that shows.
+- **The richer single-look features lose.** The length of `internal/hrr` gains less and turns negative under harsh
+  RCS; adding shape numbers is the worst way in both lab arms. The likely reason, not proven: they keep a sharp belief
+  (40 lengths, or four shape numbers with tight spreads) fitted to the simulator's normal RCS, so when the RCS or the
+  course is off they are confidently wrong, where the simple spread keeps a wide variance. They measure a ship better
+  (EXTRACT.md) but tell near tracks apart worse.
+- **The CNN's embedding and class (`learned`) gain the least** where it was run (+0.017 and +0.007 on the
+  simulator's two days) and cost the most (1 to 1.4 ms per detection in Go). Most of that cost is running the
+  network, which the gate runs anyway, so the two could share one run. Why it gains so little is not settled. Its
+  embedding was trained to bring looks of one entity together, but one chip changes with the aspect as the RCS does,
+  and the network and its ratio were both fitted on the base run, so the ratio trusts it more than the test run
+  bears out. It was not run on the lab arms.
+- **Behind the fusion every way is within about 0.02 of `none`**, and the order of the ways is not the same in every
+  arm. Under the lab's harsh RCS, `rcs-off` keeps the most there too (+0.011, against +0.001 for `rcs-on`).
+  The fusion reads the features itself, with everything that comes after.
 
 ## Doppler, heading and length
 
@@ -219,11 +298,35 @@ __RESULTS__
 
 ## Recommendation for the hot path
 
-__RECOMMENDATION__
+1. **First, the noise gate** (NOISE.md and REPORT.md): at 10x noise it is worth ten times what any feature in the state
+   is worth.
+2. **If one feature goes into the production tracker's state, make it length from the spread of the profile**
+   (`rcs-off`): a log length and its variance for each track, a Kalman-like update, a Gaussian ratio in the
+   association score. It is robust to the RCS model, cheap, and 11 bytes at a handoff. Its gain is modest (+0.02 to
+   +0.04 identity F1 of the tracker alone) and mostly disappears behind the fusion.
+3. **Do not put raw RCS in the state.** Its gain is the largest only while RCS is steady, and real RCS from one look is
+   not, as Justin said. If the production radar's RCS proves steady on real data (look-to-look spread of the same ship
+   under about 3 dB), add it gated by geometry, as `rcs-gated` does, and keep RCS for the fusion otherwise.
+4. **Leave aspect-corrected length, shape and the learned embedding to the fusion**, where many looks of known geometry
+   are compared at leisure.
+5. **Heading from one look's extent** is worth a trial for new ship tracks (two hypotheses of heading), not built here.
 
 ## What a C++ developer would build
 
-__CPP__
+- **The length state** (`internal/hotstate/attr.go`, way `rcs-off`, the length half of `fusion.Attributes`): for each
+  track a log length `l` and its variance `p`. For each detection, take the bins of the HRR profile above four times
+  the noise, and the spread of their range weighted by power above noise: extent = sqrt(12·variance − (res/2.355)²),
+  at least half the resolution. Divide it by the share of the length that the line of sight sees at the track's
+  course, for a box a fifth as wide and a fifth as high as it is long: (|cos a| + 0.2|sin a|) cos g + 0.2 sin g. That
+  is the look's log length, with a sigma of 0.25 + res/extent + min(course doubt in degrees / 60, 1). The association
+  score adds the log of a Gaussian ratio: the look under the track's `l` with variance `p + sigma²`, against the look
+  under the spread of all looks of its search mode (kept as the tracker runs, with a prior). Taking the look updates
+  `l` and `p` as a scalar Kalman filter. The total is limited to −12 and +6.
+- **The state is copied for each branch of the MHT** (three numbers) and sent at a handoff (11 bytes with a version
+  byte).
+- **If RCS is ever added**, the gated table of `internal/hotstate/gated.go`: cells by sector of side and band of
+  grazing, a comparison only within 20° and 8°, and a variance that grows with the change of geometry, time and
+  satellite, fitted for each mode.
 
 ## How to run it
 
@@ -233,13 +336,27 @@ python3 docs/hotpath/rcs_pairs.py -train looks-s3.csv.gz -test looks-s7.csv.gz -
 python3 docs/hotpath/rcs_heading.py looks-s7.csv.gz internal/hrr/models/length.json heading-s7.json
 fusion eval -i s7-12h.gob.zst -hours 6 -brief -tracker-kind mht -library taught -hot rcs-gated -rcs-harsh harsh -o x.json
 fusion eval ... -hours 12 -from 6 ...                                          # the second window
-python3 docs/hotpath/rcs_plots.py /home/user/data/results/rcs docs/hotpath/plots
+sim hifi -run runs/h -seed 7 -duration 12h -speed 0 -noise-ratio 0 -fluctuation harsh   # multi-int-sim 43a7b3a: the simulator arm
+fusion record -run runs/h -o s7-harsh.gob.zst && fusion eval -i s7-harsh.gob.zst -hours 4 -brief -tracker-kind mht -library taught -hot rcs-off -o y.json
+python3 docs/hotpath/rcs_plots.py data/results/rcs docs/hotpath/plots
+python3 docs/hotpath/trade_plots.py data/runs docs/hotpath/plots                 # from the bundle below
 ```
 
-The JSON of every run is in `/home/user/data/results/rcs/` (`runs/`, `pairs-*.json`,
-`heading-s7.json`). The ways are also features of `fusion hotpath` (agent noise's harness,
-`lab.HotFeatures`).
+The JSON of every run of the trade study, the pair results and the heading results are bundled in
+`docs/hotpath/results/runs.tar.gz` (`runs/rcs/lab/` for the lab arms, `rcs/sim/` for the simulator's days, `rcs/pairs-*.json`,
+`rcs/heading-s7.json`; `mkdir -p data && tar xzf docs/hotpath/results/runs.tar.gz -C data/`). The ways are also features of `fusion
+hotpath` (`lab.HotFeatures`).
 
 ## Limits
 
-__LIMITS__
+- **Simulated data**, one test seed, and 4 to 6 hours for each arm. Differences below about 0.01 to 0.02 identity F1
+  can be chance.
+- **The harsh RCS models are guesses** fitted to published figures, not to Justin's radars. The real RCS may be
+  steadier (a band-averaged profile power) or harsher (narrowband RCS, strong flashes).
+- **The ways were run on clean days**, with only the radar's own false alarms, not on the noisy recordings of the
+  noise sweep. With the gate in front, the noise that reaches the tracker is mostly target-like, so the features may
+  help a little more there; not measured.
+- **The MHT is this repository's.** The production tracker's score and gating may use the features differently.
+- **The ratios were fitted with perfect tracks** on the base run. A track that has taken a wrong look carries a
+  slightly wrong state, which the fitted variances do not know about.
+- **CPU was measured in Go on a shared machine**, and varies by up to 2x between runs of the same way.

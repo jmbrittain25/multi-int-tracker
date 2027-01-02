@@ -4,7 +4,7 @@ inputs, to say what the CNN adds: logistic regression and gradient-boosted trees
 (scikit-learn HistGradientBoosting), each for the noise probability and for the
 class.
 
-    nice -n 10 python3 scripts/hrr/baselines.py -data /home/user/data/hrr/s3 -out /home/user/data/results/learn/baselines/base
+    nice -n 10 python3 scripts/hrr/baselines.py -data data/hrr/s3 -out data/results/learn/baselines/base
 
 Trains on the first 75 % of the recording by time; the trees stop early on the
 rest. Noise is weighted so that both labels count alike, as for the CNN.

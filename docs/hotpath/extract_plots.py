@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Draws the figures of EXTRACT.md from the results of scripts/hotpath/extract_eval.py.
 
-    docs/hotpath/extract_plots.py --results /home/user/data/results/extract/extract.json --out docs/hotpath/plots
+    docs/hotpath/extract_plots.py --results data/results/extract/extract.json --out docs/hotpath/plots
 
 Writes extract-*.png. --tag adds a suffix, for results on other recordings (extract-<name>-<tag>.png).
 """

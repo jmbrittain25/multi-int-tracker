@@ -2,7 +2,7 @@
 """Fits NoiseProb of internal/hrr (models/noiseprob.json): a logistic regression for each search mode over classical
 features of single looks, on a dump of the base recording (fusion hrr-dump).
 
-    scripts/hotpath/fit_noise.py --dump /home/user/data/hrr/noise-s3-r1 --out internal/hrr/models/noiseprob.json
+    scripts/hotpath/fit_noise.py --dump data/hrr/noise-s3-r1 --out internal/hrr/models/noiseprob.json
 
 Fit it on a recording with the simulator's noise kinds (one noise detection per true one); the prior of each mode is
 the share of noise in it (Prior), to be moved where noise is commoner or rarer (hrr Logistic.ProbAt).

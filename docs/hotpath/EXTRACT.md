@@ -184,7 +184,8 @@ recording (231 512 detections, twice the features) takes 6 s.
 
 `scripts/hotpath/extract_eval.py` on the dump of s7 (226 583 detections, 11 866 noise); results in
 `docs/hotpath/results/extract-s7.json`, figures in `docs/hotpath/plots/extract-*.png`. This recording has the old
-simulator's noise only (receiver false alarms and a few sea spikes); the new noise kinds follow below.
+simulator's noise only (receiver false alarms and a few sea spikes); the new noise kinds follow at the end of this
+section.
 
 **Length** (true aspect given; with the aspect 10° off in brackets):
 
@@ -241,6 +242,20 @@ noise or not, not which entity.
 
 ![rcs by aspect](plots/extract-rcs-aspect.png) ![stability](plots/extract-stability.png)
 
+**Noise, with the simulator's seven noise kinds** (recording s7 at 1x noise, multi-int-sim 05287a0, 203,986 detections,
+100,669 of them noise; the noise model refitted on s3 at 1x; `docs/hotpath/results/extract-noise-s7-r1.json`):
+
+| mode | AUC rules | AUC probability | probability: noise dropped at 0.1 / 1 / 5 % loss | rules: at 0.1 / 1 / 5 % loss |
+|---|---|---|---|---|
+| ground | 0.910 | 0.977 | 33 / 71 / 93 % | 0 / 0 / 44 % |
+| maritime | 0.860 | 0.972 | 20 / 47 / 80 % | 0 / 23 / 68 % |
+| air | 0.993 | 0.997 | 41 / 94 / 99 % | 0 / 78 / 98 % |
+
+The new noise is much harder than the old: at 1 % loss the probability drops 47 % of maritime noise, against 93 %
+before. Calibration stays fair (expected calibration error 0.003 to 0.022). What it misses is mostly sea spikes,
+clutter discretes and wind turbines, which are made to look like small targets; the chip network of
+`internal/hrr/nn` does much better on the rest (REPORT.md, section 3, has the table by kind).
+
 ## What is weak or not done
 
 - Length in the ground mode is poor (median error 30 to 75 %): vehicles' ends are lost at the SNR they are seen at.
@@ -254,10 +269,10 @@ noise or not, not which entity.
 ## Reproduce
 
     go build -o fusion ./cmd/fusion
-    ./fusion hrr-dump -i /home/user/data/work/s3-12h.gob.zst -o /home/user/data/hrr/s3
-    scripts/hotpath/fit_length.py --dump /home/user/data/hrr/s3 --out internal/hrr/models/length.json
-    scripts/hotpath/fit_noise.py --dump /home/user/data/hrr/s3 --out internal/hrr/models/noiseprob.json
-    go build -o fusion ./cmd/fusion && ./fusion hrr-dump -i /home/user/data/work/s7-12h.gob.zst -o /home/user/data/hrr/s7
+    ./fusion hrr-dump -i recordings/s3-12h.gob.zst -o dumps/s3
+    scripts/hotpath/fit_length.py --dump dumps/s3 --out internal/hrr/models/length.json
+    scripts/hotpath/fit_noise.py --dump dumps/s3 --out internal/hrr/models/noiseprob.json
+    go build -o fusion ./cmd/fusion && ./fusion hrr-dump -i recordings/s7-12h.gob.zst -o dumps/s7
     GOMAXPROCS=1 go test -run XXX -bench . ./internal/hrr > bench.txt
-    scripts/hotpath/extract_eval.py --dump /home/user/data/hrr/s7 --bench bench.txt --out extract.json
+    scripts/hotpath/extract_eval.py --dump dumps/s7 --bench bench.txt --out extract.json
     docs/hotpath/extract_plots.py --results extract.json --out docs/hotpath/plots

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Fits the length model of internal/hrr (models/length.json) on a dump of the base recording.
 
-    scripts/hotpath/fit_length.py --dump /home/user/data/hrr/s3 --out internal/hrr/models/length.json
+    scripts/hotpath/fit_length.py --dump data/hrr/s3 --out internal/hrr/models/length.json
 
 For each search mode: the shares W/L and H/L of the targets of its own domain, and the share of the true extent along
 the line of sight P that the measured extent holds, as Seen(SNR) times Facing(aspect) (medians, fitted in turn), with

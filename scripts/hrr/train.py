@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Trains the small CNN on HRR chips of one dump (see data.py).
 
-    nice -n 10 python3 scripts/hrr/train.py -data /home/user/data/hrr/s3 -out /home/user/data/results/learn/models/base
+    nice -n 10 python3 scripts/hrr/train.py -data data/hrr/s3 -out data/results/learn/models/base
 
 The first 75 % of the recording by time trains, the last 25 % chooses the epoch
 and calibrates. -variant aspect also gives the network the tracker's aspect,

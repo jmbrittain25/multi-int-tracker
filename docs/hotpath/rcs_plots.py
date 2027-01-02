@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Figures of docs/hotpath/RCS.md, from the JSON of rcs_pairs.py and fusion eval.
 
-    python3 docs/hotpath/rcs_plots.py /home/user/data/results/rcs docs/hotpath/plots
+    python3 docs/hotpath/rcs_plots.py data/results/rcs docs/hotpath/plots
 
 The folder holds pairs-normal.json and pairs-harsh.json (rcs_pairs.py, learned
 on the base run, judged on the test run) and runs/*.json (fusion eval -hot).

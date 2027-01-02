@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Plots of the noise study on the hot path (docs/hotpath/NOISE.md), from the JSON of fusion hotpath.
 
-    python3 docs/hotpath/noise_plots.py --dir /home/user/data/results/noise/s3 --tag s3 --out docs/hotpath/plots
+    python3 docs/hotpath/noise_plots.py --dir data/results/noise/s3 --tag s3 --out docs/hotpath/plots
 
 --dir holds one folder per ratio of noise to true detections, named r<ratio> (r0.1, r1, r3, r10), each with one
 <setting>.json per run (scripts/hotpath/noise_sweep.sh). It writes noise-<tag>-*.png and prints a table in Markdown.

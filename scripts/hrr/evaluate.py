@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Judges the CNN and the classical baselines on a test dump.
 
-    nice -n 10 python3 scripts/hrr/evaluate.py -train /home/user/data/hrr/s3 -test /home/user/data/hrr/s7 \\
-        -models cnn=/home/user/data/results/learn/models/base,cnn-aspect=/home/user/data/results/learn/models/aspect \\
-        -baselines /home/user/data/results/learn/baselines/base -bench bench.txt -o /home/user/data/results/learn/learn.json
+    nice -n 10 python3 scripts/hrr/evaluate.py -train data/hrr/s3 -test data/hrr/s7 \\
+        -models cnn=data/results/learn/models/base,cnn-aspect=data/results/learn/models/aspect \\
+        -baselines data/results/learn/baselines/base -bench bench.txt -o data/results/learn/learn.json
 
 The train dump gives thresholds (from its last 25 %, as a tracker would set
 them before it sees the test) and the baselines if they are not fitted yet. The

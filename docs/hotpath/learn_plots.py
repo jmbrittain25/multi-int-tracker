@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Plots of the learned single-look models (LEARN.md).
 
-    python3 docs/hotpath/learn_plots.py /home/user/data/results/learn/learn.json docs/hotpath/plots [prefix]
+    python3 docs/hotpath/learn_plots.py data/results/learn/learn.json docs/hotpath/plots [prefix]
 
 The JSON is what scripts/hrr/evaluate.py writes. The PNGs are named
 <prefix>-*.png, learn by default.
