@@ -49,6 +49,9 @@ type Config struct {
 	// reads the radar looks of each piece together; "" or "off" for none. Its
 	// weights are in Learned.Multi.
 	MultiLook string
+	// PiecesOnly reads the looks of pieces together but not those of whole
+	// entities, to measure what entities add.
+	PiecesOnly bool
 }
 
 func DefaultConfig() Config {
@@ -451,7 +454,7 @@ func (e *Engine) Round() {
 		}
 	}
 	e.think(work, streams, e.Draws, e.Count)
-	if e.ml != nil {
+	if e.ml != nil && !e.PiecesOnly {
 		e.readEntities()
 	}
 	e.attach()

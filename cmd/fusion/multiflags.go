@@ -19,6 +19,7 @@ import (
 type multiFlags struct {
 	name               *string
 	class, same, noise *float64
+	entities           *bool
 }
 
 func (m *multiFlags) flags(fs *flag.FlagSet) {
@@ -26,6 +27,7 @@ func (m *multiFlags) flags(fs *flag.FlagSet) {
 	m.class = fs.Float64("multilook-class", -1, "share of the class and size evidence that the set gives, if not the learned one")
 	m.same = fs.Float64("multilook-same", -1, "weight of the set's word on joins, if not the learned one; 0 for none")
 	m.noise = fs.Float64("multilook-noise", -1, "share of the log odds of a false alarm that the set gives, if not the learned one")
+	m.entities = fs.Bool("multilook-entities", true, "read the kept looks of whole entities together too, not only those of pieces")
 }
 
 // apply checks the name and puts weights that were given into the learned
@@ -35,7 +37,7 @@ func (m *multiFlags) apply(cfg *fusion.Config, l *fusion.Learned) error {
 	if err := fusion.CheckMultiLook(*m.name); err != nil {
 		return err
 	}
-	cfg.MultiLook = *m.name
+	cfg.MultiLook, cfg.PiecesOnly = *m.name, !*m.entities
 	if *m.name == "off" || *m.name == "" {
 		cfg.MultiLook = ""
 		return nil

@@ -134,7 +134,7 @@ func Run(ctx context.Context, s *objstore.Store, o Options) error {
 	}
 	sum := []any{o.Model, o.Feeds, o.Config.Every, o.Config.Cut, o.Config.Draws, o.Config.Uses, o.Config.Seed, o.Config.Forget, o.Config.Settings, o.Libs.ID()}
 	if o.Config.MultiLook != "" {
-		sum = append(sum, o.Config.MultiLook) // its weights are in the learned numbers
+		sum = append(sum, o.Config.MultiLook, o.Config.PiecesOnly) // its weights are in the learned numbers
 	}
 	b, err := json.Marshal(sum)
 	if err != nil {
