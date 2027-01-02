@@ -89,7 +89,7 @@
    2.29557,
    0.54917,
    24.90412,
-   2.39291,
+   2.37969,
    0.56909,
    0.63194,
    0.43771,
@@ -104,7 +104,7 @@
    2.57804,
    0.36279,
    8.32993,
-   2.92006,
+   2.93687,
    0.4453,
    0.48228,
    1.35956,
@@ -112,23 +112,23 @@
    0.79205
   ],
   "coef": [
-   -0.86986,
-   -1.27061,
-   2.75737,
-   0.26402,
-   3.82521,
-   1.15661,
-   0.80173,
-   2.6183,
-   -0.86726,
-   0.70398,
-   1.11946,
-   -1.08462,
-   0.16102
+   -1.0363,
+   -1.2721,
+   2.66716,
+   0.26353,
+   3.91085,
+   1.17949,
+   0.8747,
+   2.68634,
+   -0.7926,
+   0.6165,
+   1.12218,
+   -1.08539,
+   0.13617
   ],
-  "bias": -0.52201,
+  "bias": -0.52981,
   "prior": 0.50134,
-  "fit": "seed 3 with richer noise (n0.1s3, -inject 1): 576210 looks in groups, 288879 false alarms, put in groups by the tracker or added to them"
+  "fit": "seed 3 with richer noise (n0.1s3, -inject 1), with looks more like noise than not left out of the fit: 576210 looks in groups, 288879 false alarms, put in groups by the tracker or added to them"
  },
  "same_classic": {
   "names": [

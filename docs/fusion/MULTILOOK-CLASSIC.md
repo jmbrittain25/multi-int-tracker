@@ -79,13 +79,13 @@ the group's domain; errors are medians of |estimate - truth| / truth.
 |---|---|---|---|---|---|---|---|
 | truth | single | 0.673 | 0.560 | 0.922 | 0.599 | 0.361 | 0.041 |
 | truth | single_shares | 0.715 | 0.593 | 0.936 | 0.745 | 0.141 | 0.039 |
-| truth | classic | 0.738 | 0.619 | 0.944 | 0.786 | 0.149 | 0.049 |
+| truth | classic | 0.737 | 0.617 | 0.945 | 0.786 | 0.149 | 0.049 |
 | pass | single | 0.552 | 0.449 | 0.774 | 0.442 | 0.491 | 0.061 |
 | pass | single_shares | 0.583 | 0.437 | 0.829 | 0.617 | 0.178 | 0.053 |
-| pass | classic | 0.588 | 0.432 | 0.841 | 0.654 | 0.190 | 0.063 |
+| pass | classic | 0.588 | 0.432 | 0.841 | 0.652 | 0.191 | 0.063 |
 | window | single | 0.624 | 0.515 | 0.913 | 0.551 | 0.411 | 0.044 |
 | window | single_shares | 0.664 | 0.537 | 0.926 | 0.723 | 0.160 | 0.042 |
-| window | classic | 0.683 | 0.552 | 0.936 | 0.772 | 0.165 | 0.053 |
+| window | classic | 0.683 | 0.552 | 0.936 | 0.773 | 0.165 | 0.053 |
 
 Is a later window group the same entity (121,403 pairs, 15,678 the same)? Within
 class: only negatives of the positives' classes, weighted to their mix.
@@ -94,7 +94,7 @@ class: only negatives of the positives' classes, weighted to their mix.
 |---|---|---|---|---|
 | single | 0.725 | 0.008 | 0.502 | 0.013 |
 | single_shares | 0.741 | 0.007 | 0.496 | 0.010 |
-| classic | 0.757 | 0.018 | 0.497 | 0.011 |
+| classic | 0.757 | 0.018 | 0.497 | 0.010 |
 
 Noise: ROC AUC of the chance of a false alarm over looks in groups. "Added" rows
 take false alarms of the same file (dev7: today's kinds; n0.1s7: sea, coast, land
@@ -103,28 +103,28 @@ distinct rows.
 
 | data | added | group kind | single | classic | positives / looks |
 |---|---|---|---|---|---|
-| dev7 | none | pass | 0.965 | 0.732 | 45 / 92573 |
+| dev7 | none | pass | 0.965 | 0.726 | 45 / 92573 |
 | dev7 | none | window | 0.965 | 0.950 | 45 / 92573 |
 | dev7 | 1 per look | truth | 0.968 | 0.986 | 5043 / 97571 |
 | dev7 | 1 per look | pass | 0.969 | 0.989 | 5179 / 97707 |
 | dev7 | 10 per look | truth | 0.968 | 0.984 | 5855 / 98383 |
-| n0.1s7 | none | pass | 0.937 | 0.810 | 352 / 92850 |
+| n0.1s7 | none | pass | 0.937 | 0.807 | 352 / 92850 |
 | n0.1s7 | none | window | 0.937 | 0.925 | 352 / 92850 |
 | n0.1s7 | 1 per look | truth | 0.922 | 0.955 | 10125 / 102623 |
 | n0.1s7 | 1 per look | pass | 0.922 | 0.953 | 10123 / 102621 |
-| n0.1s7 | 10 per look | truth | 0.922 | 0.924 | 10125 / 102623 |
-| n0.1s7 | 10 per look | pass | 0.922 | 0.925 | 10125 / 102623 |
+| n0.1s7 | 10 per look | truth | 0.922 | 0.923 | 10125 / 102623 |
+| n0.1s7 | 10 per look | pass | 0.922 | 0.923 | 10125 / 102623 |
 
 Class right / median length error with false alarms added:
 
 | data | added | kind | single | single_shares | classic |
 |---|---|---|---|---|---|
-| dev7 | none | truth | 0.673 / 0.361 | 0.715 / 0.141 | 0.738 / 0.149 |
-| dev7 | 10 per look | truth | 0.656 / 0.376 | 0.687 / 0.142 | 0.712 / 0.153 |
-| n0.1s7 | none | truth | 0.671 / 0.361 | 0.716 / 0.140 | 0.739 / 0.149 |
-| n0.1s7 | 1 per look | truth | 0.664 / 0.349 | 0.700 / 0.150 | 0.721 / 0.160 |
-| n0.1s7 | 10 per look | truth | 0.399 / 0.431 | 0.403 / 0.236 | 0.557 / 0.203 |
-| n0.1s7 | 10 per look | pass | 0.348 / 0.546 | 0.347 / 0.283 | 0.418 / 0.288 |
+| dev7 | none | truth | 0.673 / 0.361 | 0.715 / 0.141 | 0.737 / 0.149 |
+| dev7 | 10 per look | truth | 0.656 / 0.376 | 0.687 / 0.142 | 0.710 / 0.153 |
+| n0.1s7 | none | truth | 0.671 / 0.361 | 0.716 / 0.140 | 0.738 / 0.149 |
+| n0.1s7 | 1 per look | truth | 0.664 / 0.349 | 0.700 / 0.150 | 0.720 / 0.161 |
+| n0.1s7 | 10 per look | truth | 0.399 / 0.431 | 0.403 / 0.236 | 0.551 / 0.205 |
+| n0.1s7 | 10 per look | pass | 0.348 / 0.546 | 0.347 / 0.283 | 0.414 / 0.291 |
 
 What more looks bring (window groups, dev7): median length error / class right.
 
@@ -132,9 +132,9 @@ What more looks bring (window groups, dev7): median length error / class right.
 |---|---|---|---|---|
 | 1 | 312 | 0.708 / 0.375 | 0.295 / 0.397 | 0.300 / 0.385 |
 | 2 | 371 | 0.688 / 0.399 | 0.268 / 0.418 | 0.314 / 0.437 |
-| 3-4 | 2077 | 0.588 / 0.471 | 0.263 / 0.524 | 0.302 / 0.541 |
-| 5-8 | 2723 | 0.493 / 0.562 | 0.198 / 0.611 | 0.208 / 0.627 |
-| 9-16 | 3743 | 0.312 / 0.733 | 0.113 / 0.770 | 0.118 / 0.795 |
+| 3-4 | 2077 | 0.588 / 0.471 | 0.263 / 0.524 | 0.304 / 0.542 |
+| 5-8 | 2723 | 0.493 / 0.562 | 0.198 / 0.611 | 0.209 / 0.627 |
+| 9-16 | 3743 | 0.312 / 0.733 | 0.113 / 0.770 | 0.119 / 0.794 |
 | 17+ | 1084 | 0.211 / 0.846 | 0.096 / 0.860 | 0.102 / 0.876 |
 
 Plots: plots/multilook/classic_*.png; all numbers: results/multilook/classic_*.json.
@@ -163,10 +163,10 @@ Plots: plots/multilook/classic_*.png; all numbers: results/multilook/classic_*.j
 - Noise: judging a look against the rest of its set helps when false alarms are
   mixed with real looks (AUC 0.987 against 0.968 on dev7, 0.955 against 0.922 on
   the richer noise, one added per look). With ten per look the gain is gone on
-  the richer noise (0.924 against 0.922), but classic keeps class and length far
-  better (class right 0.557 against 0.403), as the fit leaves out what looks like
+  the richer noise (0.923 against 0.922), but classic keeps class and length far
+  better (class right 0.551 against 0.403), as the fit leaves out what looks like
   noise. It does worse on the few false alarms that the tracker itself put into
-  pass groups (0.73 and 0.81 against 0.97 and 0.94): there whole groups are
+  pass groups (0.73 and 0.81 against 0.97 and 0.94; 45 and 352 of them): there whole groups are
   noise, and agreeing with the rest says nothing. A set that is all noise needs
   a judgement of the set, not of each look.
 - Tomography: an image was made for 85 % of window groups (lines of sight over
@@ -189,6 +189,4 @@ Plots: plots/multilook/classic_*.png; all numbers: results/multilook/classic_*.j
 
 - A judgement of whole sets as noise (for tracks made of clutter).
 - No comparison with the current Library on these groups yet.
-- The noise model of classic was fit with softer weights than the hard gate that
-  classic now uses (446eedf); refitting it may help a little.
 - Ratio 1 of the newest noise (n1s7) was not ready when this was written.
