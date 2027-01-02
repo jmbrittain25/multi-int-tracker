@@ -21,21 +21,63 @@ import (
 // ends on (a = 0 or 180), G is about 1 and the extent gives the length; seen
 // broadside (a = 90), G is Width·cos g and the extent gives the width, from
 // which the length follows only as far as the share Width holds, which it does
-// badly (WidthSD). The radar sees less than P, as the ends of a target often lie
-// below the noise: on average the measured Extent is Seen·P + Bias, with a
-// spread that grows with P.
+// badly (WidthSD).
+//
+// The radar sees less than P, as the ends of a target often lie below the
+// noise, the more so the weaker the target: on average the measured Extent is
+// Seen(SNR)·Facing(a)·P, with a standard deviation of
+// √(Floor² + (Spread(SNR)·P)²). Seen and Spread are tables over the
+// detection's SNR in dB, Facing over the aspect folded to 0 to 90 degrees
+// (ends on, the near end hides less or more of the rest than from the side):
+// at the knots SNR and Aspect, straight lines between them, the ends held
+// beyond. Without an aspect Facing is 1.
 type Shape struct {
 	Width, WidthSD   float64 // W/L and its spread among targets
 	Height, HeightSD float64 // H/L and its spread
-	Seen             float64 // share of P that Extent holds, on average
-	Bias             float64 // metres added to Extent, on average
-	// One sigma of Extent about Seen·P + Bias: √(Floor² + (Grow·P)²), metres.
-	Floor, Grow float64
+	SNR              []float64
+	Seen, Spread     []float64 // at the knots SNR
+	Aspect, Facing   []float64
+	Floor            float64 // metres
+	// Least is the least P, metres, that the variance of an extent is taken at:
+	// an extent of nothing may be a small target or a weak large one.
+	Least float64
+}
+
+// at reads a table at the SNR x.
+func (s *Shape) at(t []float64, x float64) float64 { return table(s.SNR, t, x) }
+
+// facing reads Facing at an aspect in degrees, 1 if the aspect is NaN.
+func (s *Shape) facing(a float64) float64 {
+	if math.IsNaN(a) {
+		return 1
+	}
+	if a > 90 {
+		a = 180 - a
+	}
+	return table(s.Aspect, s.Facing, a)
+}
+
+// table reads t at x between knots k.
+func table(k, t []float64, x float64) float64 {
+	if len(k) == 0 {
+		return 1
+	}
+	if x <= k[0] {
+		return t[0]
+	}
+	for i := 1; i < len(k); i++ {
+		if x <= k[i] {
+			f := (x - k[i-1]) / (k[i] - k[i-1])
+			return t[i-1] + f*(t[i]-t[i-1])
+		}
+	}
+	return t[len(t)-1]
 }
 
 // Model holds a Shape for each search mode, by wire.Kind.
 type Model struct {
 	Shapes [4]Shape
+	Fitted string // on what
 }
 
 //go:embed models/length.json
@@ -66,12 +108,21 @@ func (m *Model) Projection(mode wire.Kind, a, g float64) float64 {
 	return (math.Abs(ca)+s.Width*math.Abs(sa))*cg + s.Height*math.Abs(sg)
 }
 
-// extentVar is the variance of a measured extent e about what the model
-// expects, taking e as near Seen·P + Bias.
+// Gain is Seen·Facing at a look's SNR and aspect: how much of P the extent
+// holds. A tracker that
+// keeps the length in its state can take the extent as a measurement of it,
+// Extent = Gain·G(a, g)·L, with ExtentVar as its variance.
+func (m *Model) Gain(l *Look) float64 {
+	s := m.shape(l.Mode)
+	return s.at(s.Seen, l.SNR) * s.facing(l.Aspect)
+}
+
+// extentVar is the variance of a measured extent e, taking P near e/Gain.
 func (m *Model) extentVar(l *Look, e float64) float64 {
 	s := m.shape(l.Mode)
-	p := max(0, e-s.Bias) / s.Seen
-	return s.Floor*s.Floor + s.Grow*s.Grow*p*p + l.Res*l.Res/12
+	p := max(e/m.Gain(l), s.Least)
+	sd := s.at(s.Spread, l.SNR) * p
+	return s.Floor*s.Floor + sd*sd
 }
 
 // length reads the length from an extent e with variance v at aspect a
@@ -80,22 +131,21 @@ func (m *Model) extentVar(l *Look, e float64) float64 {
 // aspect (l.AspectSD) and of the shares Width and Height do to G.
 func (m *Model) length(l *Look, e, v, a float64) (float64, float64) {
 	s := m.shape(l.Mode)
+	seen := s.at(s.Seen, l.SNR) * s.facing(a)
 	sg, cg := math.Sincos(l.Grazing * math.Pi / 180)
 	sg = math.Abs(sg)
-	seen := max(0, e-s.Bias) / s.Seen
 	if math.IsNaN(a) {
 		// G is largest at tan a = Width: √(1 + Width²) cos g + Height sin g.
 		g := math.Hypot(1, s.Width)*cg + s.Height*sg
-		L := seen / g
-		return L, v / (s.Seen * s.Seen * g * g)
+		return e / (seen * g), v / (seen * seen * g * g)
 	}
 	sa, ca := math.Sincos(a * math.Pi / 180)
 	sa = math.Abs(sa)
 	g := (math.Abs(ca)+s.Width*sa)*cg + s.Height*sg
-	L := seen / g
+	L := e / (seen * g)
 	// dG/da, per radian; a in 0 to 180, so sin a is not below 0.
-	da := (-math.Copysign(sa, ca) + s.Width*ca*math.Copysign(1, sa)) * cg
+	da := (-math.Copysign(sa, ca) + s.Width*ca) * cg
 	sd := l.AspectSD * math.Pi / 180
 	vg := da*da*sd*sd + sa*sa*cg*cg*s.WidthSD*s.WidthSD + sg*sg*s.HeightSD*s.HeightSD
-	return L, v/(s.Seen*s.Seen*g*g) + L*L*vg/(g*g)
+	return L, v/(seen*seen*g*g) + L*L*vg/(g*g)
 }

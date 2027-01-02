@@ -10,6 +10,10 @@ type Features struct {
 	// first to the last of its bins, less one resolution cell, as a point is one
 	// cell wide. At least 0.
 	Extent, ExtentVar float64
+	// Gain is the share of the true extent that Extent holds on average at
+	// this SNR: a tracker with the length in its state takes Extent as a
+	// measurement Gain·G(a, g)·L (see Shape) with variance ExtentVar.
+	Gain float64
 	// Spread is √12 times the standard deviation of the target's energy along
 	// range, less the resolution: the length of an evenly bright target that
 	// spreads its energy as far. It leans less on the ends than Extent.
@@ -57,7 +61,7 @@ func Extract(l *Look) Features {
 
 func extract(l *Look, m *Model) Features {
 	nan := math.NaN()
-	f := Features{Extent: nan, ExtentVar: nan, Spread: nan, Length: nan, LengthVar: nan, MinLength: nan, MinLengthVar: nan,
+	f := Features{Extent: nan, ExtentVar: nan, Gain: nan, Spread: nan, Length: nan, LengthVar: nan, MinLength: nan, MinLengthVar: nan,
 		PeakAt: [3]float64{nan, nan, nan}, Spacing: nan, Span: nan, TopShare: nan, Fill: nan, Skew: nan, Kurtosis: nan,
 		Entropy: nan, Symmetry: nan, TopSNR: nan, PeakToMean: nan, AboveShare: nan, Inside: nan, Flatness: nan}
 	if l.Empty() {
@@ -132,6 +136,7 @@ func extract(l *Look, m *Model) Features {
 	// Extent and length.
 	f.Extent = max(0, float64(n)*l.Bin-l.Res)
 	f.ExtentVar = m.extentVar(l, f.Extent)
+	f.Gain = m.Gain(l)
 	f.MinLength, f.MinLengthVar = m.length(l, f.Extent, f.ExtentVar, math.NaN())
 	if !math.IsNaN(l.Aspect) {
 		f.Length, f.LengthVar = m.length(l, f.Extent, f.ExtentVar, l.Aspect)
