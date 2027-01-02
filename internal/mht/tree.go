@@ -30,6 +30,7 @@ type det struct {
 	decided  bool // which track it belongs to is final
 	fa       float64
 	newGain  float64 // log likelihood ratio of a new thing against a false alarm
+	noise    float64 // log likelihood ratio of a target against noise, from the gate
 	ghost    bool    // the echo of an aircraft on the ground: never a new thing
 }
 

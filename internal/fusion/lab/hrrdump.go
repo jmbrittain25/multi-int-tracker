@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"math/rand/v2"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -31,9 +32,10 @@ type HRRDump struct {
 //   - feats.npy: float32 [N, F], the classical features that need no aspect
 //     (hrr.Extract without Length), named in feats.json
 //   - scores.npy: float32 [N, 2]: hrr.NoiseRules and hrr.NoiseProb
-//   - length_true_aspect.npy: float32 [N, 2]: hrr's length and its sigma at the
-//     true aspect, NaN where that is not known; for judging only, as a tracker
-//     knows the aspect only from its track
+//   - length_true_aspect.npy: float32 [N, 4]: hrr's length and its sigma at the
+//     true aspect, then at an aspect 10 degrees off at random (one sigma) with
+//     AspectSD 10, as a track's course might be; NaN where the aspect is not
+//     known. For judging only, as a tracker knows the aspect only from its track
 //   - meta.csv: the header of each detection and the truth beside it.
 //
 // The features see the detection's own grazing and the true aspect; the aspect
@@ -53,6 +55,7 @@ func DumpHRR(path string, part time.Duration, dir string) (*HRRDump, error) {
 	keep := featureColumns()
 	var chips, side, feats, scores, lengths []float32
 	o := &HRRDump{Modes: map[string]int{}}
+	rnd := rand.New(rand.NewPCG(7, 10))
 	f := func(x float64) string {
 		if math.IsNaN(x) {
 			return ""
@@ -75,7 +78,10 @@ func DumpHRR(path string, part time.Duration, dir string) (*HRRDump, error) {
 			feats = append(feats, v[k])
 		}
 		scores = append(scores, float32(hrr.NoiseRules(&l)), float32(hrr.NoiseProb(&l)))
-		lengths = append(lengths, float32(x.Length), float32(math.Sqrt(x.LengthVar)))
+		off := l
+		off.Aspect, off.AspectSD = fold(t.Aspect+10*rnd.NormFloat64()), 10
+		y := hrr.Extract(&off)
+		lengths = append(lengths, float32(x.Length), float32(math.Sqrt(x.LengthVar)), float32(y.Length), float32(math.Sqrt(y.LengthVar)))
 		noise := 0
 		if len(it.Entities) == 0 {
 			noise = 1
@@ -96,14 +102,14 @@ func DumpHRR(path string, part time.Duration, dir string) (*HRRDump, error) {
 		names[i] = hrr.FeatureNames[k]
 	}
 	b, _ := json.MarshalIndent(map[string]any{"feats": names, "side": hrr.SideNames, "scores": []string{"noise_rules", "noise_prob"},
-		"length_true_aspect": []string{"length_m", "length_sd_m"}, "chip_bins": hrr.ChipBins, "meta": MetaColumns}, "", " ")
+		"length_true_aspect": []string{"length_m", "length_sd_m", "length_aspect10_m", "length_aspect10_sd_m"}, "chip_bins": hrr.ChipBins, "meta": MetaColumns}, "", " ")
 	return o, errors.Join(
 		os.WriteFile(filepath.Join(dir, "feats.json"), b, 0o644),
 		WriteNPY(filepath.Join(dir, "chips.npy"), chips, o.N, hrr.ChipBins),
 		WriteNPY(filepath.Join(dir, "side.npy"), side, o.N, len(hrr.SideNames)),
 		WriteNPY(filepath.Join(dir, "feats.npy"), feats, o.N, len(keep)),
 		WriteNPY(filepath.Join(dir, "scores.npy"), scores, o.N, 2),
-		WriteNPY(filepath.Join(dir, "length_true_aspect.npy"), lengths, o.N, 2))
+		WriteNPY(filepath.Join(dir, "length_true_aspect.npy"), lengths, o.N, 4))
 }
 
 // MetaColumns are the columns of meta.csv. Times are Unix seconds; aspect_true
@@ -169,6 +175,15 @@ func Truth(r *Recording, it *Item) LookTruth {
 		o.Aspect = 360 - o.Aspect
 	}
 	return o
+}
+
+// fold brings degrees to 0 to 180 as hrr.Look has the aspect.
+func fold(a float64) float64 {
+	a = math.Mod(math.Abs(a), 360)
+	if a > 180 {
+		a = 360 - a
+	}
+	return a
 }
 
 // WriteNPY writes rows × cols float32 as a NumPy file of format 1.0, little
