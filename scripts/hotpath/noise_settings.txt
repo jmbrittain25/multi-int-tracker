@@ -20,3 +20,6 @@ prob-soft        -gate prob -policy soft -clutter learn
 prob-hybrid      -gate prob -policy hybrid -keep-true 0.999 -clutter learn
 prob-drop-fixed  -gate prob -policy drop -keep-true 0.99 -clutter fixed
 prob-drop-map    -gate prob -policy drop -keep-true 0.99 -clutter map
+cnn-drop         -gate cnn -policy drop -keep-true 0.99 -clutter learn
+cnn-soft         -gate cnn -policy soft -clutter learn
+cnn-hybrid       -gate cnn -policy hybrid -keep-true 0.999 -clutter learn

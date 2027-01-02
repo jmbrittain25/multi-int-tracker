@@ -22,8 +22,10 @@ import (
 //   - rules: the hand rules of internal/hrr (gate.Rules), calibrated for each
 //     mode on a training recording;
 //   - prob: the logistic regression of internal/hrr on the profile's features
-//     (gate.Prob), fitted on the base recording, as it comes.
-var GateScorers = []string{"oracle", "snr", "logistic", "rules", "prob"}
+//     (gate.Prob), fitted on the base recording, as it comes;
+//   - cnn: the small network of internal/hrr/nn on the chip (gate.CNN), as it
+//     comes.
+var GateScorers = []string{"oracle", "snr", "logistic", "rules", "prob", "cnn"}
 
 // Fitted lists the scorers that are fitted on a training recording.
 var Fitted = []string{"snr", "logistic", "rules"}
@@ -74,6 +76,12 @@ func NewScorer(name string, r, train *Recording, o OracleSpec) (gate.Scorer, any
 		return s, s, nil
 	case "prob":
 		return gate.Prob{}, nil, nil
+	case "cnn":
+		s, err := gate.NewCNN()
+		if err != nil {
+			return nil, nil, err
+		}
+		return s, map[string]any{"version": s.M.Version, "trained_on": s.M.TrainedOn, "noise_share": s.M.TrainNoiseShare}, nil
 	}
 	return nil, nil, fmt.Errorf("no scorer %q; there are %s", name, strings.Join(GateScorers, ", "))
 }

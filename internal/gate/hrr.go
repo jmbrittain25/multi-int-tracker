@@ -1,10 +1,13 @@
 package gate
 
 import (
+	"fmt"
 	"math"
 
 	"github.com/jmbrittain25/multi-int-tracker/internal/feed"
 	"github.com/jmbrittain25/multi-int-tracker/internal/hrr"
+	"github.com/jmbrittain25/multi-int-tracker/internal/hrr/models"
+	"github.com/jmbrittain25/multi-int-tracker/internal/hrr/nn"
 )
 
 // The scorers of internal/hrr, which read the range profile of one look
@@ -108,3 +111,30 @@ func (c *Calibrated) Prob(d *feed.Detection) float64 {
 
 // Prior is the share of noise of the mode of d in the data of the fit.
 func (c *Calibrated) Prior(d *feed.Detection) float64 { return c.Shares[d.Mode] }
+
+// CNN is the small network of internal/hrr/nn on the chip of one look, in its
+// base form (no aspect). Its probability of noise is calibrated for even odds:
+// its prior is one half.
+type CNN struct{ M *nn.Model }
+
+// NewCNN loads the network that ships with the program.
+func NewCNN() (*CNN, error) {
+	m, err := nn.Named(models.Default)
+	if err != nil {
+		return nil, err
+	}
+	if m.Variant != "base" {
+		return nil, fmt.Errorf("gate: the network %s needs the aspect, which a gate does not know", m.Version)
+	}
+	return &CNN{m}, nil
+}
+
+func (c *CNN) Name() string { return "cnn " + c.M.Version }
+
+func (c *CNN) Prob(d *feed.Detection) float64 {
+	l := hrr.Prepare(d, math.NaN(), d.Grazing)
+	return float64(c.M.Run(hrr.Chip(&l), hrr.Side(&l)).NoiseProb)
+}
+
+// Prior is one half: the network is calibrated for even odds.
+func (c *CNN) Prior(*feed.Detection) float64 { return 0.5 }

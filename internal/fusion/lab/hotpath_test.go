@@ -201,7 +201,7 @@ func TestHotPathGate(t *testing.T) {
 // The scorers of internal/hrr tell the simulator's noise from targets.
 func TestHRRScorers(t *testing.T) {
 	r := levant(t)
-	for _, name := range []string{"rules", "prob", "snr"} {
+	for _, name := range []string{"rules", "prob", "snr", "cnn"} {
 		s, _, err := NewScorer(name, r, r, OracleSpec{})
 		if err != nil {
 			t.Fatal(err)
