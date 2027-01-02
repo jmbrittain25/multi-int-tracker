@@ -59,6 +59,12 @@ var GateTuned = map[string][4]GateParams{
 		{R: 2.3, A: 0.15, G: 0.61, Q: 0, S: 0.6},
 		{R: 7.6, A: 0.19, G: 0.37, Q: 0.85 / 3600, S: 0.9},
 	},
+	"harsh": {
+		{R: 29, A: 0.93, G: 0.89, Q: 0, S: 15.6},
+		{R: 29, A: 0.93, G: 0.89, Q: 0, S: 15.6},
+		{R: 19.3, A: 0.85, G: 0.96, Q: 0, S: 21.7},
+		{R: 27, A: 0.76, G: 1.04, Q: 0.27 / 3600, S: 15.8},
+	},
 }
 
 // GateSetting names the entry of GateTuned that NewGated uses.
@@ -271,7 +277,7 @@ func (s *gatedState) clone() *gatedState {
 // append writes the table at a handoff: the time of the newest look as
 // seconds (uint32), the search mode, the counts of cells and waiting looks
 // (bytes), then 11 bytes for each cell: key, side within its sector (1/17
-// degree), grazing (1/4 degree), level (1/100 dB, int16), variance (1/10 dB²),
+// degree), grazing (1/4 degree), level (1/100 dB, int16), variance (1/4 dB²),
 // looks (up to 255), seconds before the newest (uint16, up to 18 hours) and
 // the satellite (uint16 hash); and 10 bytes for each waiting look.
 func (s *gatedState) append(b []byte) []byte {
@@ -289,7 +295,7 @@ func (s *gatedState) append(b []byte) []byte {
 		in := c.side - 15*float64(int(c.side/15))
 		b = append(b, c.key, byte(clamp(in*17, 0, 255)), byte(clamp(c.el*4, 0, 255)))
 		b = binary.LittleEndian.AppendUint16(b, uint16(int16(clamp(c.level*100, -32768, 32767))))
-		b = append(b, byte(clamp(c.p*10, 0, 255)), byte(min(c.n, 255)))
+		b = append(b, byte(clamp(c.p*4, 0, 255)), byte(min(c.n, 255)))
 		b = binary.LittleEndian.AppendUint16(b, age(c.t))
 		b = binary.LittleEndian.AppendUint16(b, c.satellite)
 	}
@@ -317,7 +323,7 @@ func (g *Gated) read(b []byte) (*gatedState, error) {
 	}
 	for range nc {
 		c := cell{key: b[0], el: float64(b[2]) / 4, level: float64(int16(binary.LittleEndian.Uint16(b[3:]))) / 100,
-			p: float64(b[5]) / 10, n: int(b[6]), t: newest - float64(binary.LittleEndian.Uint16(b[7:])), satellite: binary.LittleEndian.Uint16(b[9:])}
+			p: float64(b[5]) / 4, n: int(b[6]), t: newest - float64(binary.LittleEndian.Uint16(b[7:])), satellite: binary.LittleEndian.Uint16(b[9:])}
 		c.side = 15*float64(c.key/3) + float64(b[1])/17
 		s.cells = append(s.cells, c)
 		b = b[11:]
