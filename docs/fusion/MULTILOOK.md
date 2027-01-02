@@ -65,24 +65,53 @@ by their own agents. `fusion eval -i dev7.gob.zst -hours 6 -brief -tracker-kind 
 -multilook <x> -learned learned-<x>.json`, GOMAXPROCS=2, on a machine shared with other
 jobs (load 10 to 25), so wall times compare poorly.
 
-| | off (library) | stub | classic | learned |
-|---|---|---|---|---|
-| weights fitted (class, same, noise) | | 0.1, 0, 0 | 1, 0.3, 0 | 0.9, 0.6, 0.1 |
-| identity F1 | 0.666 | 0.670 | 0.675 | 0.662 |
-| purity | 0.891 | 0.896 | 0.891 | 0.861 |
-| IDs per entity | 2.78 | 2.77 | 2.69 | 2.70 |
-| class right (by detections) | 0.748 | 0.806 | 0.893 | 0.776 |
-| mean log probability of the true class | -1.050 | -0.938 | -0.364 | -0.674 |
-| median length error | 15.2 % | 12.9 % | 8.7 % | 13.6 % |
-| noise flags, all detections: precision, recall | 0.948, 0.953 | the same | the same | 0.952, 0.953 |
-| time reading sets, summed over processors | | 3 s * | 445 s | 817 s |
+| | off (library) | stub | classic | learned, old nets | learned, new nets | learned-noise |
+|---|---|---|---|---|---|---|
+| weights (class, same, noise) | | 0.1, 0, 0 | 1, 0.3, 0 | 0.9, 0.6, 0.1 | 1, 0, 0 (by hand) | 1, 0, 0 (by hand) |
+| identity F1 | 0.666 | 0.670 | 0.675 | 0.662 | 0.686 | 0.682 |
+| purity | 0.891 | 0.896 | 0.891 | 0.861 | 0.894 | 0.894 |
+| IDs per entity | 2.78 | 2.77 | 2.69 | 2.70 | 2.62 | 2.60 |
+| class right (by detections) | 0.748 | 0.806 | 0.893 | 0.776 | 0.923 | 0.928 |
+| mean log probability of the true class | -1.050 | -0.938 | -0.364 | -0.674 | -0.360 | -0.320 |
+| median length error | 15.2 % | 12.9 % | 8.7 % | 13.6 % | 4.5 % | 4.4 % |
+| noise flags, all detections: precision, recall | 0.948, 0.953 | the same | the same | 0.952, 0.953 | the same as off | the same as off |
+| time reading sets, summed over processors | | 3 s * | 445 s | 817 s | 337 s | 264 s |
 
 \* before the power of looks was kept per hit; 14 s after, with the join term on.
 
-"learned" is the nets as of 2581a75, before they were taught the newest noise (b7c412e).
-Its join weight, fitted on seed 3 where the nets were also trained, is too high for seed 7:
-purity falls by 0.03. Weights of a trained extractor should be fitted on data that it was
-not trained on.
+![dev7: class right, length error and identity F1 by reader](plots/multilook/dev7-fusion.png)
+
+"Old nets" are those of 695508f (in 2581a75), before 5267e62 put in the trained and
+calibrated ones; "new nets" are those of 5267e62 (`learned` in e99bf4e) and `learned-noise`
+(f03dd2a, taught on the newest noise). The weights of the new nets were set by hand (class
+from the set only, no join term, no noise), not fitted: there was no time for `fusion
+learn-multi` on dev3 with them. It is one run on seed 7 each and nothing was tuned on it,
+but the nets were trained on the simulator's seed 3 and the simulator and the nets share
+the model of the returns, so these numbers are likely better than real data would give.
+
+### Why the learned nets' 0.903 on window groups was 0.776 end to end
+
+The end-to-end runs above used the old nets; the 0.903 is of the new ones. Through the same
+harness (`fusion multilook` on dev7's window groups, `scripts/multilook/score.py`), the old
+nets get class right 0.499 on window groups (truth groups 0.530, passes 0.448), flat with
+the number of looks (0.42 at one look, 0.48 at 17 or more): they had not learned the
+class. The new nets, through the same harness and build, get 0.875 (0.960 at 9 to 16
+looks; the 0.903 was measured elsewhere, not checked here). End to end, with the new nets
+and the class from the set alone, class right is 0.923.
+
+So the old nets' 0.776 came from the library and from pooling the pieces of an entity, not
+from the set: with the join term off it is 0.777 (share 0.9) and 0.785 (share 1). The
+fusion's prior is not the cause: on dev7's pieces with the old nets (`fusion learn-multi`,
+pieces only, as a check; no weight taken from it) the mean log probability of the true
+class is -1.338 from the library alone, -1.047 at share 0.9 and -1.064 at share 1; at
+share 1 the likeliest class is right for 0.651 of the pieces while its probability is 0.559
+on average, so the reading is if anything too unsure, and halving the set's evidence makes
+it worse (-1.216). Wrong class readings also cost purity without any join term (0.874 at
+share 0.9, 0.865 at share 1, against 0.891 off), probably because pieces of one entity that
+read as different classes are kept apart and pieces of different entities that read alike
+are joined (not checked piece by piece). The join weight 0.6 cost a little more (0.861).
+Weights of a trained extractor should be fitted on data that it was not trained on, and its
+harness numbers checked against the build that the fusion runs.
 
 On this data only 17 of 92,253 detections in pieces are false alarms: the MHT leaves almost
 all of today's noise out of its tracks, so the noise weights cannot be fitted here and stay
@@ -127,7 +156,9 @@ time spent inside the reading of sets is exact; wall times are not comparable be
 |---|---|---|---|---|
 | stub | 35,200 of 26.8 looks | 25,379 | 14 s | 0.2 s |
 | classic | 35,200 | 25,588 | 445 s | 6.2 s |
-| learned | 35,200 | 26,044 | 817 s | 11.3 s |
+| learned, old nets | 35,200 | 26,044 | 817 s | 11.3 s |
+| learned, new nets | 35,200 | 25,142 | 337 s | 4.7 s |
+| learned-noise | 35,200 | 25,137 | 264 s | 3.7 s |
 
 Summed over processors. The join term: about 1.7 million terms a round, 97 % already known,
 4 to 5 million calls of `Same` in 6 hours. The stub's `Same` takes about 50 ns and its
