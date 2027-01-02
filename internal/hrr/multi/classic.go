@@ -198,7 +198,9 @@ func (Classic) PairFeatures(a, b *Summary) []float64 {
 	return o
 }
 
-func (c Classic) Same(a, b *Summary) float64 { return model("same_classic", "").llr(c.PairFeatures(a, b)) }
+func (c Classic) Same(a, b *Summary) float64 {
+	return model("same_classic", "").llr(c.PairFeatures(a, b))
+}
 
 func (c Classic) LookFeatures(looks []Look, s *Summary) [][]float64 {
 	return c.read(looks).feats
