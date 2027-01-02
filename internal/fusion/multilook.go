@@ -48,7 +48,7 @@ func (w *MultiWeights) falseProb(gate, set float64) float64 {
 	return 1 / (1 + math.Exp(-(k*(1-w.Noise)*odds(gate) + k*w.Noise*odds(set) + w.NoiseBias)))
 }
 
-// odds is the log odds of a probability, kept within four in ten thousand of
+// odds is the log odds of a probability, kept within one in ten thousand of
 // certainty.
 func odds(p float64) float64 { return logit(clamp(p, 1e-4, 1-1e-4)) }
 

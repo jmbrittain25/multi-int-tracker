@@ -147,6 +147,56 @@ old noise.
 - In that run hits of long pieces beyond the 128 that are read kept the gate's own scale
   (fixed since, 68911cd), so the flags in pieces mixed two scales.
 
+## At ten false alarms for each true detection (n10s7, the newest noise)
+
+`fusion eval -i n10s7.gob.zst -hours 3` (and `-hours 1`) `-brief -tracker-kind mht`,
+one run at a time. Classic with the weights fitted on n1s3 (no fit at this rate on seed 3
+was ready); learned-noise with weights set by hand (class 1, same 0, noise share 0.5, no
+scale or bias), not fitted.
+
+| | off, 3 h | off, 1 h | classic, 1 h | learned-noise, 1 h |
+|---|---|---|---|---|
+| identity F1 (precision, recall) | 0.305 (0.200, 0.646) | 0.472 (0.355, 0.705) | 0.478 (0.359, 0.714) | 0.486 (0.365, 0.726) |
+| purity | 0.938 | 0.947 | 0.945 | 0.944 |
+| IDs per entity | 2.00 | 1.31 | 1.29 | 1.24 |
+| class right | 0.756 | 0.753 | 0.857 | 0.916 |
+| median length error | 14.1 % | 11.5 % | 6.3 % | 4.1 % |
+| false alarms, real detections | 495,631, 51,042 | 164,582, 16,759 | the same | the same |
+| in pieces | 117,515, 43,693 | 18,716, 13,891 | the same | the same |
+| flags in pieces: precision, recall, AUC | 0.992, 0.096, 0.785 | 0.988, 0.094, 0.816 | 0.974, 0.140, 0.724 * | 0.997, 0.269, 0.974 |
+| flags on all detections: precision, recall, AUC | 0.999, 0.338, 0.745 | 0.999, 0.342, 0.710 | 0.998, 0.347, 0.577 * | 0.999, 0.362, 0.723 |
+| time reading sets | | | 4.8 s | 12.4 s |
+| wall time, peak memory | 2,535 s, 5.8 GB | 356 s, 1.3 GB | 341 s, 1.5 GB | 321 s |
+
+\* With a share of 0 the fused flag is the gate's set right by a scale and bias, which
+should rank as the gate does. It ranks worse, probably because the gate's probability is
+held within 1e-4 of certainty first, so the many values of the gate that are surer than
+that tie (not checked hit by hit). It is not the hits that no set read: fe1ca77 put them
+on the same scale and the run gives the same numbers. On all detections the AUC also mixes
+two scales, since the fusion does not judge hits outside pieces.
+
+- The numbers are sensible, and say where the trouble is. At this rate the MHT lets a
+  quarter of the false alarms into its tracks (117,515 of 495,631 in 3 h: 73 % of what is in
+  pieces), against 7 % at ratio 1. Identity precision falls to 0.20 because those count
+  against the IDs they are in; purity of the real entities stays at 0.94, and class and
+  length of the real entities are as good as at lower rates.
+- The gate, taught the old noise, flags a third of all false alarms and a tenth of those
+  in pieces. learned-noise, reading the looks of a piece together, ranks the hits of
+  pieces far better (AUC 0.974 against 0.816) and with share 0.5 by hand flags 2.8 times as
+  many at precision 0.997. Its share, scale and bias are not fitted (fitted on a seed-3
+  recording at this rate they might flag more; not tried). Its nets were taught on noise at
+  ratio 1 (e99bf4e), and the simulator and the nets share the model of the returns:
+  optimistic.
+- The fusion only takes a very likely false alarm out of the class evidence of its piece;
+  it stays in the piece, so identity precision gains little (0.355 to 0.365). Taking such hits out of the
+  pieces (or out of the tracker, on the hot path) is the next step.
+- Time and memory are not linear in the hours: 356 s and 1.3 GB for the first hour, 2,535 s
+  and 5.8 GB for three, as tracks of noise pile up (a round looks at 1,438 pieces in the
+  first hour and 4,517 in the second, against about 600 at lower rates). The 3 h run
+  said its first hour after 1,426 s, most of it the MHT (1,672 s for the MHT alone in the
+  lead's `fusion looks` of the same data); at ratio 1 the MHT takes 31 to 42 s for an hour
+  of data, at today's noise 10 to 14 s.
+
 ## Cost
 
 Measured on a machine shared with other jobs (load 10 to 25), GOMAXPROCS=2, so only the
