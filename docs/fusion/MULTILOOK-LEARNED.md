@@ -52,7 +52,8 @@ window groups with one false alarm of n0.1s7 added per look (single / set): fals
 alarms in every group, class right on window groups falls to 0.589 (single) and 0.781 (set).
 The nets must be taught with the new noise (n1s3 or n10s3) before they are used with it.
 
-**Go**: the Go copy agrees with onnxruntime to 2.2e-6 (largest difference over the largest
+**Go**: the summaries and Same of Go agree with those of Python to 6e-6 (test sets of seed
+7), and the nets with onnxruntime to 2.2e-6 (largest difference over the largest
 value of each output) on 200 sets of seed 7 of 1 to 32 looks. It takes 1.7 ms for a set of 8
 looks and 7.2 ms for 32 (about 0.2 ms a look, the CNN most of it) on one core of this shared
 machine (load 18 at the time); the chip itself 12 µs. No cgo, weights embedded (545 kB and
@@ -68,9 +69,8 @@ machine (load 18 at the time); the chip itself 12 µs. No cgo, weights embedded 
 - The tracker keeps few false alarms, so the nets learned noise from false alarms that no track
   took, put into sets at random. The test with added false alarms follows the same recipe
   (as `fusion multilook -inject 1`).
-- Not checked: that Summarize in Go gives the same summary as learned_common.summarize (the
-  nets agree with ONNX; the sums after them are written twice, in Go and Python, and were
-  not compared). Groups of more than 32 looks (the nets were taught up to 32) are read whole.
+- Groups of more than 32 looks (the nets were taught up to 32) are read whole; this was not
+  looked at apart.
 
 ## The nets
 

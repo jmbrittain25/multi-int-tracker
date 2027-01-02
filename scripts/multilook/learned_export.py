@@ -147,5 +147,43 @@ def main(model, name, outdir):
     fixtures(m, kind, onnx_path, f"/home/user/work/learned/{name}-fixture.bin", f"{TESTDATA}/{name}-fixture.bin")
 
 
+
+
+
+def summary_fixture(model, fixture, netfile, out):
+    """What learned_common.summarize gives for the sets of a fixture, and Same
+    for each set with the next, as JSON: for the Go test of Summarize and Same."""
+    net, kind, prior = load(model)
+    with open(netfile, "rb") as f:
+        f.readline()
+        same = json.loads(f.readline())["same"]
+    with open(fixture, "rb") as f:
+        f.readline()
+        h = json.loads(f.readline())
+        chips, scal, sets, at = [], [], [], 0
+        for n in h["sets"]:
+            chips.append(np.frombuffer(f.read(4 * n * 6 * CELLS), "<f4").reshape(n, 6, CELLS))
+            scal.append(np.frombuffer(f.read(4 * n * len(SCALARS)), "<f4").reshape(n, len(SCALARS)))
+            f.read(4 * ((26 + 4 + 32 + n) if kind == "set" else (26 * n + 4 * n + n)))
+            sets.append(np.arange(at, at + n))
+            at += n
+    s = summarize(net, kind, prior, np.concatenate(chips), np.concatenate(scal), sets)
+    a = np.arange(len(sets) - 1)
+    X = pair_features(kind, s, a, a + 1, prior)
+    llr = X @ np.array(same["w"]) + same["bias"] - same["prior_log_odds"]
+    rows = []
+    for i in range(len(sets)):
+        rows.append({"class_ll": s["class_ll"][i].tolist(), "log_length": float(s["logl"][i]), "log_length_var": float(s["logl_var"][i]),
+                     "log_width": float(s["logw"][i]), "log_width_var": float(s["logw_var"][i]), "noise": s["noise"][i].tolist(),
+                     "embedding": None if s["emb"] is None else s["emb"][i].tolist(),
+                     "same_next": float(llr[i]) if i < len(llr) else None})
+    with open(out, "w") as f:
+        json.dump(rows, f)
+    print("wrote", out)
+
+
 if __name__ == "__main__":
-    main(*sys.argv[1:4])
+    if sys.argv[1] == "summary":
+        summary_fixture(*sys.argv[2:6])
+    else:
+        main(*sys.argv[1:4])
