@@ -42,6 +42,10 @@ func (tr *Tracker) process(s *scan) {
 		var sigma float64
 		x.lon, x.lat, sigma = x.obs.Place()
 		x.fa = tr.falseDensity(s.mode, x.obs)
+		if tr.clutter != nil && tr.clutter.cells != nil {
+			x.fa += tr.clutter.local(s.mode, x.lon, x.lat, tr.now)
+			tr.clutter.seen(s.mode, x.lon, x.lat, tr.now)
+		}
 		x.newGain = feedtracker.Background(x.obs, tr.first, tr.now) - x.fa
 		if tr.cfg.Noise != nil {
 			x.noise = tr.cfg.Noise(x.d)

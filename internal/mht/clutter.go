@@ -35,12 +35,15 @@ const (
 type clutterLearner struct {
 	scale float64 // on the base density, to start from
 	modes map[string]*clutterCount
+	cells map[cellKey]*clutterCell // the clutter map, if one is kept
 }
 
 type clutterCount struct {
 	looks, alarms float64 // forgetting counts
 	t             float64 // time of the counts
 	base          float64 // false alarms for each look, to start from
+	// For the map: detections and false alarms, with its memory.
+	dets, mapAlarms, mapT float64
 }
 
 func newClutterLearner(scale float64) *clutterLearner {
@@ -66,7 +69,97 @@ func (c *clutterLearner) at(mode string, t float64) *clutterCount {
 func (c *clutterLearner) look(mode string, t float64) { c.at(mode, t).looks++ }
 
 // falseAlarm counts a detection that the tracker called false.
-func (c *clutterLearner) falseAlarm(mode string, t float64) { c.at(mode, t).alarms++ }
+func (c *clutterLearner) falseAlarm(x *det, t float64) {
+	c.at(x.d.Mode, t).alarms++
+	if c.cells != nil {
+		c.cell(x.d.Mode, x.lon, x.lat, t).alarms++
+		c.whole(x.d.Mode, t).mapAlarms++
+	}
+}
+
+// The clutter map. Fixed places give false alarms again and again: coasts,
+// patches of land, wind turbines, bright things that stand still. In each cell
+// of cellSize degrees, the map counts the detections and those that the
+// tracker called false, forgetting with a time constant of mapMemory. Where
+// the odds of false against true in a cell are k times those of the whole mode,
+// the density of false alarms there is taken to be k times that of the mode,
+// as if true things were spread evenly. The counts are pulled towards the
+// mode's odds as if mapPrior more detections of that share were in the cell,
+// and k stays within mapLeast and mapMost.
+const (
+	cellSize  = 0.01   // degrees, about a kilometre
+	mapMemory = 14400. // seconds
+	mapPrior  = 5.0
+	mapLeast  = 0.2
+	mapMost   = 50.0
+)
+
+type cellKey struct {
+	mode string
+	x, y int32
+}
+
+type clutterCell struct {
+	dets, alarms, t float64
+}
+
+// cell gives the counts of the cell of a place, forgotten up to time t.
+func (c *clutterLearner) cell(mode string, lon, lat, t float64) *clutterCell {
+	k := cellKey{mode, int32(math.Floor(lon / cellSize)), int32(math.Floor(lat / cellSize))}
+	n := c.cells[k]
+	if n == nil {
+		n = &clutterCell{t: t}
+		c.cells[k] = n
+	}
+	if t > n.t {
+		f := math.Exp(-(t - n.t) / mapMemory)
+		n.dets, n.alarms, n.t = n.dets*f, n.alarms*f, t
+	}
+	return n
+}
+
+// seen counts a detection in the map, and in its mode.
+func (c *clutterLearner) seen(mode string, lon, lat, t float64) {
+	c.cell(mode, lon, lat, t).dets++
+	c.whole(mode, t).dets++
+}
+
+// whole gives the counts of a mode for the map, forgotten up to time t.
+func (c *clutterLearner) whole(mode string, t float64) *clutterCount {
+	m := c.at(mode, t)
+	if t > m.mapT {
+		f := math.Exp(-(t - m.mapT) / mapMemory)
+		m.dets, m.mapAlarms, m.mapT = m.dets*f, m.mapAlarms*f, t
+	}
+	return m
+}
+
+// local is the log of how much more false alarms the cell of a place has than
+// its mode.
+func (c *clutterLearner) local(mode string, lon, lat, t float64) float64 {
+	m := c.modes[mode]
+	if m == nil || m.dets < 100 {
+		return 0
+	}
+	m = c.whole(mode, t)
+	k := cellKey{mode, int32(math.Floor(lon / cellSize)), int32(math.Floor(lat / cellSize))}
+	if c.cells[k] == nil {
+		return 0
+	}
+	n := c.cell(mode, lon, lat, t)
+	share := min(max(m.mapAlarms/m.dets, 1e-3), 1-1e-3)
+	odds := (n.alarms + mapPrior*share) / (max(n.dets-n.alarms, 0) + mapPrior*(1-share))
+	return math.Log(min(max(odds/(share/(1-share)), mapLeast), mapMost))
+}
+
+// prune forgets the cells with next to nothing in them.
+func (c *clutterLearner) prune(t float64) {
+	for k, n := range c.cells {
+		if n.dets*math.Exp(-(t-n.t)/mapMemory) < 0.05 {
+			delete(c.cells, k)
+		}
+	}
+}
 
 // baseDensity is the density of false alarms measured on the base run.
 func baseDensity(mode string) float64 {

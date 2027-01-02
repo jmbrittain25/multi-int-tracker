@@ -149,3 +149,37 @@ func TestLoadSamples(t *testing.T) {
 		t.Errorf("most leaves %d, Stats says %d", most, tr.Stats.Most.Leaves)
 	}
 }
+
+// The clutter map learns where false alarms come again and again.
+func TestClutterMap(t *testing.T) {
+	s := noisy(6, 3)
+	// A spot that gives two false detections in every look, at any speed, as
+	// a wind turbine does. (A spot whose speeds make a track is not learned: the
+	// tracker calls its detections true.)
+	for i := range 240 {
+		tt := float64(i/2) * 60
+		s.n++
+		h := feed.Header{ID: fmt.Sprintf("mti-s%06d", i), Feed: feed.MTI, Collected: at(tt), Available: at(tt + 3.5), Sensor: "TEST"}
+		s.truth[h.ID] = ""
+		lon, lat := geo.Step(27.03, 33.52, 30*s.r.NormFloat64(), 30*s.r.NormFloat64())
+		d := &feed.Detection{Header: h, Mode: "maritime", Dwell: fmt.Sprintf("D-%d", int(tt*1000)), RateSigma: 0.3, RCS: 10, RCSSigma: 1, Grazing: 40}
+		plon, plat := geo.Step(lon, lat, -3e5, 4e5)
+		d.Platform.Pos = geo.ToECEF(plon, plat, 5e5)
+		d.Position = feed.FromENU(lon, lat, 0, geo.Cov3{60 * 60, 15 * 60, 0, 40 * 40, 0, 9})
+		d.RangeRate = (0.5 + 44.5*s.r.Float64()) * float64(1-2*s.r.IntN(2))
+		d.Range = geo.ToECEF(lon, lat, 0).Sub(d.Platform.Pos).Norm()
+		s.items = append(s.items, d)
+	}
+	order(s.items)
+	tr := mhtOf(t, Config{LearnClutter: true, ClutterMap: true})
+	run(tr, s.items)
+	spot := tr.clutter.local("maritime", 27.03, 33.52, tr.now)
+	away := tr.clutter.local("maritime", 26.9, 33.45, tr.now)
+	t.Logf("log of the local density over the mode's: %.2f at the spot, %.2f away from it; %d cells", spot, away, len(tr.clutter.cells))
+	if spot < math.Log(3) || away > spot-1 {
+		t.Errorf("the map does not know the spot: %.2f there, %.2f away", spot, away)
+	}
+	if !strings.Contains(tr.cfg.String(), "clutter_map") {
+		t.Error("the settings do not name the map")
+	}
+}

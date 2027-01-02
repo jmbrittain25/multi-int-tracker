@@ -29,7 +29,7 @@ func hotpath(fs *flag.FlagSet, args []string) error {
 	prior := fs.Float64("prior", 0, "share of noise the scorer was fitted on, for the soft ratio; 0: the scorer's own")
 	most := fs.Float64("most", 10, "largest soft ratio either way, in nats")
 	here := fs.Float64("here", 0, "share of noise where the gate runs: if set, the threshold is a probability of noise at this share, not at the scorer's prior")
-	clutter := fs.String("clutter", "fixed", "density of false alarms for the MHT: fixed (as measured on base), learn (learned as it runs), xK (K times the measured), or learn,xK (learned, from K times)")
+	clutter := fs.String("clutter", "fixed", "density of false alarms for the MHT: fixed (as measured on base), learn (learned as it runs, for each mode), map (learned, and for each cell of a kilometre), xK (K times the measured), or learn,xK (learned, from K times)")
 	features := fs.String("features", "none", "features in the MHT's state: "+strings.Join(slices.Sorted(maps.Keys(lab.HotFeatures)), ", "))
 	inject := fs.Float64("inject", 0, "add copies of real noise until there are this many noise detections for each true one (0: none)")
 	seed := fs.Uint64("seed", 1, "seed of the injected noise and of the oracle")
@@ -119,12 +119,14 @@ func hotpath(fs *flag.FlagSet, args []string) error {
 
 // parseClutter reads -clutter.
 func parseClutter(s string, c *mht.Config) error {
-	c.Clutter, c.LearnClutter = 1, false
+	c.Clutter, c.LearnClutter, c.ClutterMap = 1, false, false
 	for _, k := range strings.Split(s, ",") {
 		switch {
 		case k == "fixed" || k == "":
 		case k == "learn":
 			c.LearnClutter = true
+		case k == "map":
+			c.LearnClutter, c.ClutterMap = true, true
 		case strings.HasPrefix(k, "x"):
 			v, err := strconv.ParseFloat(k[1:], 64)
 			if err != nil || v <= 0 {
@@ -132,7 +134,7 @@ func parseClutter(s string, c *mht.Config) error {
 			}
 			c.Clutter = v
 		default:
-			return fmt.Errorf("clutter %q: fixed, learn, xK or learn,xK", s)
+			return fmt.Errorf("clutter %q: fixed, learn, map, xK or learn,xK", s)
 		}
 	}
 	return nil

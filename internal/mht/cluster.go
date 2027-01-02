@@ -167,7 +167,7 @@ func (tr *Tracker) decide(c *cluster, k int) {
 			for _, x := range p.dets {
 				i, ok := mine[x]
 				if !x.ghost && (!ok || !best.leaves[i].confirmed) {
-					tr.clutter.falseAlarm(x.d.Mode, tr.now)
+					tr.clutter.falseAlarm(x, tr.now)
 				}
 			}
 		}
@@ -224,7 +224,7 @@ func (tr *Tracker) settle(c *cluster) []*cluster {
 			for _, p := range c.scans {
 				for _, x := range p.dets {
 					if !x.decided && !x.ghost {
-						tr.clutter.falseAlarm(x.d.Mode, tr.now)
+						tr.clutter.falseAlarm(x, tr.now)
 					}
 				}
 			}
@@ -267,7 +267,7 @@ func (tr *Tracker) settle(c *cluster) []*cluster {
 		p.dets = slices.DeleteFunc(p.dets, func(x *det) bool {
 			_, ok := holder[x]
 			if !ok && !x.decided && !x.ghost && tr.clutter != nil {
-				tr.clutter.falseAlarm(x.d.Mode, tr.now)
+				tr.clutter.falseAlarm(x, tr.now)
 			}
 			x.decided = x.decided || !ok
 			return !ok

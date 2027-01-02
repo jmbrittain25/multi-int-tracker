@@ -4,6 +4,7 @@
 none-fixed       -clutter fixed
 none-learn       -clutter learn
 snr-drop         -gate snr -policy drop -keep-true 0.99 -clutter learn
+oracle-100-0     -gate oracle -catch 1 -lose 0 -policy drop -clutter learn
 oracle-90-1      -gate oracle -catch 0.9 -lose 0.01 -policy drop -clutter learn
 oracle-99-1      -gate oracle -catch 0.99 -lose 0.01 -policy drop -clutter learn
 oracle-999-1     -gate oracle -catch 0.999 -lose 0.01 -policy drop -clutter learn

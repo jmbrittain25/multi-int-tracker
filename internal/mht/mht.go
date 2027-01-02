@@ -78,6 +78,10 @@ type Config struct {
 	// track. It starts from the density measured on the base run (times
 	// Clutter), and forgets slowly (see clutter.go).
 	LearnClutter bool
+	// ClutterMap, with LearnClutter, also learns where false alarms come from:
+	// in cells of about a kilometre, the share of detections that the tracker
+	// called false, held against that of the whole search mode (clutter.go).
+	ClutterMap bool
 }
 
 // Branching is a feature state that can be copied.
@@ -147,6 +151,9 @@ func (c Config) String() string {
 	}
 	if c.LearnClutter {
 		s += " learn_clutter"
+	}
+	if c.LearnClutter && c.ClutterMap {
+		s += " clutter_map"
 	}
 	return s
 }
@@ -227,6 +234,9 @@ func New(c Config) (*Tracker, error) {
 	tr := &Tracker{cfg: c, prune: -math.Log(c.Ratio), done: map[string]float64{}}
 	if c.LearnClutter {
 		tr.clutter = newClutterLearner(c.Clutter)
+		if c.ClutterMap {
+			tr.clutter.cells = map[cellKey]*clutterCell{}
+		}
 	}
 	return tr, nil
 }
@@ -378,6 +388,9 @@ func (tr *Tracker) sweep() {
 			if t < tr.now-600 {
 				delete(tr.done, k)
 			}
+		}
+		if tr.clutter != nil && math.Mod(tr.next, 3600) == 0 {
+			tr.clutter.prune(tr.now)
 		}
 	}
 }
