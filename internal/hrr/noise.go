@@ -4,6 +4,7 @@ import (
 	_ "embed"
 	"encoding/json"
 	"math"
+	"strings"
 
 	"github.com/jmbrittain25/multi-int-tracker/internal/wire"
 )
@@ -59,7 +60,7 @@ func Rules(l *Look, f *Features) float64 {
 // search mode: the probability of noise is 1/(1 + e^-z), with z = Intercept +
 // Σ Coef·(x - Mean)/Scale. Features that are NaN are taken at Fill.
 type Logistic struct {
-	Names []string `json:"names"` // of FeatureNames, or "rules" for Rules, or "log:" before a name for its log(1+x)
+	Names []string `json:"names"` // as Value takes them
 	Modes [4]struct {
 		Mean, Scale, Fill, Coef []float64
 		Intercept               float64
@@ -130,11 +131,20 @@ func (m *Logistic) ProbAt(l *Look, f *Features, prior float64) float64 {
 	return 1 / (1 + math.Exp(-z))
 }
 
-// Value is one feature by its name in FeatureNames, or "rules" for Rules, or
-// "log:name" for log(1 + max(0, x)).
+// Value is one feature by its name in FeatureNames, or "rules" for Rules;
+// "log:name" is log(1 + max(0, x)), "sq:name" its square and "x:a*b" the
+// product of two, so that a logistic regression can bend: noise is either
+// very short or very even, targets lie between.
 func Value(l *Look, f *Features, name string) float64 {
-	if len(name) > 4 && name[:4] == "log:" {
+	switch {
+	case strings.HasPrefix(name, "log:"):
 		return math.Log1p(max(0, Value(l, f, name[4:])))
+	case strings.HasPrefix(name, "sq:"):
+		x := Value(l, f, name[3:])
+		return x * x
+	case strings.HasPrefix(name, "x:"):
+		a, b, _ := strings.Cut(name[2:], "*")
+		return Value(l, f, a) * Value(l, f, b)
 	}
 	switch name {
 	case "rules":

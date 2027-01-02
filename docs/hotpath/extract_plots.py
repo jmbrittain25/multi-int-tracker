@@ -142,9 +142,7 @@ def noise_auc(o, out, tag):
 def noise_roc(o, out, tag):
     ns = o["noise_scores"]
     modes = [m for m in MODES if m in ns["roc"]]
-    kinds = list(ns["kinds"])
-    fig, axes = plt.subplots(1, 2, figsize=(10, 3.8), sharey=True)
-    ax = axes[0]
+    fig, ax = plt.subplots(figsize=(5.6, 3.8))
     for mode in modes:
         c = ns["roc"][mode]["noise_prob"]
         ax.plot([max(v, 1e-5) for v in c["targets_lost"]], c["noise_dropped"], "-", color=COLORS[mode], lw=1.8, label=f"{mode}, probability")
@@ -152,25 +150,45 @@ def noise_roc(o, out, tag):
         c = ns["roc"][mode]["noise_rules"]
         ax.plot([max(v, 1e-5) for v in c["targets_lost"]], c["noise_dropped"], "s", ms=5, mfc="white", mew=1.5, color=COLORS[mode],
                 label=f"{mode}, rules (each level)")
-    ax.set_title("By search mode", color=INK, loc="left")
-    ax = axes[1]
-    for k, kind in enumerate(kinds):
-        c = ns["kinds"][kind]["roc"]["noise_prob"]
-        x = [max(v, 1e-5) for v in c["targets_lost"]]
-        ax.plot(x, c["noise_dropped"], "-", color=[BLUE, ORANGE, AQUA, GREY][k % 4], lw=1.8,
-                label=f"{kind} ({ns['kinds'][kind]['n']}), probability")
-        c = ns["kinds"][kind]["roc"]["noise_rules"]
-        ax.plot([max(v, 1e-5) for v in c["targets_lost"]], c["noise_dropped"], "s", ms=5, mfc="white", mew=1.5,
-                color=[BLUE, ORANGE, AQUA, GREY][k % 4], label=f"{kind}, rules (each level)")
-    ax.set_title("By kind of noise", color=INK, loc="left")
-    for ax in axes:
+    ax.set_xscale("log")
+    ax.set_xlim(1e-4, 1)
+    ax.set_xlabel("share of true detections dropped")
+    ax.set_ylabel("share of noise dropped")
+    ax.legend(fontsize=7, loc="lower right")
+    ax.set_title("Dropping noise before the tracker, by search mode", color=INK, loc="left")
+    save(fig, out, "noise-roc", tag)
+
+
+def noise_kinds(o, out, tag):
+    ks = o["noise_scores"]["kinds"]
+    kinds = sorted(ks, key=lambda k: -ks[k]["n"])
+    cols = min(4, len(kinds))
+    rows = (len(kinds) + cols - 1) // cols
+    fig, axes = plt.subplots(rows, cols, figsize=(2.6 * cols, 2.4 * rows), sharex=True, sharey=True, squeeze=False)
+    for i, kind in enumerate(kinds):
+        ax = axes[i // cols, i % cols]
+        k = ks[kind]
+        c = k["roc"]["noise_prob"]
+        ax.plot([max(v, 1e-5) for v in c["targets_lost"]], c["noise_dropped"], "-", color=BLUE, label="probability")
+        c = k["roc"]["noise_rules"]
+        ax.plot([max(v, 1e-5) for v in c["targets_lost"]], c["noise_dropped"], "s", ms=4, mfc="white", mew=1.3, color=ORANGE,
+                label="rules (each level)")
+        if "snr_low" in k["roc"]:
+            c = k["roc"]["snr_low"]
+            ax.plot([max(v, 1e-5) for v in c["targets_lost"]], c["noise_dropped"], "--", color=GREY, lw=1.5, label="SNR alone")
+        modes = ", ".join(k["modes"])
+        ax.set_title(f"{kind} ({k['n']}; {modes})", color=INK, loc="left", fontsize=8)
         ax.set_xscale("log")
         ax.set_xlim(1e-4, 1)
-        ax.set_xlabel("share of true detections dropped")
-        ax.legend(fontsize=7, loc="lower right")
-    axes[0].set_ylabel("share of noise dropped")
-    title(fig, "Dropping noise before the tracker: what it costs in true detections")
-    save(fig, out, "noise-roc", tag)
+    for j in range(len(kinds), rows * cols):
+        axes[j // cols, j % cols].axis("off")
+    for ax in axes[-1]:
+        ax.set_xlabel("true detections dropped")
+    for ax in axes[:, 0]:
+        ax.set_ylabel("noise dropped")
+    axes[0, 0].legend(fontsize=7, loc="upper left")
+    title(fig, "Dropping each kind of noise, against the true detections of its modes")
+    save(fig, out, "noise-kinds", tag)
 
 
 def calibration(o, out, tag):
@@ -242,7 +260,7 @@ def main():
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     o = json.load(open(a.results))
-    for f in [length_aspect, length_class, peaks, noise_auc, noise_roc, calibration, rcs_aspect, stability]:
+    for f in [length_aspect, length_class, peaks, noise_auc, noise_roc, noise_kinds, calibration, rcs_aspect, stability]:
         f(o, a.out, a.tag)
 
 
