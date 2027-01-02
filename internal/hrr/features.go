@@ -7,8 +7,9 @@ import "math"
 // take as a measurement has a variance beside it; NaN means not measured.
 type Features struct {
 	// Extent is how far the target reaches along the line of sight: from the
-	// first to the last of its bins, less one resolution cell, as a point is one
-	// cell wide. At least 0.
+	// first to the last of its bins, less how far the brightest point near each
+	// end spreads beyond itself (Overhang), so that a lone point has none. At
+	// least 0.
 	Extent, ExtentVar float64
 	// Gain is the share of the true extent that Extent holds on average at
 	// this SNR: a tracker with the length in its state takes Extent as a
@@ -134,7 +135,7 @@ func extract(l *Look, m *Model) Features {
 	}
 
 	// Extent and length.
-	f.Extent = max(0, float64(n)*l.Bin-l.Res)
+	f.Extent = max(0, float64(l.Last-l.First)*l.Bin-Overhang(l, l.First, 1)-Overhang(l, l.Last, -1))
 	f.ExtentVar = m.extentVar(l, f.Extent)
 	f.Gain = m.Gain(l)
 	f.MinLength, f.MinLengthVar = m.length(l, f.Extent, f.ExtentVar, math.NaN())
@@ -145,6 +146,25 @@ func extract(l *Look, m *Model) Features {
 	// Peaks: the strongest bin within one resolution cell on either side.
 	peaks(l, &f)
 	return f
+}
+
+// Overhang is how far past its bright point an end of the target reaches above
+// the threshold of Target, in metres: the end is the bin from, and the bright
+// point the strongest within one resolution cell inwards (step 1 from the near
+// end, -1 from the far end). A point whose power falls off as a bell of
+// half-power width Res (as the radar's window makes it, near enough) stays
+// above a level r times below its peak for Res/2·√(log₂ r) on either side.
+func Overhang(l *Look, from, step int) float64 {
+	least := max(Above*l.Noise, l.Power[l.Top]*Sidelobes)
+	w := int(math.Ceil(l.Res / l.Bin))
+	v := 0.0
+	for i, k := from, 0; k <= w && i >= l.First && i <= l.Last; i, k = i+step, k+1 {
+		v = max(v, l.Power[i])
+	}
+	if v <= least {
+		return 0
+	}
+	return l.Res / 2 * math.Sqrt(math.Log2(v/least))
 }
 
 // symmetry compares the energy above noise at each distance before the middle

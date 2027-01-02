@@ -9,9 +9,11 @@ import (
 )
 
 // NoiseRules is a score of how much a look looks like noise, by hand-written
-// rules on its features, 0 to 1: the share of the rules below that hold. Each
-// rule is something a person sees at once on a chip of noise. Thresholds were
-// read off the base recording.
+// rules on its features, 0 to 1: the share of the six rules below that hold.
+// Each rule is something a person sees at once on a chip of noise: nothing
+// stands out, nothing has a length, the chip is even. The thresholds lie
+// between the 95th percentile of noise and the 5th of targets on the base
+// recording, in all three modes alike.
 func NoiseRules(l *Look) float64 {
 	if l.Empty() {
 		return 1
@@ -22,31 +24,35 @@ func NoiseRules(l *Look) float64 {
 
 // Rules is NoiseRules on features already extracted.
 func Rules(l *Look, f *Features) float64 {
-	n, held := 0, 0
-	rule := func(ok bool) {
-		n++
+	held := 0
+	for _, ok := range [...]bool{
+		// 1. No length: what passes the threshold fits in one resolution cell.
+		// Any target but the least, seen with some strength, reaches further.
+		f.Extent <= 0.5*l.Res,
+		// 2. At most one bright point: a real target has several parts that
+		// reflect, even a car.
+		f.AllPeaks <= 1,
+		// 3. Nothing stands out of the chip: the strongest bin is less than
+		// 8 dB above the mean of all bins. Noise that passed the threshold is
+		// a little more of the same; a target stands 10 dB or more above its
+		// chip.
+		f.PeakToMean < 8,
+		// 4. The strongest bin is weak: less than 9 dB above the mean noise.
+		// The detection passed on energy summed over a whole detection cell,
+		// not on a strong point.
+		f.TopSNR < 9,
+		// 5. The energy is not in one place: half or more of all that lies
+		// above the noise is outside the bins that hold the target.
+		f.Inside < 0.5,
+		// 6. The chip is even: the entropy of the bins' shares of the power is
+		// above 0.94 of its most, as it is for noise alone.
+		f.Flatness > 0.94,
+	} {
 		if ok {
 			held++
 		}
 	}
-	// 1. One resolution cell or less: nothing reaches along the line of sight.
-	// A target of any size but the least shows some extent.
-	rule(f.Extent <= 0.5*l.Res)
-	// 2. At most one bright point: real targets have several parts that reflect.
-	rule(f.AllPeaks <= 1)
-	// 3. The strongest bin is not far above the mean of the chip: noise that
-	// passed the threshold is a little more of the same, while a target stands
-	// out of its chip.
-	rule(f.PeakToMean < 15)
-	// 4. The strongest bin is weak: not 15 dB above the mean noise.
-	rule(f.TopSNR < 15)
-	// 5. The energy is not in the target: most of what lies above the noise is
-	// spread over the chip, outside the bins that hold the target.
-	rule(f.Inside < 0.5)
-	// 6. The chip is flat: the power of its bins is nearly even, as the entropy
-	// of their shares says.
-	rule(f.Flatness > 0.95)
-	return float64(held) / float64(n)
+	return float64(held) / 6
 }
 
 // Logistic is a logistic regression over some of the features, one for each
