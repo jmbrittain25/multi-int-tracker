@@ -1,0 +1,286 @@
+{
+ "learned-single": {
+  "tracked_pass": {
+   "all": {
+    "noise": 10175,
+    "real": 91594,
+    "auc": 0.9765121246796903
+   },
+   "clutter_discrete": {
+    "noise": 406,
+    "auc": 0.912695359076051
+   },
+   "coast_clutter": {
+    "noise": 3019,
+    "auc": 0.9935720334671325
+   },
+   "false_alarm": {
+    "noise": 1647,
+    "auc": 0.9953267706478867
+   },
+   "land_clutter": {
+    "noise": 249,
+    "auc": 0.9947110756715531
+   },
+   "rain_clutter": {
+    "noise": 457,
+    "auc": 0.9773300296919681
+   },
+   "sea_spike": {
+    "noise": 4391,
+    "auc": 0.9628071166714961
+   },
+   "wind_turbine": {
+    "noise": 6,
+    "auc": 0.7584103034405456
+   }
+  },
+  "tracked_window": {
+   "all": {
+    "noise": 10175,
+    "real": 91594,
+    "auc": 0.9765121246796903
+   },
+   "clutter_discrete": {
+    "noise": 406,
+    "auc": 0.912695359076051
+   },
+   "coast_clutter": {
+    "noise": 3019,
+    "auc": 0.9935720334671325
+   },
+   "false_alarm": {
+    "noise": 1647,
+    "auc": 0.9953267706478867
+   },
+   "land_clutter": {
+    "noise": 249,
+    "auc": 0.9947110756715531
+   },
+   "rain_clutter": {
+    "noise": 457,
+    "auc": 0.9773300296919681
+   },
+   "sea_spike": {
+    "noise": 4391,
+    "auc": 0.9628071166714961
+   },
+   "wind_turbine": {
+    "noise": 6,
+    "auc": 0.7584103034405456
+   }
+  },
+  "inj1_pass": {
+   "all": {
+    "noise": 67060,
+    "real": 91594,
+    "auc": 0.9885901293380692
+   },
+   "clutter_discrete": {
+    "noise": 1866,
+    "auc": 0.9520194184452704
+   },
+   "coast_clutter": {
+    "noise": 8393,
+    "auc": 0.9965778610319447
+   },
+   "false_alarm": {
+    "noise": 26018,
+    "auc": 0.9967444438791473
+   },
+   "land_clutter": {
+    "noise": 11359,
+    "auc": 0.9973126919050436
+   },
+   "rain_clutter": {
+    "noise": 3544,
+    "auc": 0.9849892872392846
+   },
+   "sea_spike": {
+    "noise": 15511,
+    "auc": 0.9755876668605968
+   },
+   "wind_turbine": {
+    "noise": 369,
+    "auc": 0.7295222441819806
+   }
+  },
+  "inj1_window": {
+   "all": {
+    "noise": 67273,
+    "real": 91594,
+    "auc": 0.9885970348852893
+   },
+   "clutter_discrete": {
+    "noise": 1836,
+    "auc": 0.9545396486141384
+   },
+   "coast_clutter": {
+    "noise": 8336,
+    "auc": 0.9966665461034607
+   },
+   "false_alarm": {
+    "noise": 26118,
+    "auc": 0.9967367659428094
+   },
+   "land_clutter": {
+    "noise": 11531,
+    "auc": 0.9972432890929285
+   },
+   "rain_clutter": {
+    "noise": 3699,
+    "auc": 0.9846633255000058
+   },
+   "sea_spike": {
+    "noise": 15359,
+    "auc": 0.9754845784101657
+   },
+   "wind_turbine": {
+    "noise": 394,
+    "auc": 0.7320322447029259
+   }
+  }
+ },
+ "learned": {
+  "tracked_pass": {
+   "all": {
+    "noise": 10175,
+    "real": 91594,
+    "auc": 0.9952063767789688
+   },
+   "clutter_discrete": {
+    "noise": 406,
+    "auc": 0.9651759139255686
+   },
+   "coast_clutter": {
+    "noise": 3019,
+    "auc": 0.9988568805626032
+   },
+   "false_alarm": {
+    "noise": 1647,
+    "auc": 0.9979877872121153
+   },
+   "land_clutter": {
+    "noise": 249,
+    "auc": 0.9986583011303681
+   },
+   "rain_clutter": {
+    "noise": 457,
+    "auc": 0.9971001320688879
+   },
+   "sea_spike": {
+    "noise": 4391,
+    "auc": 0.9942867966333083
+   },
+   "wind_turbine": {
+    "noise": 6,
+    "auc": 0.8124422269289837
+   }
+  },
+  "tracked_window": {
+   "all": {
+    "noise": 10175,
+    "real": 91594,
+    "auc": 0.9973920579650213
+   },
+   "clutter_discrete": {
+    "noise": 406,
+    "auc": 0.9790854446442864
+   },
+   "coast_clutter": {
+    "noise": 3019,
+    "auc": 0.9993655628899293
+   },
+   "false_alarm": {
+    "noise": 1647,
+    "auc": 0.9981229034298943
+   },
+   "land_clutter": {
+    "noise": 249,
+    "auc": 0.9989689088033248
+   },
+   "rain_clutter": {
+    "noise": 457,
+    "auc": 0.9985018559450995
+   },
+   "sea_spike": {
+    "noise": 4391,
+    "auc": 0.9973542008161163
+   },
+   "wind_turbine": {
+    "noise": 6,
+    "auc": 0.920256785378955
+   }
+  },
+  "inj1_pass": {
+   "all": {
+    "noise": 67060,
+    "real": 91594,
+    "auc": 0.9937163377783417
+   },
+   "clutter_discrete": {
+    "noise": 1866,
+    "auc": 0.9714320186846277
+   },
+   "coast_clutter": {
+    "noise": 8393,
+    "auc": 0.9983523738965835
+   },
+   "false_alarm": {
+    "noise": 26018,
+    "auc": 0.996112109054296
+   },
+   "land_clutter": {
+    "noise": 11359,
+    "auc": 0.99799196955254
+   },
+   "rain_clutter": {
+    "noise": 3544,
+    "auc": 0.9936400773390432
+   },
+   "sea_spike": {
+    "noise": 15511,
+    "auc": 0.991952331220397
+   },
+   "wind_turbine": {
+    "noise": 369,
+    "auc": 0.7752989465174255
+   }
+  },
+  "inj1_window": {
+   "all": {
+    "noise": 67273,
+    "real": 91594,
+    "auc": 0.9955391945705908
+   },
+   "clutter_discrete": {
+    "noise": 1836,
+    "auc": 0.9794540899992356
+   },
+   "coast_clutter": {
+    "noise": 8336,
+    "auc": 0.9988521475603952
+   },
+   "false_alarm": {
+    "noise": 26118,
+    "auc": 0.9974759785892999
+   },
+   "land_clutter": {
+    "noise": 11531,
+    "auc": 0.9989485437337766
+   },
+   "rain_clutter": {
+    "noise": 3699,
+    "auc": 0.9950410545313328
+   },
+   "sea_spike": {
+    "noise": 15359,
+    "auc": 0.9952878486366067
+   },
+   "wind_turbine": {
+    "noise": 394,
+    "auc": 0.7867076917125665
+   }
+  }
+ }
+}

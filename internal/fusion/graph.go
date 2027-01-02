@@ -39,9 +39,10 @@ type Node struct {
 	streams []*Stream     // those that it fits well
 	counts  map[*Node]int // how often each predecessor was drawn; nil key: none
 	draws   int
-	set     Effective // settings of its entity, as of the last round
-	bias    float64   // added to the worth of a link from it: the learned join, less the log odds of the threshold
-	taught  bool      // its evidence for learning settings has been taken
+	set     Effective          // settings of its entity, as of the last round
+	bias    float64            // added to the worth of a link from it: the learned join, less the log odds of the threshold
+	taught  bool               // its evidence for learning settings has been taken
+	same    map[*Node]sameMemo // what the reader of many looks said of it and nodes before it
 }
 
 type edge struct {
@@ -101,9 +102,10 @@ type Entity struct {
 	Nodes  []*Node // in order of time
 	Stream *Stream
 	score  float64
-	dirty  bool  // score is out of date
-	whole  *span // sums over all nodes, nil if out of date
-	moved  int   // the sweep that last changed it
+	dirty  bool   // score is out of date
+	whole  *span  // sums over all nodes, nil if out of date
+	moved  int    // the sweep that last changed it
+	looks  *setOf // its kept looks read together, as of the last round
 }
 
 // touch says that something about the entity has changed.
@@ -135,6 +137,8 @@ type Graph struct {
 	warn func(stream string) []string
 	// Library is the ID of the library of radar signatures behind the evidence.
 	Library string
+	ml      *multiLook // nil unless looks are read together
+	mlCost  multiCost
 }
 
 // Uses turns kinds of evidence off, to measure what each brings.
@@ -348,6 +352,9 @@ func (g *Graph) Connect(changed []*Node) {
 				key := map[*Node]float64{}
 				for _, p := range n.preds {
 					key[p.from] = p.kin + p.from.bias + g.L.Feature*clamp(g.pair(p.from, n), -maxFeature, maxFeature)
+					if g.joinsBySet() {
+						key[p.from] += g.ml.W.Same * g.setSame(p.from, n)
+					}
 				}
 				slices.SortStableFunc(n.preds, func(a, b edge) int { return cmp.Compare(key[b.from], key[a.from]) })
 			}
@@ -689,6 +696,9 @@ func (g *Graph) worth(a, b *span, s *Stream) float64 {
 			joins++
 		}
 		v += g.L.Feature * clamp(logSum(sum, g.prior)-self, -maxFeature*joins, maxFeature*joins)
+	}
+	if g.joinsBySet() && len(nodes) > 1 {
+		v += g.ml.W.Same * g.sameChain(nodes)
 	}
 	return v
 }

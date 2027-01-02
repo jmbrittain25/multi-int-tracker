@@ -104,6 +104,8 @@ func eval(ctx context.Context, fs *flag.FlagSet, args []string) error {
 	fs.Float64Var(&l.Kinematic, "kinematic", l.Kinematic, "weight of kinematics")
 	fs.Float64Var(&l.Tune.HRRTrust, "trust", l.Tune.HRRTrust, "power of one profile")
 	fs.IntVar(&cfg.Draws, "draws", cfg.Draws, "sweeps of the sampler in a round")
+	var mw multiFlags
+	mw.flags(fs)
 	fs.Parse(args)
 	var err error
 	if cfg.Uses, err = uses(*with); err != nil {
@@ -127,6 +129,9 @@ func eval(ctx context.Context, fs *flag.FlagSet, args []string) error {
 	}
 	libs, err := loadLibrary(*library)
 	if err != nil {
+		return err
+	}
+	if err := mw.apply(&cfg, l); err != nil {
 		return err
 	}
 	cfg.Forget = *forget * 3600
@@ -204,6 +209,7 @@ func eval(ctx context.Context, fs *flag.FlagSet, args []string) error {
 			return err
 		}
 	}
+	var revised [2]int // verdicts on false alarms revised, and of those flagged
 	e.Told = func() {
 		tr.round()
 		if watch != nil {
@@ -211,6 +217,12 @@ func eval(ctx context.Context, fs *flag.FlagSet, args []string) error {
 		}
 		if keeper != nil {
 			keeper.Round(e)
+		}
+		for _, v := range e.Revised() { // as the service would write them
+			revised[0]++
+			if v.FalseProb > 0.5 {
+				revised[1]++
+			}
 		}
 	}
 	var made lab.MindCount
@@ -360,6 +372,15 @@ func eval(ctx context.Context, fs *flag.FlagSet, args []string) error {
 	}
 	rep := lab.Measure(r, pts, e)
 	rep.Name, rep.Seconds = *name, time.Since(began).Seconds()
+	rep.Noise = lab.Noise(r, e)
+	rep.MultiLook, rep.MultiWeights = e.MultiLook(), e.MultiWeights()
+	if rep.MultiLook != "" {
+		c := e.MultiCost()
+		rep.MultiCost = &c
+		c.Revised, c.RevisedFlagged = revised[0], revised[1]
+		fmt.Printf("  looks together: %d sets of pieces of %.1f looks and %d of entities read in %.1f s (%.1f ms a round of %d); %d join terms asked, %d compared; %d verdicts revised, %d of them to probably false\n",
+			c.Sets, c.Looks, c.Entities, c.Seconds, 1000*c.Seconds/float64(max(1, all)), all, c.Joins, c.Compared, c.Revised, c.RevisedFlagged)
+	}
 	if past != nil {
 		rep.Lag = past.Results()
 	}
@@ -408,6 +429,13 @@ func show(r *lab.Report) {
 		}
 	}
 	fmt.Printf("  remembered %.0f entities\n", r.Remembered)
+	if r.MultiLook != "" {
+		fmt.Printf("  looks read together by %s, weights %+v\n", r.MultiLook, r.MultiWeights)
+	}
+	for _, k := range slices.Sorted(maps.Keys(r.Noise)) {
+		x := r.Noise[k]
+		fmt.Printf("  noise flags %-17s %6d false alarms, %6d real; flagged %6d, precision %.3f, recall %.3f, AUC %.4f\n", k, x.Noise, x.Real, x.Flagged, x.Precision, x.Recall, x.AUC)
+	}
 	fmt.Printf("  signals %+v  loose detections %+v\n  chances %v\n", r.Signals, r.Loose, r.Calibration)
 	if c := r.Checks; c != nil {
 		for _, k := range slices.Sorted(maps.Keys(c.Kinds)) {
