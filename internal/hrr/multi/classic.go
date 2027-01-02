@@ -46,6 +46,9 @@ func (Classic) read(looks []Look) read {
 		alone[i] = aloneFeatures(&looks[i], &r.ts[i])
 		r.keep[i] = 1 - gate.prob(alone[i])
 		real[i] = r.keep[i] >= 0.5
+		if !real[i] {
+			r.keep[i] = 0
+		}
 	}
 	r.f = fitExtent(looks, r.ts, r.keep)
 	r.prof = profiles(looks, r.ts)
@@ -61,7 +64,12 @@ func (Classic) read(looks []Look) read {
 		}
 		r.feats[i] = append(append([]float64(nil), alone[i]...), tg...)
 		r.noise[i] = m.prob(r.feats[i])
+		// What looks more like noise than not is left out, as by the gate;
+		// the rest weigh by how real they look.
 		r.keep[i] = 1 - r.noise[i]
+		if r.noise[i] >= 0.5 {
+			r.keep[i] = 0
+		}
 	}
 	if n > 1 {
 		r.f = fitExtent(looks, r.ts, r.keep)
