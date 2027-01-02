@@ -1,42 +1,48 @@
 package multi
 
 import (
-	"sort"
+	"fmt"
+	"slices"
 	"sync"
 )
 
-var (
-	regMu    sync.Mutex
-	registry = map[string]func() Extractor{}
-)
+// Extractors make themselves known by name, in an init function of their
+// package, so that the fusion can be told which one to use.
+var registry = struct {
+	sync.Mutex
+	m map[string]func() Extractor
+}{m: map[string]func() Extractor{}}
 
-// Register makes an extractor known by name. A second one of a name replaces the first.
+// Register makes an extractor known by name. A name is given once.
 func Register(name string, f func() Extractor) {
-	regMu.Lock()
-	defer regMu.Unlock()
-	registry[name] = f
+	registry.Lock()
+	defer registry.Unlock()
+	if _, ok := registry.m[name]; ok {
+		panic(fmt.Sprintf("multi: extractor %q registered twice", name))
+	}
+	registry.m[name] = f
 }
 
-// Lookup makes a new extractor of a name that was registered.
+// Lookup makes a new extractor of that name.
 func Lookup(name string) (Extractor, bool) {
-	regMu.Lock()
-	f, ok := registry[name]
-	regMu.Unlock()
+	registry.Lock()
+	f, ok := registry.m[name]
+	registry.Unlock()
 	if !ok {
 		return nil, false
 	}
 	return f(), true
 }
 
-// Names lists the extractors that are registered.
+// Names lists the known extractors, in order.
 func Names() []string {
-	regMu.Lock()
-	defer regMu.Unlock()
-	var o []string
-	for n := range registry {
-		o = append(o, n)
+	registry.Lock()
+	defer registry.Unlock()
+	o := make([]string, 0, len(registry.m))
+	for k := range registry.m {
+		o = append(o, k)
 	}
-	sort.Strings(o)
+	slices.Sort(o)
 	return o
 }
 
